@@ -24,7 +24,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="КОНФИГУРАЦИЯ ПРИБОРА"
+            android:text="@string/setup_header"
             android:textColor="@color/bz_text_muted"
             android:textSize="11sp"
             android:textStyle="bold"
@@ -34,7 +34,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Настройки"
+            android:text="@string/setup_title"
             android:textColor="@color/bz_text"
             android:textSize="22sp"
             android:fontFamily="@font/bz_inter_bold" />
@@ -76,7 +76,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/bz_inter_bold"
                     android:letterSpacing="0.12"
-                    android:text="ПОДКЛЮЧЕНИЕ"
+                    android:text="@string/setup_sec_connection"
                     android:textColor="@color/bz_text_muted"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -134,7 +134,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="Загружать настройки с BluZ"
+                    android:text="@string/setup_load_from_device"
                     android:textColor="@color/bz_text"
                     android:textSize="13sp"
                     android:thumbTint="@color/bz_switch_thumb"
@@ -155,7 +155,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/bz_inter_bold"
                     android:letterSpacing="0.12"
-                    android:text="ПРОФИЛЬ ДЕТЕКТОРА"
+                    android:text="@string/setup_sec_detector"
                     android:textColor="@color/bz_text_muted"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -190,7 +190,7 @@
                         android:minWidth="0dp"
                         android:minHeight="0dp"
                         android:padding="0dp"
-                        android:text="Создать"
+                        android:text="@string/action_new"
                         android:textAllCaps="false"
                         android:textColor="@color/bz_accent"
                         android:textSize="11sp" />
@@ -208,7 +208,7 @@
                         android:minWidth="0dp"
                         android:minHeight="0dp"
                         android:padding="0dp"
-                        android:text="Загрузить"
+                        android:text="@string/action_load"
                         android:textAllCaps="false"
                         android:textColor="@color/bz_accent"
                         android:textSize="11sp" />
@@ -226,7 +226,7 @@
                         android:minWidth="0dp"
                         android:minHeight="0dp"
                         android:padding="0dp"
-                        android:text="Выбрать"
+                        android:text="@string/action_select"
                         android:textAllCaps="false"
                         android:textColor="@color/bz_accent"
                         android:textSize="11sp" />
@@ -247,7 +247,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/bz_inter_bold"
                     android:letterSpacing="0.12"
-                    android:text="ИНДИКАЦИЯ ИМПУЛЬСОВ"
+                    android:text="@string/setup_sec_indication"
                     android:textColor="@color/bz_text_muted"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -264,7 +264,7 @@
                         android:id="@+id/textView30"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Звук"
+                        android:text="@string/setup_sound"
                         android:textColor="@color/bz_text"
                         android:textSize="13sp" />
 
@@ -283,7 +283,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:buttonTint="@color/bz_accent"
-                            android:text="нет"
+                            android:text="@string/setup_ind_none"
                             android:textColor="@color/bz_text_dim"
                             android:textSize="11sp" />
 
@@ -340,7 +340,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:buttonTint="@color/bz_accent"
-                            android:text="нет"
+                            android:text="@string/setup_ind_none"
                             android:textColor="@color/bz_text_dim"
                             android:textSize="11sp" />
 
@@ -373,7 +373,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:buttonTint="@color/bz_accent"
-                    android:text="Автозапуск спектрометра"
+                    android:text="@string/setup_spectr_autostart"
                     android:textColor="@color/bz_text"
                     android:textSize="13sp" />
             </LinearLayout>
@@ -398,7 +398,7 @@
                         android:id="@+id/textView44"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Тревоги" />
+                        android:text="@string/setup_alarms" />
 
                     <Space
                         android:layout_width="wrap_content"
@@ -412,7 +412,7 @@
                         android:layout_weight="1"
                         android:background="@drawable/bg_bz_button_surface"
                         android:fontFamily="@font/bz_jetbrains_mono_bold"
-                        android:text="Отключить"
+                        android:text="@string/setup_alarm_off"
                         android:textAllCaps="false"
                         android:textColor="@color/bz_accent"
                         android:textSize="11sp" />
@@ -433,7 +433,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:letterSpacing="0.08"
-                        android:text="Порог"
+                        android:text="@string/setup_threshold"
                         android:textColor="@color/bz_text_muted"
                         android:textSize="10sp"
                         android:textStyle="bold" />
@@ -444,7 +444,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="12dp"
                         android:letterSpacing="0.08"
-                        android:text="ЗВУК"
+                        android:text="@string/setup_alarm_sound"
                         android:textColor="@color/bz_text_muted"
                         android:textSize="10sp"
                         android:textStyle="bold" />
@@ -454,7 +454,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:letterSpacing="0.08"
-                        android:text="ВИБРО"
+                        android:text="@string/setup_alarm_vibro"
                         android:textColor="@color/bz_text_muted"
                         android:textSize="10sp"
                         android:textStyle="bold" />
@@ -501,7 +501,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:fontFamily="@font/bz_jetbrains_mono"
-                        android:text="мкР/ч"
+                        android:text="@string/setup_unit_urh"
                         android:textColor="@color/bz_text_dim"
                         android:textSize="11sp" />
 
@@ -561,7 +561,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:fontFamily="@font/bz_jetbrains_mono"
-                        android:text="мкР/ч"
+                        android:text="@string/setup_unit_urh"
                         android:textColor="@color/bz_text_dim"
                         android:textSize="11sp" />
 
@@ -621,7 +621,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:fontFamily="@font/bz_jetbrains_mono"
-                        android:text="мкР/ч"
+                        android:text="@string/setup_unit_urh"
                         android:textColor="@color/bz_text_dim"
                         android:textSize="11sp" />
 
@@ -656,7 +656,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/bz_inter_bold"
                     android:letterSpacing="0.12"
-                    android:text="ОТОБРАЖЕНИЕ СПЕКТРА"
+                    android:text="@string/setup_sec_spectrum"
                     android:textColor="@color/bz_text_muted"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -676,7 +676,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_gravity="center_vertical"
-                            android:text="Тип графика"
+                            android:text="@string/setup_chart_type"
                             android:textColor="@color/bz_text"
                             android:textSize="13sp" />
 
@@ -692,7 +692,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:buttonTint="@color/bz_accent"
-                                android:text="Линия"
+                                android:text="@string/setup_chart_line"
                                 android:textColor="@color/bz_text_dim"
                                 android:textSize="11sp" />
 
@@ -702,7 +702,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="4dp"
                                 android:buttonTint="@color/bz_accent"
-                                android:text="Бар"
+                                android:text="@string/setup_chart_bar"
                                 android:textColor="@color/bz_text_dim"
                                 android:textSize="11sp" />
                         </RadioGroup>
@@ -717,7 +717,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_gravity="center_vertical"
-                            android:text="Формат сохранения"
+                            android:text="@string/setup_save_format"
                             android:textColor="@color/bz_text"
                             android:textSize="13sp" />
 
@@ -758,7 +758,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_gravity="center_vertical"
-                            android:text="Единицы измерения"
+                            android:text="@string/setup_units"
                             android:textColor="@color/bz_text"
                             android:textSize="13sp" />
 
@@ -774,7 +774,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:buttonTint="@color/bz_accent"
-                                android:text="мкР/ч"
+                                android:text="@string/setup_unit_urh"
                                 android:textColor="@color/bz_text_dim"
                                 android:textSize="11sp" />
 
@@ -784,7 +784,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="4dp"
                                 android:buttonTint="@color/bz_accent"
-                                android:text="мкЗв/ч"
+                                android:text="@string/setup_unit_usvh"
                                 android:textColor="@color/bz_text_dim"
                                 android:textSize="11sp" />
                         </RadioGroup>
@@ -798,7 +798,7 @@
                             android:layout_height="wrap_content"
                             android:layout_gravity="center_vertical"
                             android:layout_weight="1"
-                            android:text="SMA-окно"
+                            android:text="@string/setup_sma"
                             android:textColor="@color/bz_text"
                             android:textSize="13sp" />
 
@@ -825,7 +825,7 @@
                             android:layout_height="wrap_content"
                             android:layout_gravity="center_vertical"
                             android:layout_weight="1"
-                            android:text="Отбрасывать каналов от начала"
+                            android:text="@string/setup_skip_channels"
                             android:textColor="@color/bz_text"
                             android:textSize="13sp" />
 
@@ -868,7 +868,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/bz_inter_bold"
                     android:letterSpacing="0.12"
-                    android:text="ЦВЕТ СПЕКТРА"
+                    android:text="@string/setup_sec_spectr_color"
                     android:textColor="@color/bz_text_muted"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -912,7 +912,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:buttonTint="@color/bz_accent"
-                        android:text="Фон Lin"
+                        android:text="@string/setup_bg_lin"
                         android:textColor="@color/bz_text_dim"
                         android:textSize="11sp" />
 
@@ -922,7 +922,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:buttonTint="@color/bz_accent"
-                        android:text="Фон Log"
+                        android:text="@string/setup_bg_log"
                         android:textColor="@color/bz_text_dim"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -1012,7 +1012,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/bz_inter_bold"
                     android:letterSpacing="0.12"
-                    android:text="КАЛИБРОВКА"
+                    android:text="@string/setup_sec_calib"
                     android:textColor="@color/bz_text_muted"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -1022,7 +1022,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Разрешение спектра"
+                    android:text="@string/setup_resolution"
                     android:textColor="@color/bz_text_dim"
                     android:textSize="12sp" />
 
@@ -1234,7 +1234,7 @@
                     android:layout_marginTop="10dp"
                     android:background="@drawable/bg_bz_button_accent"
                     android:fontFamily="@font/bz_inter_bold"
-                    android:text="Автокалибровка по Ra-226"
+                    android:text="@string/setup_autocalib_ra"
                     android:textAllCaps="false"
                     android:textColor="@color/bz_on_accent"
                     android:textSize="13sp" />
@@ -1243,7 +1243,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Подбирает напряжение детектора, уровень компаратора и полином"
+                    android:text="@string/setup_autocalib_hint"
                     android:textColor="@color/bz_text_muted"
                     android:textSize="11sp" />
 
@@ -1252,7 +1252,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="CPS → мкР/ч"
+                    android:text="@string/setup_cps_to_urh"
                     android:textColor="@color/bz_text_dim"
                     android:textSize="12sp" />
 
@@ -1274,7 +1274,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Точность дозиметра (имп)"
+                    android:text="@string/setup_dose_accuracy"
                     android:textColor="@color/bz_text_dim"
                     android:textSize="12sp" />
 
@@ -1319,7 +1319,7 @@
                         android:layout_weight="1"
                         android:fontFamily="@font/bz_inter_bold"
                         android:letterSpacing="0.12"
-                        android:text="АППАРАТНЫЕ ПАРАМЕТРЫ"
+                        android:text="@string/setup_sec_hw"
                         android:textColor="@color/bz_text_muted"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -1333,7 +1333,7 @@
                         android:paddingTop="2dp"
                         android:paddingEnd="8dp"
                         android:paddingBottom="2dp"
-                        android:text="ЭКСПЕРТ"
+                        android:text="@string/setup_expert"
                         android:textColor="@color/bz_on_danger"
                         android:textSize="9sp"
                         android:textStyle="bold" />
@@ -1361,7 +1361,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Фактическое, с учётом температуры (код DAC)"
+                            android:text="@string/setup_hv_hint"
                             android:textColor="@color/bz_text_dim"
                             android:textSize="10sp" />
                     </LinearLayout>
@@ -1401,7 +1401,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Базовое, при 20 °C (код DAC)"
+                            android:text="@string/setup_hv0_hint"
                             android:textColor="@color/bz_text_dim"
                             android:textSize="10sp" />
                     </LinearLayout>
@@ -1444,7 +1444,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Коэффициент: 0.001 кода DAC на °C"
+                            android:text="@string/setup_hvtc_hint"
                             android:textColor="@color/bz_text_dim"
                             android:textSize="10sp" />
                     </LinearLayout>
@@ -1475,7 +1475,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Компаратор"
+                        android:text="@string/setup_comparator"
                         android:textColor="@color/bz_text"
                         android:textSize="13sp" />
 
@@ -1501,7 +1501,7 @@
                     android:layout_marginTop="6dp"
                     android:background="@drawable/bg_bz_button_surface"
                     android:fontFamily="@font/bz_inter_bold"
-                    android:text="Подобрать компаратор"
+                    android:text="@string/setup_pick_comparator"
                     android:textAllCaps="false"
                     android:textColor="@color/bz_text"
                     android:textSize="13sp" />
@@ -1510,7 +1510,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Подбирается при естественном фоне (без источника)"
+                    android:text="@string/setup_pick_comparator_hint"
                     android:textColor="@color/bz_text_muted"
                     android:textSize="11sp" />
 
@@ -1524,7 +1524,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Время выборки (0–7)"
+                        android:text="@string/setup_sample_time"
                         android:textColor="@color/bz_text"
                         android:textSize="13sp" />
 
@@ -1558,7 +1558,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/bz_inter_bold"
                     android:letterSpacing="0.12"
-                    android:text="ВНЕШНИЙ ВИД"
+                    android:text="@string/setup_sec_appearance"
                     android:textColor="@color/bz_text_muted"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -1579,14 +1579,14 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Дневная тема"
+                            android:text="@string/setup_day_theme"
                             android:textColor="@color/bz_text"
                             android:textSize="13sp" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="для использования на ярком солнце"
+                            android:text="@string/setup_day_theme_hint"
                             android:textColor="@color/bz_text_muted"
                             android:textSize="11sp" />
                     </LinearLayout>
@@ -1615,14 +1615,14 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="АКБ в процентах"
+                            android:text="@string/setup_batt_percent"
                             android:textColor="@color/bz_text"
                             android:textSize="13sp" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="заряд вместо напряжения, точность ±5%"
+                            android:text="@string/setup_batt_percent_hint"
                             android:textColor="@color/bz_text_muted"
                             android:textSize="11sp" />
                     </LinearLayout>
@@ -1651,7 +1651,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/bz_inter_bold"
                     android:letterSpacing="0.12"
-                    android:text="КАРТА И ИНТЕРФЕЙС"
+                    android:text="@string/setup_sec_map"
                     android:textColor="@color/bz_text_muted"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -1662,7 +1662,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:buttonTint="@color/bz_accent"
-                    android:text="Полноэкранный режим"
+                    android:text="@string/setup_fullscreen"
                     android:textColor="@color/bz_text"
                     android:textSize="13sp" />
 
@@ -1677,7 +1677,7 @@
                         android:id="@+id/textView34"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Формат трека"
+                        android:text="@string/setup_track_format"
                         android:textColor="@color/bz_text"
                         android:textSize="13sp" />
 
@@ -1724,7 +1724,7 @@
                         android:id="@+id/textView27"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Отступ слева"
+                        android:text="@string/setup_pad_left"
                         android:textColor="@color/bz_text"
                         android:textSize="13sp" />
 
@@ -1759,7 +1759,7 @@
                         android:id="@+id/textView28"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Отступ справа"
+                        android:text="@string/setup_pad_right"
                         android:textColor="@color/bz_text"
                         android:textSize="13sp" />
 
@@ -1794,7 +1794,7 @@
                         android:id="@+id/textView36"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Масштаб X"
+                        android:text="@string/setup_scale_x"
                         android:textColor="@color/bz_text"
                         android:textSize="13sp" />
 
@@ -1829,7 +1829,7 @@
                         android:id="@+id/textView26"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Уровень логирования (0–5)"
+                        android:text="@string/setup_log_level"
                         android:textColor="@color/bz_text"
                         android:textSize="13sp" />
 
@@ -1868,7 +1868,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/bz_inter_bold"
                     android:letterSpacing="0.12"
-                    android:text="ДЕЙСТВИЯ"
+                    android:text="@string/setup_sec_actions"
                     android:textColor="@color/bz_text_muted"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -1891,7 +1891,7 @@
                         android:minWidth="0dp"
                         android:minHeight="0dp"
                         android:padding="0dp"
-                        android:text="Журнал событий"
+                        android:text="@string/setup_event_log"
                         android:textAllCaps="false"
                         android:textColor="@color/bz_accent"
                         android:textSize="12sp" />
@@ -1927,7 +1927,7 @@
                     android:minWidth="0dp"
                     android:minHeight="0dp"
                     android:padding="0dp"
-                    android:text="Калибровка АКБ"
+                    android:text="@string/setup_batt_calib"
                     android:textAllCaps="false"
                     android:textColor="@color/bz_accent"
                     android:textSize="12sp" />

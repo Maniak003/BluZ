@@ -200,9 +200,9 @@ class SettingsFragment : Fragment() {
         GO.buttonAlarmOff.setOnClickListener {
             if (GO.BTT.connected) {
                 if (GO.inhibitAlarm) {
-                    GO.buttonAlarmOff.setText("Отключить")
+                    GO.buttonAlarmOff.setText(R.string.setup_alarm_off)
                 } else {
-                    GO.buttonAlarmOff.setText("Включить")
+                    GO.buttonAlarmOff.setText(R.string.setup_alarm_on)
                 }
                 GO.BTT.sendCommand(9u)
             }
@@ -227,7 +227,7 @@ class SettingsFragment : Fragment() {
             if (bluZDir.canRead()) {
                 chiFileLauncher.launch("application/octet-stream")
             } else {
-                Toast.makeText(context, "Access deny ${bluZDir.name}.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, getString(R.string.setup_toast_access_denied, bluZDir.name), Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -238,12 +238,12 @@ class SettingsFragment : Fragment() {
                 val input = EditText(context)
                 input.setText(textDetectName.text)
                 AlertDialog.Builder(context)
-                    .setTitle("Edit detector")
+                    .setTitle(R.string.setup_detector_edit)
                     .setView(input)
-                    .setPositiveButton("Save") { dialog, _ ->
+                    .setPositiveButton(R.string.action_save) { dialog, _ ->
                         val name = input.text.toString().trim()
                         if (name.isEmpty()) {
-                            Toast.makeText(context, "Name is empty.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, getString(R.string.msg_name_empty), Toast.LENGTH_SHORT).show()
                             return@setPositiveButton
                         }
                         lifecycleScope.launch {
@@ -257,8 +257,8 @@ class SettingsFragment : Fragment() {
                         }
                         dialog.dismiss()
                     }
-                    .setNegativeButton("Close") { dialog, _ -> dialog.cancel() }
-                    .setNeutralButton("Delete") { _, _ ->
+                    .setNegativeButton(R.string.action_close) { dialog, _ -> dialog.cancel() }
+                    .setNeutralButton(R.string.action_delete) { _, _ ->
                         if (GO.currentDetector > 1) {
                             lifecycleScope.launch {
                                 try {
@@ -299,7 +299,7 @@ class SettingsFragment : Fragment() {
                     }
                 }
                 AlertDialog.Builder(requireContext())
-                    .setTitle("Select detector")
+                    .setTitle(R.string.setup_detector_select)
                     .setAdapter(adapter) { _, which ->
                         val selectedDet = detect[which]
                         GO.curretnDetectorName = selectedDet.name
@@ -309,7 +309,7 @@ class SettingsFragment : Fragment() {
                             GO.dao.activateDetector(selectedDet.id)
                         }
                     }
-                    .setNegativeButton("Close", null)
+                    .setNegativeButton(R.string.action_close, null)
                     .show()
             }
         }
@@ -318,14 +318,14 @@ class SettingsFragment : Fragment() {
         buttonNewDetect.setOnClickListener {
             val context = requireContext()
             val input = EditText(context)
-            input.hint = "Enter Detector name"
+            input.setHint(R.string.setup_detector_hint)
             AlertDialog.Builder(context)
-                .setTitle("New detector")
+                .setTitle(R.string.setup_detector_new)
                 .setView(input)
-                .setPositiveButton("Create") { dialog, _ ->
+                .setPositiveButton(R.string.action_create) { dialog, _ ->
                     val name = input.text.toString().trim()
                     if (name.isEmpty()) {
-                        Toast.makeText(context, "Name is empty.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, getString(R.string.msg_name_empty), Toast.LENGTH_SHORT).show()
                         return@setPositiveButton
                     }
                     lifecycleScope.launch {
@@ -347,7 +347,7 @@ class SettingsFragment : Fragment() {
                     }
                     dialog.dismiss()
                 }
-                .setNegativeButton("Close") { dialog, _ -> dialog.cancel() }
+                .setNegativeButton(R.string.action_close) { dialog, _ -> dialog.cancel() }
                 .show()
         }
 
@@ -1870,7 +1870,7 @@ class SettingsFragment : Fragment() {
     }
 
     private fun updateLevelUnitLabels() {
-        val label = if (GO.isSievert) "мкЗв/ч" else "мкР/ч"
+        val label = getString(if (GO.isSievert) R.string.setup_unit_usvh else R.string.setup_unit_urh)
         tvLevelUnits.forEach { it.text = label }
         // Прибор хранит целые мкР/ч: десятичная точка нужна только в мкЗв/ч
         val inputType = if (GO.isSievert)InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
@@ -1917,7 +1917,7 @@ class SettingsFragment : Fragment() {
                     } ?: throw IOException("File read error")
                 }
                 if (chiVector.size != 1024) {
-                    Toast.makeText(requireContext(), "Illigal load CHI, size is ${chiVector.size}.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(requireContext(), getString(R.string.setup_toast_chi_illegal, chiVector.size), Toast.LENGTH_LONG).show()
                 } else {
                     lifecycleScope.launch(Dispatchers.IO) {
                         try {
@@ -1928,22 +1928,22 @@ class SettingsFragment : Fragment() {
                             if (rowsAffect == 1) {
                                 DoseCalculator.chiVectorOrg = chiVector
                                 kotlinx.coroutines.withContext(Dispatchers.Main) {
-                                    Toast.makeText(requireContext(), "Vector saved success.", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(requireContext(), getString(R.string.setup_toast_chi_saved), Toast.LENGTH_SHORT).show()
                                 }
                             } else {
-                                Toast.makeText(requireContext(), "Update error CHI.", Toast.LENGTH_LONG).show()
+                                Toast.makeText(requireContext(), getString(R.string.setup_toast_chi_update_error), Toast.LENGTH_LONG).show()
                             }
                         } catch (e: Exception) {
                             kotlinx.coroutines.withContext(Dispatchers.Main) {
                                 Log.e("BluZ-BT", "Error: ${e.message}", e)
-                                Toast.makeText(requireContext(), "Save error CHI: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                                Toast.makeText(requireContext(), getString(R.string.setup_toast_chi_save_error, e.localizedMessage), Toast.LENGTH_LONG).show()
                             }
                         }
                     }
                 }
             } catch (e: Exception) {
                 Log.e("BluZ-BT", "Error: ${e.message}", e)
-                Toast.makeText(requireContext(), "Error: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                Toast.makeText(requireContext(), getString(R.string.msg_error_fmt, e.localizedMessage), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1967,10 +1967,10 @@ class SettingsFragment : Fragment() {
         val fileName = getFileNameFromUri(uri) ?: "unknown"
         if (!fileName.endsWith(".chi", ignoreCase = true)) {
             AlertDialog.Builder(requireContext())
-                .setTitle("️Format incorrect.")
-                .setMessage("Selected: $fileName\nExpect extension .chi\nContinue ?")
-                .setPositiveButton("Yes") { _, _ -> loadChiFile(uri) }
-                .setNegativeButton("No", null)
+                .setTitle(R.string.setup_chi_bad_format)
+                .setMessage(getString(R.string.setup_chi_bad_format_msg, fileName))
+                .setPositiveButton(R.string.action_yes) { _, _ -> loadChiFile(uri) }
+                .setNegativeButton(R.string.action_no, null)
                 .show()
         } else {
             loadChiFile(uri)
