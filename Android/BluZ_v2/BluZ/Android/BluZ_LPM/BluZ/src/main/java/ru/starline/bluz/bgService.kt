@@ -350,10 +350,10 @@ class BleMonitoringService : Service() {
 
         val channel = NotificationChannel(
             "ble_monitor_silent",
-            "Запись трека (тихое)",
+            getString(R.string.svc_channel_name),
             NotificationManager.IMPORTANCE_LOW   // без звука и без heads-up; иконка в шторке остаётся
         ).apply {
-            description = "BLE-сканирование и запись точек трека в фоне"
+            description = getString(R.string.svc_channel_description)
             setSound(null, null)
             enableVibration(false)
             enableLights(false)
@@ -635,7 +635,7 @@ class BleMonitoringService : Service() {
             .setNumber(cps.toInt())
             .addAction(
                 R.drawable.ic_stop, // иконка
-                "Остановить",
+                getString(R.string.svc_action_stop),
                 stopIntent
             )
             .build()

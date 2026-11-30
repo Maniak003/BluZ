@@ -244,7 +244,7 @@ object AutoCalibrator {
             mtrx.sysArray[2][0] = refined[2].channel.toDouble()
             mtrx.sysArray[2][1] = refined[2].expectedEnergyKev.toDouble()
             mtrx.sysEq()
-            if (!mtrx.solved) return Result.UnreasonableFit("система коэффициентов вырождена")
+            if (!mtrx.solved) return Result.UnreasonableFit(GO.mainContext.getString(R.string.ac_fit_degenerate))
             Triple(mtrx.cA, mtrx.cB, mtrx.cC)
         } else {
             // Линейный fit по двум точкам: A = 0, B = ΔE/Δch, C = E1 - B·ch1
@@ -580,20 +580,20 @@ object AutoCalibrator {
         // квадратичной подгонки на тройке близких к линейности пиков.
         val derivAtEnd = 2f * cA * (channels - 1) + cB
         if (derivAtEnd <= 0f) {
-            return "полином немонотонный (производная на ch=${channels - 1} = ${"%.3f".format(derivAtEnd)})"
+            return GO.mainContext.getString(R.string.ac_fit_non_monotonic, channels - 1, derivAtEnd)
         }
         // |A| ограничен сверху. Реальная нелинейность маленького сцинтиллятора на низких
         // энергиях даёт A до ~2e-3 (натянуто шкала 0..3500 кэВ при правильной идентификации
         // тройки 82/352/609 — A ≈ 1.5e-3). Порог 5e-3 пропускает реальную физику,
         // отбраковывает явно нефизичные полиномы.
-        if (abs(cA) > 0.005f) return "коэф. A=${"%.6f".format(cA)} вне нормы (ожидаемо ≤ 5e-3)"
+        if (abs(cA) > 0.005f) return GO.mainContext.getString(R.string.ac_fit_coef_a, cA)
         // B в коридоре ×0.2..×5 от ожидаемого 3500/channels.
         val expectedB = TARGET_FULL_RANGE_KEV.toFloat() / channels
         if (cB < expectedB * 0.2f || cB > expectedB * 5.0f) {
-            return "коэф. B=${"%.3f".format(cB)} вне нормы (ожидаемо ~${"%.3f".format(expectedB)})"
+            return GO.mainContext.getString(R.string.ac_fit_coef_b, cB, expectedB)
         }
         // C — допускаем ±300 кэВ.
-        if (abs(cC) > 300f) return "коэф. C=${"%.1f".format(cC)} вне нормы"
+        if (abs(cC) > 300f) return GO.mainContext.getString(R.string.ac_fit_coef_c, cC)
         return null
     }
 }

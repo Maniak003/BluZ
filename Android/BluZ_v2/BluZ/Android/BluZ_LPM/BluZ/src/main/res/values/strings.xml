@@ -334,4 +334,36 @@
     <string name="svc_tracking_device">Tracking device: %1$s</string>
     <string name="svc_waiting_data">Waiting for data from the device…</string>
     <string name="svc_track_recorded">Track is recorded</string>
+    <!-- Auto-calibration engine / service -->
+    <string name="ac_cancelled_by_user">Cancelled by user</string>
+    <string name="ac_cancelled">Cancelled</string>
+    <string name="ac_writing">Writing to device…</string>
+    <string name="ac_done_calibrated">Done. The device is calibrated.</string>
+    <string name="ac_done_apply_comp">Done. Press “Apply” to write the new comparator.</string>
+    <string name="ac_done_apply">Done. Press “Apply” to write to the device.</string>
+    <string name="ac_prompt_remove_comp">Move the Ra-226 source away from the device. The comparator level will be tuned at maximum gain (V=100).</string>
+    <string name="ac_prompt_place_hv">Bring the Ra-226 source to the device and keep it fixed until the end of the procedure. The high voltage will be tuned using the 609 keV peak.</string>
+    <string name="ac_prompt_place_poly">Bring the Ra-226 source to the device and keep it fixed until the end of the procedure. A spectrum will be accumulated and the polynomial recalculated.</string>
+    <string name="ac_prompt_remove_comp_final">Move the Ra-226 source away once more. The comparator will be fine-tuned at the selected V=%1$d so it does not cut off the first spectrum channels.</string>
+    <string name="ac_iter_accumulating">Iteration %1$d/%2$d: accumulating up to %3$d counts…</string>
+    <string name="ac_iter_progress">Iteration %1$d: %2$d / %3$d counts</string>
+    <string name="ac_iter_analyzing">Iteration %1$d: analyzing spectrum…</string>
+    <string name="ac_err_weak_signal">Iteration %1$d: weak signal from the source. Bring the source closer.</string>
+    <string name="ac_err_no_peaks">Iteration %1$d: Ra-226 peaks not found. Check the source.</string>
+    <string name="ac_err_bad_peaks">Iteration %1$d: peaks identified incorrectly: %2$s</string>
+    <string name="ac_err_not_converged">Calibration did not converge in %1$d iterations.</string>
+    <string name="ac_comp_tuning">Comparator tuning (attempt %1$d, comp=%2$d)…</string>
+    <string name="ac_bracket_accumulating">Measurement %1$d/2: V=%2$d, accumulating…</string>
+    <string name="ac_bracket_progress">Measurement %1$d/2 (V=%2$d): %3$d / %4$d counts</string>
+    <string name="ac_err_no_609">Peak at 609 keV not found at V=%1$d.</string>
+    <string name="ac_err_hv_no_effect">HV does not affect the scale (ch_500=%1$d, ch_100=%2$d).</string>
+    <string name="ac_wait_3s">Wait 3 s after changing the source position…</string>
+    <string name="ac_fit_degenerate">coefficient system is degenerate</string>
+    <string name="ac_fit_non_monotonic">polynomial is non-monotonic (derivative at ch=%1$d = %2$.3f)</string>
+    <string name="ac_fit_coef_a">coefficient A=%1$.6f out of range (expected ≤ 5e-3)</string>
+    <string name="ac_fit_coef_b">coefficient B=%1$.3f out of range (expected ~%2$.3f)</string>
+    <string name="ac_fit_coef_c">coefficient C=%1$.1f out of range</string>
+    <string name="svc_channel_name">Track recording (silent)</string>
+    <string name="svc_channel_description">BLE scanning and recording track points in the background</string>
+    <string name="svc_action_stop">Stop</string>
 </resources>

@@ -271,4 +271,36 @@
     <string name="resetDosimeter">Сброс выполнен</string>
     <string name="readFromDevice">Прочитать</string>
     <string name="Polinom_text">Полином A·x⁴ + B·x³ + C·x² + D·x + E</string>
+    <!-- Auto-calibration engine / service -->
+    <string name="ac_cancelled_by_user">Отменено пользователем</string>
+    <string name="ac_cancelled">Отменено</string>
+    <string name="ac_writing">Запись в прибор…</string>
+    <string name="ac_done_calibrated">Готово. Прибор откалиброван.</string>
+    <string name="ac_done_apply_comp">Готово. Нажмите «Применить», чтобы записать новый компаратор.</string>
+    <string name="ac_done_apply">Готово. Нажмите «Применить», чтобы записать в прибор.</string>
+    <string name="ac_prompt_remove_comp">Уберите источник Ra-226 от прибора. Будет подобран уровень компаратора при максимальном усилении (V=100).</string>
+    <string name="ac_prompt_place_hv">Поднесите источник Ra-226 к прибору и зафиксируйте до конца процедуры. Будет подобрано высокое напряжение по пику 609 кэВ.</string>
+    <string name="ac_prompt_place_poly">Поднесите источник Ra-226 к прибору и зафиксируйте до конца процедуры. Будет накоплен спектр и пересчитан полином.</string>
+    <string name="ac_prompt_remove_comp_final">Уберите источник Ra-226 ещё раз. Будет финальная подгонка компаратора при подобранном V=%1$d — чтобы он не отрезал первые каналы спектра.</string>
+    <string name="ac_iter_accumulating">Итерация %1$d/%2$d: накопление до %3$d имп…</string>
+    <string name="ac_iter_progress">Итерация %1$d: %2$d / %3$d имп</string>
+    <string name="ac_iter_analyzing">Итерация %1$d: анализ спектра…</string>
+    <string name="ac_err_weak_signal">Итерация %1$d: сигнал от источника слабый. Поднесите источник ближе.</string>
+    <string name="ac_err_no_peaks">Итерация %1$d: пики Ra-226 не найдены. Проверьте источник.</string>
+    <string name="ac_err_bad_peaks">Итерация %1$d: неправильная идентификация пиков: %2$s</string>
+    <string name="ac_err_not_converged">Калибровка не сошлась за %1$d итераций.</string>
+    <string name="ac_comp_tuning">Подбор компаратора (попытка %1$d, comp=%2$d)…</string>
+    <string name="ac_bracket_accumulating">Замер %1$d/2: V=%2$d, накопление…</string>
+    <string name="ac_bracket_progress">Замер %1$d/2 (V=%2$d): %3$d / %4$d имп</string>
+    <string name="ac_err_no_609">При V=%1$d пик 609 кэВ не найден.</string>
+    <string name="ac_err_hv_no_effect">ВВ не влияет на масштаб (ch_500=%1$d, ch_100=%2$d).</string>
+    <string name="ac_wait_3s">Подождите 3 сек после изменения положения источника…</string>
+    <string name="ac_fit_degenerate">система коэффициентов вырождена</string>
+    <string name="ac_fit_non_monotonic">полином немонотонный (производная на ch=%1$d = %2$.3f)</string>
+    <string name="ac_fit_coef_a">коэф. A=%1$.6f вне нормы (ожидаемо ≤ 5e-3)</string>
+    <string name="ac_fit_coef_b">коэф. B=%1$.3f вне нормы (ожидаемо ~%2$.3f)</string>
+    <string name="ac_fit_coef_c">коэф. C=%1$.1f вне нормы</string>
+    <string name="svc_channel_name">Запись трека (тихое)</string>
+    <string name="svc_channel_description">BLE-сканирование и запись точек трека в фоне</string>
+    <string name="svc_action_stop">Остановить</string>
 </resources>

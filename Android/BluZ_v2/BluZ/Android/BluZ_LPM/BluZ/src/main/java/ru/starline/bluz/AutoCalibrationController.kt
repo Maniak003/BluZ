@@ -325,12 +325,12 @@ class AutoCalibrationController(
                 runProcedure(mode)
             } catch (ce: CancellationException) {
                 _state.value = _state.value.copy(phase = Phase.IDLE,
-                    message = "Отменено пользователем", failure = null)
+                    message = GO.mainContext.getString(R.string.ac_cancelled_by_user), failure = null)
                 throw ce
             } catch (t: Throwable) {
                 Log.e("BluZ-AutoCalib", "Procedure failed", t)
                 _state.value = _state.value.copy(phase = Phase.IDLE,
-                    failure = "Ошибка: ${t.message ?: t.javaClass.simpleName}")
+                    failure = GO.mainContext.getString(R.string.msg_error_fmt, t.message ?: t.javaClass.simpleName))
             }
         }
     }
@@ -365,7 +365,7 @@ class AutoCalibrationController(
     fun applyPending() {
         val pending = _state.value.pendingResult ?: return
         scope.launch {
-            _state.value = _state.value.copy(phase = Phase.APPLYING, message = "Запись в прибор…")
+            _state.value = _state.value.copy(phase = Phase.APPLYING, message = GO.mainContext.getString(R.string.ac_writing))
             GO.propHVoltage = pending.newHv.toUShort()
             GO.propComparator = pending.newComparator.toUShort()
             //writeCurrentResolutionCoefs(pending.cA, pending.cB, pending.cC)
@@ -378,7 +378,7 @@ class AutoCalibrationController(
             GO.writeConfigParameters()
             sendFullConfigToDevice()
             _state.value = _state.value.copy(phase = Phase.DONE,
-                message = "Готово. Прибор откалиброван.", progressPercent = 100)
+                message = GO.mainContext.getString(R.string.ac_done_calibrated), progressPercent = 100)
         }
     }
 
@@ -440,7 +440,7 @@ class AutoCalibrationController(
                     + GO.propCoef4096E).toFloat()
                 _state.value = _state.value.copy(
                     phase = Phase.AWAITING_APPLY,
-                    message = "Готово. Нажмите «Применить» чтобы записать новый компаратор.",
+                    message = GO.mainContext.getString(R.string.ac_done_apply_comp),
                     progressPercent = 100,
                     currentHv = initialHv, currentComparator = newComp,
                     pendingResult = PendingResult(
@@ -453,12 +453,12 @@ class AutoCalibrationController(
                 )
             } catch (ce: CancellationException) {
                 _state.value = _state.value.copy(phase = Phase.IDLE,
-                    message = "Отменено", failure = null)
+                    message = GO.mainContext.getString(R.string.ac_cancelled), failure = null)
                 throw ce
             } catch (t: Throwable) {
                 Log.e("BluZ-AutoCalib", "Comparator-only failed", t)
                 _state.value = _state.value.copy(phase = Phase.IDLE,
-                    failure = "Ошибка: ${t.message ?: t.javaClass.simpleName}")
+                    failure = GO.mainContext.getString(R.string.msg_error_fmt, t.message ?: t.javaClass.simpleName))
             }
         }
     }
@@ -557,14 +557,12 @@ class AutoCalibrationController(
         if (mode != Mode.POLYNOMIAL_ONLY) {
             // ─── ФАЗА 1: подбор компаратора БЕЗ источника при V=100 ───
             requestUserAction(UserPrompt.RemoveSourceForCompTuning,
-                "Уберите источник Ra-226 от прибора. Будет подобран уровень компаратора " +
-                "при максимальном усилении (V=100).")
+                GO.mainContext.getString(R.string.ac_prompt_remove_comp))
             finalComp = tuneComparatorByIteration(channels)
 
             // ─── ФАЗА 2: bracket scan ВВ при HV=500 и HV=100 ───
             requestUserAction(UserPrompt.PlaceSourceForCalibration,
-                "Поднесите источник Ra-226 к прибору и зафиксируйте до конца процедуры. " +
-                "Будет подобрано высокое напряжение по пику 609 кэВ.")
+                GO.mainContext.getString(R.string.ac_prompt_place_hv))
             val bracketRes = tuneHvByBracket500and100(channels)
             finalHv = bracketRes.tunedV
             // Используем ближайшую bracket-точку как «prev» для refine 1 — даёт локальную
@@ -578,8 +576,7 @@ class AutoCalibrationController(
         // (отдельный prompt, чтобы заголовок был «Поднесите источник», а не «Верните»).
         if (mode == Mode.POLYNOMIAL_ONLY) {
             requestUserAction(UserPrompt.PlaceSourceForPolynomOnly,
-                "Поднесите источник Ra-226 к прибору и зафиксируйте до конца процедуры. " +
-                "Будет накоплен спектр и пересчитан полином.")
+                GO.mainContext.getString(R.string.ac_prompt_place_poly))
         }
 
         // ─── ФАЗА 3 (×N): накопление ACC_REFINE_IMPULSES → полином → корректировка V ───
@@ -595,16 +592,16 @@ class AutoCalibrationController(
         for (i in 1..refineIters) {
             _state.value = _state.value.copy(
                 phase = Phase.ACCUMULATING,
-                message = "Итерация $i/$REFINE_ITERATIONS: накопление до $ACC_REFINE_IMPULSES имп…",
+                message = GO.mainContext.getString(R.string.ac_iter_accumulating, i, REFINE_ITERATIONS, ACC_REFINE_IMPULSES),
                 iteration = i, progressPercent = 0, currentHv = finalHv,
             )
             applyHvAndClearSpectrum(finalHv)
             val spec = accumulateByCounts(ACC_REFINE_IMPULSES, channels) { pct, counts ->
                 _state.value = _state.value.copy(progressPercent = pct,
-                    message = "Итерация $i: $counts / $ACC_REFINE_IMPULSES имп")
+                    message = GO.mainContext.getString(R.string.ac_iter_progress, i, counts, ACC_REFINE_IMPULSES))
             }
             _state.value = _state.value.copy(phase = Phase.ANALYZING,
-                message = "Итерация $i: анализ спектра…", progressPercent = null)
+                message = GO.mainContext.getString(R.string.ac_iter_analyzing, i), progressPercent = null)
             val result = AutoCalibrator.analyze(spec, channels)
             when (result) {
                 is AutoCalibrator.Result.Ok -> {
@@ -684,18 +681,18 @@ class AutoCalibrationController(
                     finalHv = newV
                 }
                 AutoCalibrator.Result.WeakSignal ->
-                    throw IllegalStateException("Итерация $i: сигнал от источника слабый. Поднесите источник ближе.")
+                    throw IllegalStateException(GO.mainContext.getString(R.string.ac_err_weak_signal, i))
                 AutoCalibrator.Result.NoRa226Pattern ->
-                    throw IllegalStateException("Итерация $i: пики Ra-226 не найдены. Проверьте источник.")
+                    throw IllegalStateException(GO.mainContext.getString(R.string.ac_err_no_peaks, i))
                 is AutoCalibrator.Result.UnreasonableFit ->
-                    throw IllegalStateException("Итерация $i: неправильная идентификация пиков: ${result.reason}")
+                    throw IllegalStateException(GO.mainContext.getString(R.string.ac_err_bad_peaks, i, result.reason))
             }
         }
 
         // В HV_AND_COMPARATOR и POLYNOMIAL_ONLY analysis может быть null/из 1 итерации.
         // В PRIMARY обязательно должен быть.
         if (mode == Mode.PRIMARY && analysis == null) {
-            throw IllegalStateException("Калибровка не сошлась за $REFINE_ITERATIONS итераций.")
+            throw IllegalStateException(GO.mainContext.getString(R.string.ac_err_not_converged, REFINE_ITERATIONS))
         }
 
         // ─── ФИНАЛЬНАЯ ПОДГОНКА КОМПАРАТОРА при готовом V ───
@@ -704,8 +701,7 @@ class AutoCalibrationController(
         // обрезать полезные первые каналы спектра. Пересматриваем компаратор на финальном V.
         if (mode != Mode.POLYNOMIAL_ONLY) {
             requestUserAction(UserPrompt.RemoveSourceForCompTuning,
-                "Уберите источник Ra-226 ещё раз. Будет финальная подгонка компаратора при " +
-                "подобранном V=$finalHv — чтобы он не отрезал первые каналы спектра.")
+                GO.mainContext.getString(R.string.ac_prompt_remove_comp_final, finalHv))
             // НЕ применяем V=100 — оставляем finalHv. Подбираем comp при нём.
             val refinedComp = tuneComparatorAtCurrentHv(channels)
             Log.i("BluZ-AutoCalib", "Final comparator at V=$finalHv: $finalComp → $refinedComp")
@@ -728,7 +724,7 @@ class AutoCalibrationController(
         val finalELast = finalCA * (channels - 1) * (channels - 1) + finalCB * (channels - 1) + finalCC
         _state.value = _state.value.copy(
             phase = Phase.AWAITING_APPLY,
-            message = "Готово. Нажмите «Применить», чтобы записать в прибор.",
+            message = GO.mainContext.getString(R.string.ac_done_apply),
             progressPercent = 100,
             currentHv = finalHv, currentComparator = finalComp,
             pendingResult = PendingResult(
@@ -785,7 +781,7 @@ class AutoCalibrationController(
         for (iter in 1..MAX_COMP_ITERATIONS) {
             _state.value = _state.value.copy(
                 phase = Phase.COMPARATOR_TUNING,
-                message = "Подбор компаратора (попытка $iter, comp=$comp)…",
+                message = GO.mainContext.getString(R.string.ac_comp_tuning, iter, comp),
                 currentComparator = comp, iteration = iter,
                 progressPercent = (iter - 1) * 100 / MAX_COMP_ITERATIONS,
             )
@@ -881,33 +877,33 @@ class AutoCalibrationController(
 
         _state.value = _state.value.copy(
             phase = Phase.HV_TUNING,
-            message = "Замер 1/2: V=$HV_BRACKET_HIGH, накопление…",
+            message = GO.mainContext.getString(R.string.ac_bracket_accumulating, 1, HV_BRACKET_HIGH),
             currentHv = HV_BRACKET_HIGH, iteration = 1, progressPercent = 0)
         applyHvAndClearSpectrum(HV_BRACKET_HIGH)
         val spec500 = accumulateByCounts(ACC_REFINE_IMPULSES, channels) { pct, counts ->
             _state.value = _state.value.copy(progressPercent = pct / 2,
-                message = "Замер 1/2 (V=$HV_BRACKET_HIGH): $counts / $ACC_REFINE_IMPULSES имп")
+                message = GO.mainContext.getString(R.string.ac_bracket_progress, 1, HV_BRACKET_HIGH, counts, ACC_REFINE_IMPULSES))
         }
         val ch500 = findBrightestPeakCh(spec500, channels)
-            ?: throw IllegalStateException("При V=$HV_BRACKET_HIGH пик 609 кэВ не найден.")
+            ?: throw IllegalStateException(GO.mainContext.getString(R.string.ac_err_no_609, HV_BRACKET_HIGH))
         Log.i("BluZ-AutoCalib", "Bracket point 1: V=$HV_BRACKET_HIGH → ch_609=$ch500")
 
         _state.value = _state.value.copy(
-            message = "Замер 2/2: V=$HV_BRACKET_LOW, накопление…",
+            message = GO.mainContext.getString(R.string.ac_bracket_accumulating, 2, HV_BRACKET_LOW),
             currentHv = HV_BRACKET_LOW, iteration = 2, progressPercent = 50)
         applyHvAndClearSpectrum(HV_BRACKET_LOW)
         val spec100 = accumulateByCounts(ACC_REFINE_IMPULSES, channels) { pct, counts ->
             _state.value = _state.value.copy(progressPercent = 50 + pct / 2,
-                message = "Замер 2/2 (V=$HV_BRACKET_LOW): $counts / $ACC_REFINE_IMPULSES имп")
+                message = GO.mainContext.getString(R.string.ac_bracket_progress, 2, HV_BRACKET_LOW, counts, ACC_REFINE_IMPULSES))
         }
         val ch100 = findBrightestPeakCh(spec100, channels)
-            ?: throw IllegalStateException("При V=$HV_BRACKET_LOW пик 609 кэВ не найден.")
+            ?: throw IllegalStateException(GO.mainContext.getString(R.string.ac_err_no_609, HV_BRACKET_LOW))
         Log.i("BluZ-AutoCalib", "Bracket point 2: V=$HV_BRACKET_LOW → ch_609=$ch100")
 
         val deltaCh = (ch100 - ch500).toFloat()
         val deltaV = (HV_BRACKET_LOW - HV_BRACKET_HIGH).toFloat()  // = -400
         if (abs(deltaCh) < 5f) {
-            throw IllegalStateException("ВВ не влияет на масштаб (ch_500=$ch500, ch_100=$ch100).")
+            throw IllegalStateException(GO.mainContext.getString(R.string.ac_err_hv_no_effect, ch500, ch100))
         }
         val sensitivity = deltaCh / deltaV  // ch/V
         GO.hvSensitivity = sensitivity
@@ -952,7 +948,7 @@ class AutoCalibrationController(
         _state.value = _state.value.copy(message = message, userPrompt = prompt, progressPercent = null)
         while (!userPromptResolved && scope.isActive) delay(200L)
         _state.value = _state.value.copy(userPrompt = null,
-            message = "Подождите 3 сек после изменения положения источника…")
+            message = GO.mainContext.getString(R.string.ac_wait_3s))
         delay(3_000L)
         GO.BTT.sendCommand(1u)
         delay(500L)
