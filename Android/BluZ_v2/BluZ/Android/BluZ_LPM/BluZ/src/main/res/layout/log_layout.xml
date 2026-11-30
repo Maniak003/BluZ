@@ -104,7 +104,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:backgroundTint="@color/bz_surface_3"
-                android:text="Save"
+                android:text="@string/action_save"
                 android:textAllCaps="false"
                 android:textColor="@color/bz_accent"
                 android:textSize="12sp" />

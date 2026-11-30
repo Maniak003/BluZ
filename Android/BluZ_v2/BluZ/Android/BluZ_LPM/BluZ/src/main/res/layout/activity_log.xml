@@ -22,7 +22,7 @@
             android:layout_width="32dp"
             android:layout_height="32dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Back"
+            android:contentDescription="@string/cd_back"
             android:src="@android:drawable/ic_menu_revert"
             app:tint="@color/bz_accent" />
 
@@ -31,7 +31,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
             android:layout_weight="1"
-            android:text="Logs"
+            android:text="@string/log_title"
             android:textColor="@color/bz_text"
             android:textSize="16sp"
             android:textStyle="bold" />

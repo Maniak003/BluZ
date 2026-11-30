@@ -54,7 +54,7 @@ class LogFragment : Fragment() {
                         GO.drawLOG.appendAppLogs("Create ok dir: ${direct.toString()}", 3)
                     } else {
                         Log.d("BluZ-BT", "Create dir error.")
-                        Toast.makeText(context, "Directory create error.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, getString(R.string.log_toast_dir_error), Toast.LENGTH_LONG).show()
                         GO.drawLOG.appendAppLogs("Create error dir: ${direct.toString()}", 0)
                         errFlag = true
                     }
@@ -67,9 +67,9 @@ class LogFragment : Fragment() {
                         val outputStream = FileOutputStream(myFile)
                         outputStream.write(GO.appLogBuffer.toByteArray())
                         outputStream.close()
-                        Toast.makeText(context, "Log ${myFile} save complete.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, getString(R.string.log_toast_saved, myFile.toString()), Toast.LENGTH_LONG).show()
                     } else {
-                        Toast.makeText(context, "File create error.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, getString(R.string.log_toast_file_error), Toast.LENGTH_LONG).show()
                         Log.d("BluZ-BT", "Create file error.")
                     }
                 }
@@ -89,7 +89,7 @@ class LogFragment : Fragment() {
         val btnGetHWInfo: Button = view.findViewById(R.id.btnGetHWInfo)
         btnGetHWInfo.setOnClickListener {
             GO.BTT.sendCommand(10u)
-            Toast.makeText(GO.mainContext, "Request HW info", Toast.LENGTH_SHORT).show()
+            Toast.makeText(GO.mainContext, getString(R.string.log_toast_hw_request), Toast.LENGTH_SHORT).show()
         }
 
         val btnClearLog: Button = view.findViewById(R.id.buttonClearLog)

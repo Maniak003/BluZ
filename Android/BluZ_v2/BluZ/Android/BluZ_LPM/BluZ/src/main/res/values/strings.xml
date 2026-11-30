@@ -246,4 +246,20 @@
     <string name="msg_error_fmt">Error: %1$s</string>
     <string name="setup_chi_bad_format">Format incorrect</string>
     <string name="setup_chi_bad_format_msg">Selected: %1$s\nExpect extension .chi\nContinue?</string>
+    <!-- Log / History -->
+    <string name="cd_back">Back</string>
+    <string name="log_title">Logs</string>
+    <string name="log_toast_dir_error">Directory create error</string>
+    <string name="log_toast_saved">Log %1$s saved</string>
+    <string name="log_toast_file_error">File create error</string>
+    <string name="log_toast_hw_request">Request HW info</string>
+    <string name="action_clear">Clear</string>
+    <string name="history_header">HISTORY · ACCUMULATED SPECTRUM</string>
+    <string name="history_stats">Statistics</string>
+    <string name="history_unit_pulses">pulses</string>
+    <string name="history_avg_cps">AVG CPS</string>
+    <string name="history_unit_pps">pulses/s</string>
+    <string name="history_cd_clear">Clear</string>
+    <string name="history_dlg_title">Delete event spectrum</string>
+    <string name="history_dlg_message">Do you really want to clear the data?\nThis action cannot be undone.</string>
 </resources>

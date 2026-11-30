@@ -161,4 +161,20 @@
     <string name="msg_error_fmt">Ошибка: %1$s</string>
     <string name="setup_chi_bad_format">Неверный формат</string>
     <string name="setup_chi_bad_format_msg">Выбрано: %1$s\nОжидается расширение .chi\nПродолжить?</string>
+    <!-- Log / History -->
+    <string name="cd_back">Назад</string>
+    <string name="log_title">Журнал</string>
+    <string name="log_toast_dir_error">Ошибка создания каталога</string>
+    <string name="log_toast_saved">Журнал %1$s сохранён</string>
+    <string name="log_toast_file_error">Ошибка создания файла</string>
+    <string name="log_toast_hw_request">Запрос информации об устройстве</string>
+    <string name="action_clear">Очистить</string>
+    <string name="history_header">ИСТОРИЯ · НАКОПЛЕННЫЙ СПЕКТР</string>
+    <string name="history_stats">Статистика</string>
+    <string name="history_unit_pulses">имп</string>
+    <string name="history_avg_cps">СР. CPS</string>
+    <string name="history_unit_pps">имп/с</string>
+    <string name="history_cd_clear">Очистить</string>
+    <string name="history_dlg_title">Удаление спектра событий</string>
+    <string name="history_dlg_message">Вы действительно хотите очистить данные?\nЭто действие нельзя отменить.</string>
 </resources>
