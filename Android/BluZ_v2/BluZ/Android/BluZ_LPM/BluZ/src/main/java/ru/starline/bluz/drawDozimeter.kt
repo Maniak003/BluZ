@@ -113,8 +113,8 @@ class drawDozimeter {
             dozimeterSMA[ttt] = tmpSM / SMAWindow
         }
 
-        textMax.text = "MAX ${maxY.toInt()}"
-        textMin.text = "MIN ${minY.toInt()}"
+        textMax.text = textMax.context.getString(R.string.dose_max_fmt, maxY.toInt())
+        textMin.text = textMin.context.getString(R.string.dose_min_fmt, minY.toInt())
 
         var deltaY = maxY - minY
         if (deltaY > 0) {

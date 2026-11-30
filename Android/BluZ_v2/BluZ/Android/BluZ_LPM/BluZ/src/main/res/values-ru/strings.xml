@@ -194,4 +194,21 @@
     <string name="spec_counts_fmt">Импульсы: %1$s</string>
     <string name="spec_subtitle">КАНАЛОВ · %1$d</string>
     <string name="spec_subtitle_range">КАНАЛОВ · %1$d · %2$d – %3$d кэВ</string>
+    <!-- Dose -->
+    <string name="dose_title">Дозиметр · 512 измерений</string>
+    <string name="dose_avg_caps">СРЕДНЕЕ</string>
+    <string name="dose_distribution">РАСПРЕДЕЛЕНИЕ ДОЗЫ · 512 CH</string>
+    <string name="dose_distribution_short">РАСПРЕДЕЛЕНИЕ · 512 CH</string>
+    <string name="dose_min_fmt">MIN %1$d</string>
+    <string name="dose_max_fmt">MAX %1$d</string>
+    <string name="dose_status_overload">Перегрузка</string>
+    <string name="dose_status_l3">Превышение порога 3</string>
+    <string name="dose_status_l2">Превышение порога 2</string>
+    <string name="dose_status_l1">Превышение порога 1</string>
+    <string name="dose_status_normal">В норме</string>
+    <string name="unit_msvh">мЗв/ч</string>
+    <string name="unit_svh">Зв/ч</string>
+    <string name="unit_mrh">мР/ч</string>
+    <string name="unit_rh">Р/ч</string>
+    <string name="clock_seconds">%1$d сек</string>
 </resources>

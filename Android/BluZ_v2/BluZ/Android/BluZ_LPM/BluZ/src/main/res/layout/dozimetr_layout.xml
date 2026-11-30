@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/dozimeterView"
     android:layout_width="match_parent"
@@ -33,7 +34,7 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/bz_inter_bold"
                 android:letterSpacing="0.12"
-                android:text="Дозиметр · 512 измерений"
+                android:text="@string/dose_title"
                 android:textAllCaps="false"
                 android:textColor="@color/bz_text_muted"
                 android:textSize="11sp"
@@ -43,7 +44,7 @@
                 android:id="@+id/bzDoseStatusTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="В норме"
+                tools:text="В норме"
                 android:textColor="@color/bz_text"
                 android:textSize="22sp"
                 android:fontFamily="@font/bz_inter_bold" />
@@ -56,7 +57,7 @@
             android:background="@drawable/bg_bz_icon_button"
             android:src="@drawable/ic_bz_clear"
             app:tint="@color/bz_danger"
-            android:contentDescription="Clear" />
+            android:contentDescription="@string/history_cd_clear" />
     </LinearLayout>
 
     <!-- Hero card -->
@@ -84,7 +85,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="МОЩНОСТЬ ДОЗЫ"
+                android:text="@string/spec_dose_rate"
                 android:textColor="@color/bz_text_muted"
                 android:textSize="10sp"
                 android:textStyle="bold"
@@ -114,7 +115,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:layout_marginBottom="6dp"
-                    android:text="мкР/ч"
+                    android:text="@string/setup_unit_urh"
                     android:textColor="@color/bz_text_dim"
                     android:textSize="13sp"
                     android:fontFamily="@font/bz_jetbrains_mono" />
@@ -125,7 +126,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Среднее: 0.00"
+                tools:text="Среднее: 0.00"
                 android:textColor="@color/bz_text_muted"
                 android:textSize="12sp"
                 android:fontFamily="@font/bz_jetbrains_mono" />
@@ -140,7 +141,7 @@
             android:paddingTop="4dp"
             android:paddingEnd="10dp"
             android:paddingBottom="4dp"
-            android:text="NORMAL"
+            tools:text="NORMAL"
             android:textColor="@color/bz_accent"
             android:textSize="11sp"
             android:textStyle="bold"
@@ -177,7 +178,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="РАСПРЕДЕЛЕНИЕ ДОЗЫ · 512 CH"
+                android:text="@string/dose_distribution"
                 android:textColor="@color/bz_text_muted"
                 android:textSize="10sp"
                 android:textStyle="bold"
@@ -189,7 +190,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="12dp"
-                android:text="MIN 0"
+                tools:text="MIN 0"
                 android:textColor="@color/bz_text_dim"
                 android:textSize="11sp"
                 android:fontFamily="@font/bz_jetbrains_mono" />
@@ -198,7 +199,7 @@
                 android:id="@+id/txtMAXDoze"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="MAX 0"
+                tools:text="MAX 0"
                 android:textColor="@color/bz_text_dim"
                 android:textSize="11sp"
                 android:fontFamily="@font/bz_jetbrains_mono" />

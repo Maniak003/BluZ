@@ -707,31 +707,31 @@ class globalObj {
                 GO.bzDoseStatusPill?.text = "OVERLOAD"
                 GO.bzDoseStatusPill?.setBackgroundResource(R.drawable.bg_bz_chip_danger)
                 GO.bzDoseStatusPill?.setTextColor(ContextCompat.getColor(GO.mainContext, R.color.bz_on_danger))
-                GO.bzDoseStatusTitle?.text = "Перегрузка"
+                GO.bzDoseStatusTitle?.setText(R.string.dose_status_overload)
             }
             3 -> {
                 GO.bzDoseStatusPill?.text = "L3"
                 GO.bzDoseStatusPill?.setBackgroundResource(R.drawable.bg_bz_chip_danger)
                 GO.bzDoseStatusPill?.setTextColor(ContextCompat.getColor(GO.mainContext, R.color.bz_on_danger))
-                GO.bzDoseStatusTitle?.text = "Превышение порога 3"
+                GO.bzDoseStatusTitle?.setText(R.string.dose_status_l3)
             }
             2 -> {
                 GO.bzDoseStatusPill?.text = "L2"
                 GO.bzDoseStatusPill?.setBackgroundResource(R.drawable.bg_bz_chip_accent)
                 GO.bzDoseStatusPill?.setTextColor(ContextCompat.getColor(GO.mainContext, R.color.bz_alert_l2))
-                GO.bzDoseStatusTitle?.text = "Превышение порога 2"
+                GO.bzDoseStatusTitle?.setText(R.string.dose_status_l2)
             }
             1 -> {
                 GO.bzDoseStatusPill?.text = "L1"
                 GO.bzDoseStatusPill?.setBackgroundResource(R.drawable.bg_bz_chip_accent)
                 GO.bzDoseStatusPill?.setTextColor(ContextCompat.getColor(GO.mainContext, R.color.bz_warn))
-                GO.bzDoseStatusTitle?.text = "Превышение порога 1"
+                GO.bzDoseStatusTitle?.setText(R.string.dose_status_l1)
             }
             else -> {
                 GO.bzDoseStatusPill?.text = "NORMAL"
                 GO.bzDoseStatusPill?.setBackgroundResource(R.drawable.bg_bz_chip_accent)
                 GO.bzDoseStatusPill?.setTextColor(ContextCompat.getColor(GO.mainContext, R.color.bz_accent))
-                GO.bzDoseStatusTitle?.text = "В норме"
+                GO.bzDoseStatusTitle?.setText(R.string.dose_status_normal)
             }
         }
 
@@ -771,9 +771,9 @@ class globalObj {
         // Convert from мкР/ч → мкЗв/ч if requested (factor 0.01 used elsewhere in the app)
         var value: Float = if (useSievert) microR * 0.01f else microR
         val units: kotlin.Array<String> = if (useSievert)
-            arrayOf("мкЗв/ч", "мЗв/ч", "Зв/ч")
+            arrayOf(R.string.setup_unit_usvh, R.string.unit_msvh, R.string.unit_svh).map { mainContext.getString(it) }.toTypedArray()
         else
-            arrayOf("мкР/ч", "мР/ч", "Р/ч")
+            arrayOf(R.string.setup_unit_urh, R.string.unit_mrh, R.string.unit_rh).map { mainContext.getString(it) }.toTypedArray()
 
         val label: String
         val fmt: String
@@ -842,7 +842,7 @@ class globalObj {
 
     /* Форматирование длительности: секунды или hh:mm:ss (с dd: префиксом при >= 1 дня) */
     fun formatClock(totalSec: Int, showSeconds: Boolean): String {
-        if (showSeconds) return "$totalSec сек"
+        if (showSeconds) return mainContext.getString(R.string.clock_seconds, totalSec)
         val dd = totalSec / 86400
         val hh = (totalSec % 86400) / 3600
         val mm = (totalSec % 3600) / 60

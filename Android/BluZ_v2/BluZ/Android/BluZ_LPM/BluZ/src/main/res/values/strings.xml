@@ -279,4 +279,21 @@
     <string name="spec_counts_fmt">Counts: %1$s</string>
     <string name="spec_subtitle">CHANNELS · %1$d</string>
     <string name="spec_subtitle_range">CHANNELS · %1$d · %2$d – %3$d keV</string>
+    <!-- Dose -->
+    <string name="dose_title">Dosimeter · 512 samples</string>
+    <string name="dose_avg_caps">AVERAGE</string>
+    <string name="dose_distribution">DOSE DISTRIBUTION · 512 CH</string>
+    <string name="dose_distribution_short">DISTRIBUTION · 512 CH</string>
+    <string name="dose_min_fmt">MIN %1$d</string>
+    <string name="dose_max_fmt">MAX %1$d</string>
+    <string name="dose_status_overload">Overload</string>
+    <string name="dose_status_l3">Threshold 3 exceeded</string>
+    <string name="dose_status_l2">Threshold 2 exceeded</string>
+    <string name="dose_status_l1">Threshold 1 exceeded</string>
+    <string name="dose_status_normal">Normal</string>
+    <string name="unit_msvh">mSv/h</string>
+    <string name="unit_svh">Sv/h</string>
+    <string name="unit_mrh">mR/h</string>
+    <string name="unit_rh">R/h</string>
+    <string name="clock_seconds">%1$d s</string>
 </resources>
