@@ -163,7 +163,7 @@ class BluetoothInterface {
             GO.drawLOG.appendAppLogs("BLE disable.", 0)
             MainScope().launch {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(GO.mainContext, "BlueTooth disable ?", Toast.LENGTH_LONG).show()
+                    Toast.makeText(GO.mainContext, GO.mainContext.getString(R.string.bt_toast_disabled), Toast.LENGTH_LONG).show()
                     GO.scanButton.setTextColor(GO.mainContext.resources.getColor(R.color.buttonTextColor, GO.mainContext.theme))
                     GO.scanButton.text = GO.mainContext.getString(R.string.textScan)
                     launch {
@@ -253,7 +253,7 @@ class BluetoothInterface {
         if (GO.LEMAC.length != 17 || GO.LEMAC[0] == 'X') {
             MainScope().launch {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(GO.mainContext, "MAC address not setting.\nScan BT device.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(GO.mainContext, GO.mainContext.getString(R.string.bt_toast_mac_not_set), Toast.LENGTH_LONG).show()
                 }
             }
             return
@@ -264,7 +264,7 @@ class BluetoothInterface {
         if (!BTA.isEnabled) {
             MainScope().launch {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(GO.mainContext, "BlueTooth disable ?\nProgram terminated.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(GO.mainContext, GO.mainContext.getString(R.string.bt_toast_disabled_terminated), Toast.LENGTH_LONG).show()
                 }
             }
             GO.needTerminate = true
@@ -862,7 +862,7 @@ class BluetoothInterface {
             GO.drawLOG.appendAppLogs("Command $cmd not sent: device is not supported.", 0)
             MainScope().launch {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(GO.mainContext, "Command not sent: the device is not supported.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(GO.mainContext, GO.mainContext.getString(R.string.bt_toast_cmd_unsupported), Toast.LENGTH_SHORT).show()
                 }
             }
             return

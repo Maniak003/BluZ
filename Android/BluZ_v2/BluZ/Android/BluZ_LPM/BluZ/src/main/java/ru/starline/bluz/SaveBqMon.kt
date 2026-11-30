@@ -74,7 +74,7 @@ class SaveBqMon {
             sm += spectrData.get(i)
         }
         if (sm == 0.0) {
-            Toast.makeText(context, "The spectrum does not contain data. Unloading is not possible.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.save_toast_no_data), Toast.LENGTH_SHORT).show()
             return
         }
         var dataStr: String
@@ -82,11 +82,11 @@ class SaveBqMon {
         val now = calendar.time
         val simpleDateFormat = SimpleDateFormat("yyyyMMdd'_'HHmmss", Locale.getDefault())
         val fileName = simpleDateFormat.format(now)
-        Toast.makeText(context, "Saved " + GO.saveSpecterType2, Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.save_toast_saved, GO.saveSpecterType2), Toast.LENGTH_SHORT).show()
         // Check mount devices
         if (Environment.getExternalStorageState() != Environment.MEDIA_MOUNTED) {
-            Log.d("BluZ-BT", "SD-storage not available: ${Environment.getExternalStorageState()}")
-            Toast.makeText(context, "SD-storage not available: ${Environment.getExternalStorageState()}", Toast.LENGTH_LONG).show()
+            Log.d("BluZ-BT", context.getString(R.string.save_toast_no_storage, Environment.getExternalStorageState()))
+            Toast.makeText(context, context.getString(R.string.save_toast_no_storage, Environment.getExternalStorageState()), Toast.LENGTH_LONG).show()
             return
         }
         try {
@@ -97,7 +97,7 @@ class SaveBqMon {
                     Log.d("BluZ-BT", "SD Path: $SDPath/BluZ")
                 } else {
                     Log.d("BluZ-BT", "Create dir error.")
-                    Toast.makeText(context, "Directory create error.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, context.getString(R.string.log_toast_dir_error), Toast.LENGTH_LONG).show()
                     return
                 }
             }
@@ -105,7 +105,7 @@ class SaveBqMon {
             if (myFile.createNewFile()) {
                 Log.d("BluZ-BT", "File create Ok.")
             } else {
-                Toast.makeText(context, "File create error.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.log_toast_file_error), Toast.LENGTH_LONG).show()
                 Log.d("BluZ-BT", "Create file error.")
                 return
             }
@@ -146,12 +146,12 @@ class SaveBqMon {
             2 -> 4096
             else -> 1024
         }
-        Toast.makeText(context, "Saved " + GO.saveSpecterType1, Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.save_toast_saved, GO.saveSpecterType1), Toast.LENGTH_SHORT).show()
 
         // Check mount devices
         if (Environment.getExternalStorageState() != Environment.MEDIA_MOUNTED) {
-            Log.d("BluZ-BT", "SD-storage not available: ${Environment.getExternalStorageState()}")
-            Toast.makeText(context, "SD-storage not available: ${Environment.getExternalStorageState()}", Toast.LENGTH_LONG).show()
+            Log.d("BluZ-BT", context.getString(R.string.save_toast_no_storage, Environment.getExternalStorageState()))
+            Toast.makeText(context, context.getString(R.string.save_toast_no_storage, Environment.getExternalStorageState()), Toast.LENGTH_LONG).show()
             return
         }
 
@@ -173,7 +173,7 @@ class SaveBqMon {
                     Log.d("BluZ-BT", "SD Path: $SDPath/BluZ")
                 } else {
                     Log.d("BluZ-BT", "Create dir error.")
-                    Toast.makeText(context, "Directory create error.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, context.getString(R.string.log_toast_dir_error), Toast.LENGTH_LONG).show()
                     return
                 }
             }
@@ -182,7 +182,7 @@ class SaveBqMon {
             if (myFile.createNewFile()) {
                 Log.d("BluZ-BT", "File create Ok.")
             } else {
-                Toast.makeText(context, "File create error.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.log_toast_file_error), Toast.LENGTH_LONG).show()
                 Log.d("BluZ-BT", "Create file error.")
                 return
             }
@@ -200,10 +200,10 @@ class SaveBqMon {
                 if (loc != null) {
                     locationStr = " Lat: ${loc.latitude} Lng: ${loc.longitude} Alt: ${loc.altitude} Speed: ${loc.speed}"
                 } else {
-                    Toast.makeText(context, "GPS error.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.save_toast_gps_error), Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
-                Toast.makeText(context, "GPS write error: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.map_toast_gps_write_error, e.message), Toast.LENGTH_SHORT).show()
             }
 
 

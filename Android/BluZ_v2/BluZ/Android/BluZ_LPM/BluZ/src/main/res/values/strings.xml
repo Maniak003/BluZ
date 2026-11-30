@@ -80,7 +80,7 @@
     <string name="textApplication_logs">Application logs</string>
     <string name="textLog_level">Log level:</string>
     <string name="textHardware">Hardware</string>
-    <string name="Polinom_text">Полином A·x⁴ + B·x³ + C·x² + D·x + E</string>
+    <string name="Polinom_text">Polynomial A·x⁴ + B·x³ + C·x² + D·x + E</string>
     <!-- TODO: Remove or change this placeholder text
     <string name="hello_blank_fragment">Hello blank fragment</string> -->
     <!-- Common / Map -->
@@ -317,4 +317,21 @@
     <string name="main_perm_disabled_title">Permissions disabled</string>
     <string name="main_perm_disabled_message">Permissions are disabled permanently. Grant the necessary permissions in settings.</string>
     <string name="main_open_settings">Settings</string>
+    <!-- Other -->
+    <string name="mac_incorrect">MAC: %1$s incorrect</string>
+    <string name="mac_not_set">MAC address not set.\nScan your device.</string>
+    <string name="save_toast_no_data">The spectrum does not contain data. Unloading is not possible.</string>
+    <string name="save_toast_saved">Saved %1$s</string>
+    <string name="save_toast_no_storage">SD-storage not available: %1$s</string>
+    <string name="save_toast_gps_error">GPS error</string>
+    <string name="bt_toast_disabled">Bluetooth disabled?</string>
+    <string name="bt_toast_disabled_terminated">Bluetooth disabled?\nProgram terminated.</string>
+    <string name="bt_toast_mac_not_set">MAC address not set.\nScan for a BT device.</string>
+    <string name="bt_toast_cmd_unsupported">Command not sent: the device is not supported.</string>
+    <string name="isotope_info">%1$s %2$s keV</string>
+    <string name="isotope_info_activity">%1$s %2$s keV · %3$s Bq</string>
+    <string name="svc_monitoring_title">BLE Monitoring Active</string>
+    <string name="svc_tracking_device">Tracking device: %1$s</string>
+    <string name="svc_waiting_data">Waiting for data from the device…</string>
+    <string name="svc_track_recorded">Track is recorded</string>
 </resources>

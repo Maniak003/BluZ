@@ -232,4 +232,43 @@
     <string name="main_perm_disabled_title">Разрешения отключены</string>
     <string name="main_perm_disabled_message">Разрешения отключены навсегда. Выдайте необходимые разрешения в настройках.</string>
     <string name="main_open_settings">Настройки</string>
+    <!-- Other -->
+    <string name="mac_incorrect">MAC: %1$s некорректен</string>
+    <string name="mac_not_set">MAC-адрес не задан.\nНайдите устройство.</string>
+    <string name="save_toast_no_data">В спектре нет данных. Выгрузка невозможна.</string>
+    <string name="save_toast_saved">Сохранено: %1$s</string>
+    <string name="save_toast_no_storage">Хранилище недоступно: %1$s</string>
+    <string name="save_toast_gps_error">Ошибка GPS</string>
+    <string name="bt_toast_disabled">Bluetooth выключен?</string>
+    <string name="bt_toast_disabled_terminated">Bluetooth выключен?\nПрограмма завершена.</string>
+    <string name="bt_toast_mac_not_set">MAC-адрес не задан.\nНайдите BT-устройство.</string>
+    <string name="bt_toast_cmd_unsupported">Команда не отправлена: устройство не поддерживается.</string>
+    <string name="isotope_info">%1$s %2$sкэВ</string>
+    <string name="isotope_info_activity">%1$s %2$sкэВ · %3$s Бк</string>
+    <string name="svc_monitoring_title">Мониторинг BLE активен</string>
+    <string name="svc_tracking_device">Отслеживание устройства: %1$s</string>
+    <string name="svc_waiting_data">Ожидание данных от прибора…</string>
+    <string name="svc_track_recorded">Трек записывается</string>
+    <!-- Legacy keys -->
+    <string name="textSaveBQ">BqMon</string>
+    <string name="textLoadSpectr">Загрузить</string>
+    <string name="saveComplete">Сохранено</string>
+    <string name="textTrack">Треки</string>
+    <string name="textScan">Поиск</string>
+    <string name="textRecord">Запись</string>
+    <string name="saveMAP">Сохранить</string>
+    <string name="newTarck">Новый</string>
+    <string name="historyRequest">Запрос истории</string>
+    <string name="hintDnl4096">DNL работает только при 4096 каналах</string>
+    <string name="writeToDevice">Записать</string>
+    <string name="textSaveSetup">Сохранить</string>
+    <string name="textRestoreSetup">Восст.</string>
+    <string name="textFind">Найти</string>
+    <string name="textClearLog">Очистить</string>
+    <string name="stopRec">Стоп</string>
+    <string name="startRec">Запись</string>
+    <string name="resetLogs">Журнал очищен</string>
+    <string name="resetDosimeter">Сброс выполнен</string>
+    <string name="readFromDevice">Прочитать</string>
+    <string name="Polinom_text">Полином A·x⁴ + B·x³ + C·x² + D·x + E</string>
 </resources>

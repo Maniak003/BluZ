@@ -40,7 +40,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/bz_inter_bold"
                     android:letterSpacing="0.12"
-                    android:text="Статисктика"
+                    android:text="@string/history_stats"
                     android:textColor="@color/bz_text_muted"
                     android:textSize="9sp"
                     android:textStyle="bold" />
@@ -67,7 +67,7 @@
                         android:layout_marginStart="3dp"
                         android:layout_marginBottom="3dp"
                         android:fontFamily="@font/bz_jetbrains_mono"
-                        android:text="имп"
+                        android:text="@string/history_unit_pulses"
                         android:textColor="@color/bz_text_dim"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -90,7 +90,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/bz_inter_bold"
                     android:letterSpacing="0.12"
-                    android:text="СР. CPS"
+                    android:text="@string/history_avg_cps"
                     android:textColor="@color/bz_text_muted"
                     android:textSize="9sp"
                     android:textStyle="bold" />
@@ -117,7 +117,7 @@
                         android:layout_marginStart="3dp"
                         android:layout_marginBottom="3dp"
                         android:fontFamily="@font/bz_jetbrains_mono"
-                        android:text="имп/с"
+                        android:text="@string/history_unit_pps"
                         android:textColor="@color/bz_text_dim"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -230,7 +230,7 @@
                 android:layout_height="36dp"
                 android:layout_marginStart="6dp"
                 android:background="@drawable/bg_bz_icon_button"
-                android:contentDescription="Clear"
+                android:contentDescription="@string/history_cd_clear"
                 android:src="@drawable/ic_bz_clear"
                 android:visibility="visible"
                 app:tint="@color/bz_danger" />

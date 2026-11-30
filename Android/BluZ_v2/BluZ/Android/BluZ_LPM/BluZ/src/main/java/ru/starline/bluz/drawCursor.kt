@@ -193,7 +193,7 @@ class drawCursor {
                     // Активность считается только если окно [low..high] целиком внутри спектра
                     // и в справочнике указана энергозависимая чувствительность (Activity > 0).
                     if (isotop.Activity == 0 || low < 0 || high >= n) {
-                        GO.txtIsotopInfo?.text = isotop.Name + " " + isotop.Energy.toString() + "кэВ"
+                        GO.txtIsotopInfo?.text = GO.mainContext.getString(R.string.isotope_info, isotop.Name, isotop.Energy.toString())
                     } else {
                         /*
                         *   Расчитываем фоновую активность
@@ -212,7 +212,7 @@ class drawCursor {
                         if (activ < 0.0f) {     // Да, такое может быть из-за не правильного расчета фона
                             activ = 0.0f
                         }
-                        GO.txtIsotopInfo?.text = isotop.Name + " " + isotop.Energy.toString() + "кэВ · " + round(activ).toString() + " Бк"
+                        GO.txtIsotopInfo?.text = GO.mainContext.getString(R.string.isotope_info_activity, isotop.Name, isotop.Energy.toString(), round(activ).toString())
                     }
                 }
             } else {

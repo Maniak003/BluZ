@@ -378,8 +378,8 @@ class BleMonitoringService : Service() {
         )
 
         return NotificationCompat.Builder(this, "ble_monitor_silent")
-            .setContentTitle("BLE Monitoring Active")
-            .setContentText("Tracking device: $TARGET_DEVICE_MAC")
+            .setContentTitle(getString(R.string.svc_monitoring_title))
+            .setContentText(getString(R.string.svc_tracking_device, TARGET_DEVICE_MAC))
             //.setSmallIcon(R.drawable.ic_bluetooth_searching)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentIntent(pendingIntent)
@@ -607,7 +607,7 @@ class BleMonitoringService : Service() {
             // До первого пакета — прочерки, чтобы не показывать ложные нули.
             val unit = if (hasCoef) (if (GO.isSievert) "uSv/h" else "uR/h") else "cps"
             val dosePart = if (hasCoef) " / — $unit" else ""
-            "CPS: —$dosePart$magnitudeLine\nRSSI: — dBm\nОжидание данных от прибора…"
+            "CPS: —$dosePart$magnitudeLine\nRSSI: — dBm\n${getString(R.string.svc_waiting_data)}"
         } else if (!hasCoef) {
             // Коэффициент CPS→μR/h не настроен — показываем только CPS.
             "CPS: %.0f$magnitudeLine\nRSSI: %d dBm".format(cps, rssi)
@@ -625,7 +625,7 @@ class BleMonitoringService : Service() {
         val notification = NotificationCompat.Builder(this, "ble_monitor_silent")
             .setSmallIcon(R.drawable.ic_radiation_24)
             //.setLargeIcon(largeIcon)
-            .setContentTitle("Track is recorded.")
+            .setContentTitle(getString(R.string.svc_track_recorded))
             .setContentText(formattedCps)
             .setStyle(NotificationCompat.BigTextStyle().bigText(formattedCps)) // Для крупного текста
             .setContentIntent(createPendingIntent())

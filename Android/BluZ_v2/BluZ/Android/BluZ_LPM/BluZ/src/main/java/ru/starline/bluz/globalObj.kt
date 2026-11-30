@@ -738,7 +738,7 @@ class globalObj {
         /* Legacy CPS / dose line */
         if (GO.overloadFlag) {
             @Suppress("DEPRECATION")
-            GO.txtStat3.setText(Html.fromHtml("<font color=#FF2EE8>Overload"))
+            GO.txtStat3.setText(Html.fromHtml("<font color=#FF2EE8>" + mainContext.getString(R.string.dose_status_overload)))
         } else if (hasCoef) {
             GO.txtStat3.text = "CPS:%d (%s %s) Avg:%s %s".format(
                 GO.pulsePerSec.toLong(), doseText, doseUnit, avgText, avgUnit
@@ -1179,7 +1179,7 @@ class globalObj {
         if (norm.matches(macRegex) && norm.split(":").all { it.toInt(16) in 0..255 }) {
             GO.LEMAC = GO.textMACADR.text.toString().uppercase()
         } else {
-            Toast.makeText(GO.mainContext, "MAC: $norm incorrect", Toast.LENGTH_SHORT).show()
+            Toast.makeText(GO.mainContext, mainContext.getString(R.string.mac_incorrect, norm), Toast.LENGTH_SHORT).show()
         }
         //Log.d("BluZ-BT", "Reject chann: " + GO.rejectChann )
         GO.PP.setPropInt(propCfgRejectCann, GO.rejectChann)                    // Сохраним количество не отображаемых каналов
@@ -1415,7 +1415,7 @@ class globalObj {
             GO.drawLOG.appendAppLogs("MAC address not set.", 0)
             //GO.viewPager.setCurrentItem(0, false)
             //GO.viewPager.setCurrentItem(4, false)
-            Toast.makeText(GO.mainContext, "MAC address not set.\nScan your device.", Toast.LENGTH_LONG ).show()
+            Toast.makeText(GO.mainContext, GO.mainContext.getString(R.string.mac_not_set), Toast.LENGTH_LONG ).show()
             GO.txtStat1.visibility = View.INVISIBLE
             GO.txtStat2.visibility = View.INVISIBLE
             GO.txtStat3.visibility = View.INVISIBLE
