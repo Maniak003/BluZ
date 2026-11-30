@@ -18,7 +18,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="ИСТОРИЯ · СВАЙП ВПРАВО — СПЕКТР"
+            android:text="@string/spec_swipe_to_spectrum"
             android:textColor="@color/bz_text_muted"
             android:textSize="10sp"
             android:letterSpacing="0.04"
@@ -40,7 +40,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="ИНТЕГРАЛ"
+                    android:text="@string/spec_integral"
                     android:textColor="@color/bz_text_muted"
                     android:textSize="9sp"
                     android:letterSpacing="0.12"
@@ -67,7 +67,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="СР. CPS"
+                    android:text="@string/history_avg_cps"
                     android:textColor="@color/bz_text_muted"
                     android:textSize="9sp"
                     android:letterSpacing="0.12"
@@ -130,5 +130,5 @@
         android:background="@drawable/bg_bz_icon_button"
         android:src="@drawable/ic_bz_clear"
         android:tint="@color/bz_danger"
-        android:contentDescription="Clear" />
+        android:contentDescription="@string/history_cd_clear" />
 </LinearLayout>

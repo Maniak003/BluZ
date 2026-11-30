@@ -262,4 +262,21 @@
     <string name="history_cd_clear">Clear</string>
     <string name="history_dlg_title">Delete event spectrum</string>
     <string name="history_dlg_message">Do you really want to clear the data?\nThis action cannot be undone.</string>
+    <!-- Spectrum -->
+    <string name="cd_save">Save</string>
+    <string name="spec_cd_start_stop">Start/Stop</string>
+    <string name="spec_avg">AVERAGE</string>
+    <string name="spec_counter_colon">COUNTER:</string>
+    <string name="spec_counter">COUNTER</string>
+    <string name="spec_dose_rate">DOSE RATE</string>
+    <string name="spec_dose">DOSE</string>
+    <string name="spec_swipe_to_spectrum">HISTORY · SWIPE RIGHT — SPECTRUM</string>
+    <string name="spec_swipe_to_history"> SWIPE LEFT — VIEW HISTORY</string>
+    <string name="spec_integral">TOTAL</string>
+    <string name="action_add">Add</string>
+    <string name="spec_dlg_enter_energy">Enter energy for channel %1$d, point: %2$d</string>
+    <string name="spec_dlg_clear_title">Delete accumulated spectrum</string>
+    <string name="spec_counts_fmt">Counts: %1$s</string>
+    <string name="spec_subtitle">CHANNELS · %1$d</string>
+    <string name="spec_subtitle_range">CHANNELS · %1$d · %2$d – %3$d keV</string>
 </resources>

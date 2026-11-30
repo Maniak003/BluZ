@@ -42,7 +42,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/bz_inter_bold"
                     android:letterSpacing="0.12"
-                    android:text="ДОЗА"
+                    android:text="@string/spec_dose"
                     android:textColor="@color/bz_text_muted"
                     android:textSize="9sp"
                     android:textStyle="bold" />
@@ -70,7 +70,7 @@
                         android:layout_marginStart="3dp"
                         android:layout_marginBottom="3dp"
                         android:fontFamily="@font/bz_jetbrains_mono"
-                        android:text="мкР/ч"
+                        android:text="@string/setup_unit_urh"
                         android:textColor="@color/bz_text_dim"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -93,7 +93,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/bz_inter_bold"
                     android:letterSpacing="0.12"
-                    android:text="СРЕДНЯЯ"
+                    android:text="@string/spec_avg"
                     android:textColor="@color/bz_text_muted"
                     android:textSize="9sp"
                     android:textStyle="bold" />
@@ -121,7 +121,7 @@
                         android:layout_marginStart="3dp"
                         android:layout_marginBottom="3dp"
                         android:fontFamily="@font/bz_jetbrains_mono"
-                        android:text="мкР/ч"
+                        android:text="@string/setup_unit_urh"
                         android:textColor="@color/bz_text_dim"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -144,7 +144,7 @@
                     android:id="@+id/textView41"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="СЧЕТЧИК"
+                    android:text="@string/spec_counter"
                     android:textColor="@color/bz_text_muted"
                     android:textSize="9sp"
                     android:textStyle="bold" />
@@ -171,7 +171,7 @@
                 android:layout_height="38dp"
                 android:layout_marginEnd="6dp"
                 android:background="@drawable/bg_bz_icon_button"
-                android:contentDescription="Save"
+                android:contentDescription="@string/cd_save"
                 android:src="@drawable/ic_bz_save"
                 app:tint="@color/bz_text" />
 
@@ -186,7 +186,7 @@
                 android:layout_width="38dp"
                 android:layout_height="38dp"
                 android:background="@drawable/bg_bz_circle_accent"
-                android:contentDescription="Start/Stop"
+                android:contentDescription="@string/spec_cd_start_stop"
                 android:scaleType="center"
                 android:src="@drawable/ic_bz_play"
                 app:tint="@color/bz_on_accent" />
@@ -319,7 +319,7 @@
                 android:layout_height="34dp"
                 android:layout_marginStart="4dp"
                 android:background="@drawable/bg_bz_icon_button"
-                android:contentDescription="Clear"
+                android:contentDescription="@string/history_cd_clear"
                 android:src="@drawable/ic_bz_clear"
                 app:tint="@color/bz_danger" />
         </LinearLayout>

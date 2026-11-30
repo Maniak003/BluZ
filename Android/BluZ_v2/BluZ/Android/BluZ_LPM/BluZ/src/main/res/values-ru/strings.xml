@@ -177,4 +177,21 @@
     <string name="history_cd_clear">Очистить</string>
     <string name="history_dlg_title">Удаление спектра событий</string>
     <string name="history_dlg_message">Вы действительно хотите очистить данные?\nЭто действие нельзя отменить.</string>
+    <!-- Spectrum -->
+    <string name="cd_save">Сохранить</string>
+    <string name="spec_cd_start_stop">Старт/Стоп</string>
+    <string name="spec_avg">СРЕДНЯЯ</string>
+    <string name="spec_counter_colon">СЧЕТЧИК:</string>
+    <string name="spec_counter">СЧЕТЧИК</string>
+    <string name="spec_dose_rate">МОЩНОСТЬ ДОЗЫ</string>
+    <string name="spec_dose">ДОЗА</string>
+    <string name="spec_swipe_to_spectrum">ИСТОРИЯ · СВАЙП ВПРАВО — СПЕКТР</string>
+    <string name="spec_swipe_to_history"> СВАЙП ВЛЕВО — ПРОСМОТР ИСТОРИИ</string>
+    <string name="spec_integral">ИНТЕГРАЛ</string>
+    <string name="action_add">Добавить</string>
+    <string name="spec_dlg_enter_energy">Энергия для канала %1$d, точка: %2$d</string>
+    <string name="spec_dlg_clear_title">Удаление набранного спектра</string>
+    <string name="spec_counts_fmt">Импульсы: %1$s</string>
+    <string name="spec_subtitle">КАНАЛОВ · %1$d</string>
+    <string name="spec_subtitle_range">КАНАЛОВ · %1$d · %2$d – %3$d кэВ</string>
 </resources>

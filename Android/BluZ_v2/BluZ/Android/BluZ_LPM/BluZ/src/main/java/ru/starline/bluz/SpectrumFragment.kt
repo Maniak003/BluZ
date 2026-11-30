@@ -251,12 +251,12 @@ class SpectrumFragment : Fragment() {
             btnConfirmCalibrate.text = "X"
             if (GO.drawCURSOR.drawCursorInit) {
                 val builder: AlertDialog.Builder = AlertDialog.Builder(it.context)
-                builder.setTitle("Enter energy for channel " + GO.drawCURSOR.curChan.toString() + ", point: " + (calState + 1).toString())
+                builder.setTitle(getString(R.string.spec_dlg_enter_energy, GO.drawCURSOR.curChan, calState + 1))
                 val inEnergy = EditText(context)
                 inEnergy.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
                 inEnergy.inputType = InputType.TYPE_CLASS_NUMBER
                 builder.setView(inEnergy)
-                builder.setPositiveButton("Add") { _, _ ->
+                builder.setPositiveButton(R.string.action_add) { _, _ ->
                     if (inEnergy.text.isNotEmpty()) {
                         if (calState == 0) {
                             GO.enrgCalc.clearCalibration()
@@ -276,7 +276,7 @@ class SpectrumFragment : Fragment() {
                         }
                     }
                 }
-                    .setNegativeButton("Cancel") { _, _ -> }
+                    .setNegativeButton(R.string.action_cancel) { _, _ -> }
                 builder.create()
                 builder.show()
             }
@@ -368,14 +368,14 @@ class SpectrumFragment : Fragment() {
             //GO.BTT.sendCommand(1u)
             //GO.drawSPECTER.resetSpecter()
             AlertDialog.Builder(view.context)
-                .setTitle("Удаление набранного спектра.")
-                .setMessage("Вы действительно хотите очистить данные?\nЭто действие нельзя отменить.")
-                .setPositiveButton("Очистить") { dialog, _ ->
+                .setTitle(R.string.spec_dlg_clear_title)
+                .setMessage(R.string.history_dlg_message)
+                .setPositiveButton(R.string.action_clear) { dialog, _ ->
                     // Выполняем очистку только после подтверждения
                     GO.BTT.sendCommand(1u)
                     GO.drawSPECTER.resetSpecter()
                 }
-                .setNegativeButton("Отмена", null) // null автоматически закрывает диалог
+                .setNegativeButton(R.string.action_cancel, null) // null автоматически закрывает диалог
                 .setCancelable(true)               // позволяет закрыть по нажатию вне окна или кнопке Back
                 .show()
         }
@@ -393,7 +393,7 @@ class SpectrumFragment : Fragment() {
         GO.bzSpecAvgValue?.setOnClickListener(toggleUnits)
         GO.bzSpecDoseUnit?.setOnClickListener(toggleUnits)
         GO.bzSpecAvgUnit?.setOnClickListener(toggleUnits)
-        GO.bzTotalSpectrPulses?.text = "Counts: " + GO.spectrometerPulse.toString()
+        GO.bzTotalSpectrPulses?.text = getString(R.string.spec_counts_fmt, GO.spectrometerPulse.toString())
         applySpecUnitLabels()
         GO.applyDoseReadouts()
 
@@ -549,7 +549,7 @@ class SpectrumFragment : Fragment() {
      * через [MainActivity.applyDoseReadouts] на каждом BLE-фрейме.
      */
     private fun applySpecUnitLabels() {
-        val unit = if (GO.isSievert) "мкЗв/ч" else "мкР/ч"
+        val unit = getString(if (GO.isSievert) R.string.setup_unit_usvh else R.string.setup_unit_urh)
         GO.bzSpecDoseUnit?.text = unit
         GO.bzSpecAvgUnit?.text = unit
         //GO.bzTotalSpectrPulses?.text = GO.spectrometerPulse.toString()

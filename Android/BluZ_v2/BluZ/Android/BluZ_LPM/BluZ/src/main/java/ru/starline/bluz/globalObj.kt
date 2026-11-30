@@ -823,7 +823,7 @@ class globalObj {
         }*/
         if (GO.propCoef4096A == 0f && GO.propCoef4096B == 0f  && GO.propCoef4096C == 0f ) {
             // Калибровка не выставлена или 1:1 — диапазон не показываем.
-            tv.text = "КАНАЛОВ · $channels"
+            tv.text = tv.context.getString(R.string.spec_subtitle, channels)
             return
         } else {
             // Первый "живой" канал ограничен аппаратным порогом компаратора.
@@ -833,9 +833,9 @@ class globalObj {
             val eLast = GO.enrgCalc.channelToEnergy(lastCh, GO.spectrResolution).toInt()
             /* Проверка корректности калибровки */
             if (eLast < 0f || eLast > 10000f) {
-                tv.text = "КАНАЛОВ · $channels"
+                tv.text = tv.context.getString(R.string.spec_subtitle, channels)
             } else {
-                tv.text = "КАНАЛОВ · $channels · $eFirst – $eLast кэВ"
+                tv.text = tv.context.getString(R.string.spec_subtitle_range, channels, eFirst, eLast)
             }
         }
     }

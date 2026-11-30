@@ -35,7 +35,7 @@
         android:fontFamily="@font/bz_inter_bold"
         android:letterSpacing="0.04"
         android:maxLines="1"
-        android:text=" СВАЙП ВЛЕВО — ПРОСМОТР ИСТОРИИ"
+        android:text="@string/spec_swipe_to_history"
         android:textColor="@color/bz_text_muted"
         android:textSize="10sp"
         android:textStyle="bold" />

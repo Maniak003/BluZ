@@ -36,7 +36,7 @@
                 android:fontFamily="@font/bz_inter_bold"
                 android:letterSpacing="0.12"
                 android:maxLines="1"
-                android:text="КАНАЛ · 2048 · 0 – 3 МэВ"
+                tools:text="КАНАЛ · 2048 · 0 – 3 МэВ"
                 android:textColor="@color/bz_text_muted"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -53,7 +53,7 @@
                     android:layout_marginEnd="7dp"
                     android:layout_weight="0"
                     android:letterSpacing="0.12"
-                    android:text="СЧЕТЧИК:"
+                    android:text="@string/spec_counter_colon"
                     android:textColor="@color/bz_text_muted"
                     android:textSize="10sp"
                     android:textStyle="bold" />
@@ -78,7 +78,7 @@
             android:layout_height="40dp"
             android:layout_marginEnd="8dp"
             android:background="@drawable/bg_bz_icon_button"
-            android:contentDescription="Save"
+            android:contentDescription="@string/cd_save"
             android:src="@drawable/ic_bz_save"
             app:tint="@color/bz_text" />
 
@@ -87,7 +87,7 @@
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:background="@drawable/bg_bz_circle_accent"
-            android:contentDescription="Start/Stop"
+            android:contentDescription="@string/spec_cd_start_stop"
             android:scaleType="center"
             android:src="@drawable/ic_bz_play"
             app:tint="@color/bz_on_accent" />
@@ -118,7 +118,7 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/bz_inter_bold"
                 android:letterSpacing="0.12"
-                android:text="МОЩНОСТЬ ДОЗЫ"
+                android:text="@string/spec_dose_rate"
                 android:textColor="@color/bz_text_muted"
                 android:textSize="10sp"
                 android:textStyle="bold" />
@@ -148,7 +148,7 @@
                     android:layout_marginStart="4dp"
                     android:layout_marginBottom="4dp"
                     android:fontFamily="@font/bz_jetbrains_mono"
-                    android:text="мкР/ч"
+                    android:text="@string/setup_unit_urh"
                     android:textColor="@color/bz_text_dim"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -165,7 +165,7 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/bz_inter_bold"
                 android:letterSpacing="0.12"
-                android:text="СРЕДНЯЯ"
+                android:text="@string/spec_avg"
                 android:textColor="@color/bz_text_muted"
                 android:textSize="10sp"
                 android:textStyle="bold" />
@@ -195,7 +195,7 @@
                     android:layout_marginStart="4dp"
                     android:layout_marginBottom="4dp"
                     android:fontFamily="@font/bz_jetbrains_mono"
-                    android:text="мкР/ч"
+                    android:text="@string/setup_unit_urh"
                     android:textColor="@color/bz_text_dim"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -338,7 +338,7 @@
                 android:layout_height="36dp"
                 android:layout_marginStart="4dp"
                 android:background="@drawable/bg_bz_icon_button"
-                android:contentDescription="Clear"
+                android:contentDescription="@string/history_cd_clear"
                 android:src="@drawable/ic_bz_clear"
                 app:tint="@color/bz_danger" />
         </LinearLayout>
