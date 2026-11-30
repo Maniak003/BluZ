@@ -65,7 +65,7 @@
         android:layout_height="42dp"
         android:layout_marginTop="16dp"
         android:background="@drawable/bg_bz_icon_button"
-        android:text="Отмена"
+        android:text="@string/action_cancel"
         android:textAllCaps="false"
         android:textColor="@color/bz_text_dim"
         android:textSize="13sp"

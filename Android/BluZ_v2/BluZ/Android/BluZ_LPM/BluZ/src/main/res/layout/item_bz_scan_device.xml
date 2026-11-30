@@ -30,5 +30,5 @@
         android:background="@drawable/bg_bz_icon_button"
         android:src="@drawable/ic_bz_bell"
         app:tint="@color/bz_accent"
-        android:contentDescription="Ping device" />
+        android:contentDescription="@string/scan_cd_ping" />
 </LinearLayout>

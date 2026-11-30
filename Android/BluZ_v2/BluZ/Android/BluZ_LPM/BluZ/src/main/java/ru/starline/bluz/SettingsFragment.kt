@@ -1112,7 +1112,7 @@ class SettingsFragment : Fragment() {
 
         restartBtn.setOnClickListener {
             listContainer.removeAllViews()
-            hintTv.text = "Ожидание устройств…"
+            hintTv.text = getString(R.string.scan_waiting)
             launchScanCycle(countdownTv, hintTv, listContainer)
         }
 
@@ -1142,7 +1142,7 @@ class SettingsFragment : Fragment() {
 
         val totalSec = (scanDurationMs / 1000).toInt()
         countdownTv.visibility = View.VISIBLE
-        countdownTv.text = "(${totalSec}с)"
+        countdownTv.text = getString(R.string.scan_countdown, totalSec)
 
         // Обратный отсчёт обновляет заголовок раз в секунду
         scanCountdownJob = viewLifecycleOwner.lifecycleScope.launch {
@@ -1150,7 +1150,7 @@ class SettingsFragment : Fragment() {
             while (remaining > 0) {
                 kotlinx.coroutines.delay(1000L)
                 remaining--
-                if (isAdded) countdownTv.text = "(${remaining}с)"
+                if (isAdded) countdownTv.text = getString(R.string.scan_countdown, remaining)
             }
         }
 
@@ -1160,15 +1160,15 @@ class SettingsFragment : Fragment() {
                 onFound = { mac ->
                     if (!isAdded) return@scanForDevices
                     addDeviceRow(listContainer, mac)
-                    hintTv.text = "Найдено: ${listContainer.childCount}"
+                    hintTv.text = getString(R.string.scan_found, listContainer.childCount)
                 },
                 onComplete = {
                     if (!isAdded) return@scanForDevices
                     countdownTv.visibility = View.GONE
                     if (listContainer.childCount == 0) {
-                        hintTv.text = "Устройства BluZ не найдены"
+                        hintTv.text = getString(R.string.scan_none)
                     } else {
-                        hintTv.text = "Найдено: ${listContainer.childCount} · поиск завершён"
+                        hintTv.text = getString(R.string.scan_found_done, listContainer.childCount)
                     }
                 }
             )
@@ -1207,11 +1207,11 @@ class SettingsFragment : Fragment() {
         // Быстрый путь: уже подключены к нужному прибору — просто шлём команду.
         if (GO.BTT.connected && GO.LEMAC == mac) {
             GO.BTT.sendCommand(6u)
-            Toast.makeText(requireContext(), "Сигнал на $mac", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), getString(R.string.scan_toast_ping, mac), Toast.LENGTH_SHORT).show()
             return
         }
 
-        Toast.makeText(requireContext(), "Сигнал на $mac…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(requireContext(), getString(R.string.scan_toast_ping_connecting, mac), Toast.LENGTH_SHORT).show()
         viewLifecycleOwner.lifecycleScope.launch {
             // Меняем MAC — рвём текущее GATT-соединение (если есть) и автореконнект-таймер,
             // чтобы потом гарантированно подключиться к новому MAC.
@@ -1236,7 +1236,7 @@ class SettingsFragment : Fragment() {
             if (ok != null) {
                 GO.BTT.sendCommand(6u)
             } else if (isAdded) {
-                Toast.makeText(requireContext(), "Не удалось подключиться к $mac", Toast.LENGTH_LONG).show()
+                Toast.makeText(requireContext(), getString(R.string.scan_toast_connect_failed, mac), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1261,13 +1261,13 @@ class SettingsFragment : Fragment() {
         GO.textMACADR.setText(mac)
         GO.PP.setPropStr(GO.propCfgADDRESS, mac)
         if (!GO.autoLoadDeviceCfg) {
-            Toast.makeText(requireContext(), "MAC сохранён: $mac", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), getString(R.string.settings_toast_mac_saved, mac), Toast.LENGTH_SHORT).show()
             // Стартуем таймер автоподключения как в обычном flow Save
             GO.tmFull.startTimer()
             return
         }
 
-        Toast.makeText(requireContext(), "Подключение к $mac…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(requireContext(), getString(R.string.settings_toast_connecting, mac), Toast.LENGTH_SHORT).show()
         // Запускаем подключение и ждём первый фрейм с HardwareConfig
         GO.tmFull.startTimer()
         GO.BTT.initLeDevice()
@@ -1278,7 +1278,7 @@ class SettingsFragment : Fragment() {
                     GO.BTT.deviceFrames.first()
                 }
                 if (frame == null) {
-                    Toast.makeText(requireContext(), "Не удалось прочитать настройки (таймаут)", Toast.LENGTH_LONG).show()
+                    Toast.makeText(requireContext(), getString(R.string.settings_toast_cfg_timeout), Toast.LENGTH_LONG).show()
                     return@launch
                 }
                 // Прибор уже прислал свой фрейм с HardwareConfig — applyFrameToState в MainActivity
@@ -1286,10 +1286,10 @@ class SettingsFragment : Fragment() {
                 GO.readConfigFormDevice()
                 GO.writeConfigParameters()
                 reloadConfigParameters()
-                Toast.makeText(requireContext(), "Настройки загружены с прибора", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), getString(R.string.settings_toast_cfg_loaded), Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 Log.e("BluZ-BT", "Auto-load device cfg failed", e)
-                Toast.makeText(requireContext(), "Ошибка чтения настроек: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(requireContext(), getString(R.string.settings_toast_cfg_error, e.message), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1309,7 +1309,7 @@ class SettingsFragment : Fragment() {
      */
     private fun showBatteryCalibrationDialog() {
         if (!GO.BTT.connected) {
-            Toast.makeText(requireContext(), "Прибор не подключён", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), getString(R.string.msg_device_not_connected), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -1321,14 +1321,14 @@ class SettingsFragment : Fragment() {
         }
 
         val currentVoltageText = TextView(ctx).apply {
-            text = "Напряжение: %.2f В".format(GO.battLevel)
+            text = getString(R.string.batt_voltage, GO.battLevel)
             textSize = 14f
             setTextColor(ContextCompat.getColor(ctx, R.color.bz_text))
         }
         container.addView(currentVoltageText)
 
         val input = EditText(ctx).apply {
-            hint = "введите измеренное"
+            hint = getString(R.string.batt_hint)
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
             keyListener = android.text.method.DigitsKeyListener.getInstance("0123456789.,")
             val lp = LinearLayout.LayoutParams(
@@ -1341,15 +1341,15 @@ class SettingsFragment : Fragment() {
         container.addView(input)
 
         AlertDialog.Builder(ctx)
-            .setTitle("Калибровка АКБ")
+            .setTitle(R.string.batt_title)
             .setView(container)
-            .setPositiveButton("Отправить") { _, _ ->
+            .setPositiveButton(R.string.action_send) { _, _ ->
                 val raw = input.text.toString().trim().replace(',', '.')
                 val value = raw.toFloatOrNull()
                 if (value == null || value < 2.0f || value > 5.0f) {
                     Toast.makeText(
                         ctx,
-                        "Некорректное значение. Допустимо 2.00–5.00 В",
+                        getString(R.string.batt_invalid),
                         Toast.LENGTH_LONG
                     ).show()
                     return@setPositiveButton
@@ -1363,9 +1363,9 @@ class SettingsFragment : Fragment() {
                 GO.BTT.sendCommand(7u)
                 GO.battLevel = value
                 GO.showStatistics()
-                Toast.makeText(ctx, "Калибровка отправлена: %.2f В".format(value), Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, getString(R.string.batt_sent, value), Toast.LENGTH_SHORT).show()
             }
-            .setNegativeButton("Отмена") { dialog, _ -> dialog.cancel() }
+            .setNegativeButton(R.string.action_cancel) { dialog, _ -> dialog.cancel() }
             .show()
     }
 
@@ -1411,7 +1411,7 @@ class SettingsFragment : Fragment() {
      */
     private fun showAutoCalibrationModeDialog() {
         if (!GO.BTT.connected) {
-            Toast.makeText(requireContext(), "Прибор не подключён", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), getString(R.string.msg_device_not_connected), Toast.LENGTH_SHORT).show()
             return
         }
         val (dialog, view) = makeStyledBzDialog(R.layout.dialog_bz_autocalib_mode)
@@ -1440,13 +1440,9 @@ class SettingsFragment : Fragment() {
      */
     private fun showAutoCalibrationInstructionAndStart(mode: AutoCalibrationController.Mode) {
         showStyledMessage(
-            title = "Подготовка",
-            body = "Вам потребуется источник Ra-226. Не размещайте прибор и источник рядом " +
-                "без указания приложения. Во время калибровки экран не будет гаснуть. Когда " +
-                "потребуется действие с источником и прибором, прибор издаст сигнал.\n\n" +
-                "Автокалибровка может ошибаться. В некоторых случаях вам придётся " +
-                "устанавливать настройки вручную.",
-            positive = "Начать",
+            title = getString(R.string.calib_prep_title),
+            body = getString(R.string.calib_prep_body),
+            positive = getString(R.string.action_start),
             onPositive = { launchAutoCalibration(mode) },
         )
     }
@@ -1472,7 +1468,7 @@ class SettingsFragment : Fragment() {
         body: String,
         positive: String,
         onPositive: () -> Unit,
-        negative: String = "Отмена",
+        negative: String = getString(R.string.action_cancel),
         onNegative: (() -> Unit)? = null,
     ): AlertDialog {
         val (dialog, view) = makeStyledBzDialog(R.layout.dialog_bz_message)
@@ -1494,22 +1490,21 @@ class SettingsFragment : Fragment() {
      * на диалог результата. При failure показывает диалог ошибки.
      */
     private fun launchAutoCalibration(mode: AutoCalibrationController.Mode) {
-        launchControllerProcedure(dialogTitle = "Автокалибровка") { ctrl -> ctrl.start(mode) }
+        launchControllerProcedure(dialogTitle = getString(R.string.calib_progress_title)) { ctrl -> ctrl.start(mode) }
     }
 
     /** Standalone подбор только компаратора при текущих ВВ и полиноме. */
     private fun showStandaloneComparatorTuningDialog() {
         if (!GO.BTT.connected) {
-            Toast.makeText(requireContext(), "Прибор не подключён", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), getString(R.string.msg_device_not_connected), Toast.LENGTH_SHORT).show()
             return
         }
         showStyledMessage(
-            title = "Подбор компаратора",
-            body = "Подбор выполняется при естественном фоне. Не используйте во время " +
-                "измерения и/или при воздействии повышенного излучения.",
-            positive = "Начать",
+            title = getString(R.string.calib_comp_title),
+            body = getString(R.string.calib_comp_body),
+            positive = getString(R.string.action_start),
             onPositive = {
-                launchControllerProcedure(dialogTitle = "Подбор компаратора") { ctrl ->
+                launchControllerProcedure(dialogTitle = getString(R.string.calib_comp_title)) { ctrl ->
                     ctrl.startComparatorOnly()
                 }
             },
@@ -1591,20 +1586,20 @@ class SettingsFragment : Fragment() {
                 if (prompt != null && promptDialog == null) {
                     val (title, msg) = when (prompt) {
                         AutoCalibrationController.UserPrompt.RemoveSourceForCompTuning ->
-                            "Уберите источник" to "Уберите источник Ra-226 от прибора. Будет подобран уровень компаратора по чистому фону."
+                            getString(R.string.calib_prompt_remove_title) to getString(R.string.calib_prompt_remove_comp_body)
                         AutoCalibrationController.UserPrompt.PlaceSourceForCalibration ->
-                            "Верните источник" to "Поднесите источник Ra-226 к прибору и зафиксируйте. Будет подобрано высокое напряжение и накоплен спектр."
+                            getString(R.string.calib_prompt_return_title) to getString(R.string.calib_prompt_return_body)
                         AutoCalibrationController.UserPrompt.RemoveSourceForBackgroundCheck ->
-                            "Уберите источник" to "Уберите источник Ra-226 от прибора. После этого начнётся проверка собственного шума прибора."
+                            getString(R.string.calib_prompt_remove_title) to getString(R.string.calib_prompt_remove_bg_body)
                         AutoCalibrationController.UserPrompt.PlaceSourceForPolynomOnly ->
-                            "Поднесите источник" to "Поднесите источник Ra-226 к прибору и зафиксируйте до конца процедуры. Будет накоплен спектр и пересчитан полином."
+                            getString(R.string.calib_prompt_place_title) to getString(R.string.calib_prompt_place_poly_body)
                     }
                     val (pd, pView) = makeStyledBzDialog(R.layout.dialog_bz_message, cancelable = false)
                     pView.findViewById<TextView>(R.id.bzMsgTitle).text = title
                     pView.findViewById<TextView>(R.id.bzMsgBody).text = msg
                     pView.findViewById<Button>(R.id.bzMsgNegative).visibility = View.GONE
                     val posBtn = pView.findViewById<Button>(R.id.bzMsgPositive)
-                    posBtn.text = "Готово"
+                    posBtn.text = getString(R.string.action_done)
                     posBtn.setOnClickListener {
                         controller.resolveUserPrompt()
                         pd.dismiss()
@@ -1623,7 +1618,7 @@ class SettingsFragment : Fragment() {
                 if (st.phase == AutoCalibrationController.Phase.DONE) {
                     progressDialog.dismiss()
                     releaseKeepScreenOn()
-                    Toast.makeText(ctx, "Автокалибровка завершена", Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, getString(R.string.calib_toast_done), Toast.LENGTH_LONG).show()
                     reloadConfigParameters()
                     return@collect
                 }
@@ -1631,9 +1626,9 @@ class SettingsFragment : Fragment() {
                     progressDialog.dismiss()
                     releaseKeepScreenOn()
                     showStyledMessage(
-                        title = "Автокалибровка прервана",
+                        title = getString(R.string.calib_aborted_title),
                         body = st.failure,
-                        positive = "OK",
+                        positive = getString(R.string.action_ok),
                         onPositive = {},
                     ).also { d ->
                         // У этого диалога не нужна Отмена — скрываем.
@@ -1649,23 +1644,23 @@ class SettingsFragment : Fragment() {
 
     /** Локализованный заголовок текущей фазы. */
     private fun phaseTitle(phase: AutoCalibrationController.Phase): String = when (phase) {
-        AutoCalibrationController.Phase.IDLE -> "Подготовка"
-        AutoCalibrationController.Phase.HV_TUNING -> "Подбор высокого напряжения"
-        AutoCalibrationController.Phase.COMPARATOR_TUNING -> "Подбор уровня компаратора"
-        AutoCalibrationController.Phase.ACCUMULATING -> "Накопление спектра"
-        AutoCalibrationController.Phase.ANALYZING -> "Анализ"
-        AutoCalibrationController.Phase.BACKGROUND_CHECK -> "Проверка фона"
-        AutoCalibrationController.Phase.AWAITING_APPLY -> "Готово"
-        AutoCalibrationController.Phase.APPLYING -> "Запись в прибор"
-        AutoCalibrationController.Phase.DONE -> "Готово"
+        AutoCalibrationController.Phase.IDLE -> getString(R.string.calib_phase_idle)
+        AutoCalibrationController.Phase.HV_TUNING -> getString(R.string.calib_phase_hv)
+        AutoCalibrationController.Phase.COMPARATOR_TUNING -> getString(R.string.calib_phase_comp)
+        AutoCalibrationController.Phase.ACCUMULATING -> getString(R.string.calib_phase_accumulating)
+        AutoCalibrationController.Phase.ANALYZING -> getString(R.string.calib_phase_analyzing)
+        AutoCalibrationController.Phase.BACKGROUND_CHECK -> getString(R.string.calib_phase_background)
+        AutoCalibrationController.Phase.AWAITING_APPLY -> getString(R.string.calib_phase_done)
+        AutoCalibrationController.Phase.APPLYING -> getString(R.string.calib_phase_applying)
+        AutoCalibrationController.Phase.DONE -> getString(R.string.calib_phase_done)
     }
 
     /** Однострочная сводка текущих параметров для нижней строки прогресс-диалога. */
     private fun paramsLine(st: AutoCalibrationController.State): String {
         val parts = mutableListOf<String>()
-        if (st.currentHv > 0) parts += "ВВ ${st.currentHv}"
-        if (st.currentComparator > 0) parts += "Комп ${st.currentComparator}"
-        if (st.iteration > 0) parts += "итерация ${st.iteration}"
+        if (st.currentHv > 0) parts += getString(R.string.calib_param_hv, st.currentHv)
+        if (st.currentComparator > 0) parts += getString(R.string.calib_param_comp, st.currentComparator)
+        if (st.iteration > 0) parts += getString(R.string.calib_param_iter, st.iteration)
         return parts.joinToString(" · ")
     }
 
@@ -1679,20 +1674,19 @@ class SettingsFragment : Fragment() {
         releaseKeepScreenOn: () -> Unit,
     ) {
         val sb = StringBuilder()
-        sb.append("ВВ:        ${result.oldHv} → ${result.newHv}\n")
-        sb.append("Компаратор: ${result.oldComparator} → ${result.newComparator}\n\n")
-        sb.append("Полином:\n")
+        sb.append(getString(R.string.calib_res_hv, result.oldHv, result.newHv)).append("\n")
+        sb.append(getString(R.string.calib_res_comp, result.oldComparator, result.newComparator)).append("\n\n")
+        sb.append(getString(R.string.calib_res_poly)).append("\n")
         sb.append("  A = %.7f\n".format(result.cA))
         sb.append("  B = %.5f\n".format(result.cB))
         sb.append("  C = %.2f\n".format(result.cC))
-        sb.append("Верх шкалы: %.0f кэВ (цель 3500)\n".format(result.eAtLastChannel))
+        sb.append(getString(R.string.calib_res_top, result.eAtLastChannel)).append("\n")
         if (result.peaks.isNotEmpty()) {
-            sb.append("\nНайденные пики Ra-226 (невязка %.2f кэВ):\n".format(result.residualKev))
+            sb.append("\n").append(getString(R.string.calib_res_peaks, result.residualKev)).append("\n")
             for (p in result.peaks) {
                 val predicted = result.cA * p.channel * p.channel + result.cB * p.channel + result.cC
                 val diff = predicted - p.expectedEnergyKev
-                sb.append("  %d кэВ → канал %.1f (Δ %+.2f кэВ, %d счётов)\n"
-                    .format(p.expectedEnergyKev, p.channel, diff, p.countsInWindow))
+                sb.append(getString(R.string.calib_res_peak_line, p.expectedEnergyKev, p.channel, diff, p.countsInWindow)).append("\n")
             }
         }
 
