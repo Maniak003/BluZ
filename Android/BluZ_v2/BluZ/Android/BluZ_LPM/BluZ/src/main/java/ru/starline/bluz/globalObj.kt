@@ -169,6 +169,7 @@ class globalObj {
     public var xPosition: Float = 0.0f
     public var xPositionHistory: Float = 0.0f
     public var unitsMess: Int = 0
+    public val isSievert: Boolean get() = unitsMess == 1    // true → мкЗв/ч, false → мкР/ч
     public lateinit var drawExamp: drawExmple
     public var drawObjectInit: Boolean = true
     public var drawObjectInitHistory: Boolean = true
@@ -645,10 +646,9 @@ class globalObj {
             if (GO.spectrometerTime > 0u) {
                 avgSpectrDoze = round(GO.spectrometerPulse.toFloat() / GO.spectrometerTime.toFloat() * GO.propCPS2UR * 100f) / 100f
             }
-            val useSievert = GO.unitsMess == 1
-            val (d, du) = formatDoseScaled(doze, useSievert)
-            val (a, au) = formatDoseScaled(avgDoze, useSievert)
-            val (s, su) = formatDoseScaled(avgSpectrDoze, useSievert)
+            val (d, du) = formatDoseScaled(doze, GO.isSievert)
+            val (a, au) = formatDoseScaled(avgDoze, GO.isSievert)
+            val (s, su) = formatDoseScaled(avgSpectrDoze, GO.isSievert)
             doseText = d; doseUnit = du; avgText = a; avgUnit = au; avgSpectrText = s
         } else {
             doseText = "%d".format((GO.spectrometerPulse.toFloat() / GO.pulsePerSec.toFloat()).toLong())

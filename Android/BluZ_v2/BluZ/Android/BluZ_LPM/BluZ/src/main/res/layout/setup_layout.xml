@@ -489,18 +489,19 @@
                         android:background="@drawable/bg_bz_button_surface"
                         android:fontFamily="@font/bz_jetbrains_mono_bold"
                         android:imeOptions="actionDone"
-                        android:inputType="number"
+                        android:inputType="numberDecimal"
                         android:padding="8dp"
                         android:text="0"
                         android:textColor="@color/bz_text"
                         android:textSize="13sp" />
 
                     <TextView
+                        android:id="@+id/tvLevelUnit1"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:fontFamily="@font/bz_jetbrains_mono"
-                        android:text="cps"
+                        android:text="мкР/ч"
                         android:textColor="@color/bz_text_dim"
                         android:textSize="11sp" />
 
@@ -548,18 +549,19 @@
                         android:background="@drawable/bg_bz_button_surface"
                         android:fontFamily="@font/bz_jetbrains_mono_bold"
                         android:imeOptions="actionDone"
-                        android:inputType="number"
+                        android:inputType="numberDecimal"
                         android:padding="8dp"
                         android:text="0"
                         android:textColor="@color/bz_text"
                         android:textSize="13sp" />
 
                     <TextView
+                        android:id="@+id/tvLevelUnit2"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:fontFamily="@font/bz_jetbrains_mono"
-                        android:text="cps"
+                        android:text="мкР/ч"
                         android:textColor="@color/bz_text_dim"
                         android:textSize="11sp" />
 
@@ -607,18 +609,19 @@
                         android:background="@drawable/bg_bz_button_surface"
                         android:fontFamily="@font/bz_jetbrains_mono_bold"
                         android:imeOptions="actionDone"
-                        android:inputType="number"
+                        android:inputType="numberDecimal"
                         android:padding="8dp"
                         android:text="0"
                         android:textColor="@color/bz_text"
                         android:textSize="13sp" />
 
                     <TextView
+                        android:id="@+id/tvLevelUnit3"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:fontFamily="@font/bz_jetbrains_mono"
-                        android:text="cps"
+                        android:text="мкР/ч"
                         android:textColor="@color/bz_text_dim"
                         android:textSize="11sp" />
 

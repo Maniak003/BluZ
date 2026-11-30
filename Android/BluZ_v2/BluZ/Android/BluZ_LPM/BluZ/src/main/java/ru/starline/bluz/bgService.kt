@@ -605,7 +605,7 @@ class BleMonitoringService : Service() {
 
         val formattedCps: String = if (!hasFirstPacket) {
             // До первого пакета — прочерки, чтобы не показывать ложные нули.
-            val unit = if (hasCoef) (if (GO.unitsMess == 1) "uSv/h" else "uR/h") else "cps"
+            val unit = if (hasCoef) (if (GO.isSievert) "uSv/h" else "uR/h") else "cps"
             val dosePart = if (hasCoef) " / — $unit" else ""
             "CPS: —$dosePart$magnitudeLine\nRSSI: — dBm\nОжидание данных от прибора…"
         } else if (!hasCoef) {

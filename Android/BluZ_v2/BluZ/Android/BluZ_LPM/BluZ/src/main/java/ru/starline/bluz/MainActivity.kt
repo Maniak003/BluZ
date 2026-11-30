@@ -712,7 +712,7 @@ public class MainActivity : FragmentActivity() {
      * [DoseFragment]. Не зависит от того, какой фрагмент активен.
      */
     fun toggleDoseUnits() {
-        GO.unitsMess = if (GO.unitsMess == 1) 0 else 1
+        GO.unitsMess = if (GO.isSievert) 0 else 1
         GO.PP.setPropInt(GO.propUnits, GO.unitsMess)
         GO.applyDoseReadouts()
     }

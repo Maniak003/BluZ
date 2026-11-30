@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.OpenableColumns
 import android.text.Editable
+import android.text.InputType
 import android.text.Spannable
 import android.text.SpannableString
 import android.text.TextWatcher
@@ -70,6 +71,7 @@ class SettingsFragment : Fragment() {
     private lateinit var rgUnit: RadioGroup
     private lateinit var rbuRh: RadioButton
     private lateinit var rbuSvh: RadioButton
+    private lateinit var tvLevelUnits: List<TextView>
     private lateinit var textDetectName: TextView
 
     override fun onResume() {
@@ -352,6 +354,11 @@ class SettingsFragment : Fragment() {
         rgUnit = view.findViewById(R.id.RGUnits)
         rbuRh = view.findViewById(R.id.rbURH)
         rbuSvh = view.findViewById(R.id.rbUSVH)
+        tvLevelUnits = listOf(
+            view.findViewById(R.id.tvLevelUnit1),
+            view.findViewById(R.id.tvLevelUnit2),
+            view.findViewById(R.id.tvLevelUnit3)
+        )
 
         reloadConfigParameters()
 
@@ -523,9 +530,9 @@ class SettingsFragment : Fragment() {
             }
             GO.propAutoStartSpectrometr = GO.cbSpectrometr.isChecked
             // Безопасный парсинг: пустые поля → 0 вместо NumberFormatException.
-            GO.propLevel1 = GO.editLevel1.text.toString().trim().toIntOrNull() ?: 0
-            GO.propLevel2 = GO.editLevel2.text.toString().trim().toIntOrNull() ?: 0
-            GO.propLevel3 = GO.editLevel3.text.toString().trim().toIntOrNull() ?: 0
+            GO.propLevel1 = textToLevel(GO.editLevel1.text.toString(), GO.isSievert)
+            GO.propLevel2 = textToLevel(GO.editLevel2.text.toString(), GO.isSievert)
+            GO.propLevel3 = textToLevel(GO.editLevel3.text.toString(), GO.isSievert)
             GO.propSoundLevel1 = GO.cbSoundLevel1.isChecked
             GO.propSoundLevel2 = GO.cbSoundLevel2.isChecked
             GO.propSoundLevel3 = GO.cbSoundLevel3.isChecked
@@ -603,9 +610,9 @@ class SettingsFragment : Fragment() {
             }
             GO.propAutoStartSpectrometr = GO.cbSpectrometr.isChecked
             // Безопасный парсинг — пустые поля → 0 (а не NumberFormatException).
-            GO.propLevel1 = GO.editLevel1.text.toString().trim().toIntOrNull() ?: 0
-            GO.propLevel2 = GO.editLevel2.text.toString().trim().toIntOrNull() ?: 0
-            GO.propLevel3 = GO.editLevel3.text.toString().trim().toIntOrNull() ?: 0
+            GO.propLevel1 = textToLevel(GO.editLevel1.text.toString(), GO.isSievert)
+            GO.propLevel2 = textToLevel(GO.editLevel2.text.toString(), GO.isSievert)
+            GO.propLevel3 = textToLevel(GO.editLevel3.text.toString(), GO.isSievert)
             GO.propSoundLevel1 = GO.cbSoundLevel1.isChecked
             GO.propSoundLevel2 = GO.cbSoundLevel2.isChecked
             GO.propSoundLevel3 = GO.cbSoundLevel3.isChecked
@@ -845,10 +852,7 @@ class SettingsFragment : Fragment() {
         rgUnit.setOnCheckedChangeListener { _, checkedId ->
             view.findViewById<RadioButton>(checkedId)?.apply {
                 noChange = false
-                GO.unitsMess = when (checkedId) {
-                    rbuSvh.id -> 1
-                    else -> 0
-                }
+                switchLevelUnits(if (checkedId == rbuSvh.id) 1 else 0)
                 noChange = true
             }
         }
@@ -1825,9 +1829,10 @@ class SettingsFragment : Fragment() {
             else -> GO.rbResolution1024.isChecked = true
         }
 
-        GO.editLevel1.setText(GO.propLevel1.toString())
-        GO.editLevel2.setText(GO.propLevel2.toString())
-        GO.editLevel3.setText(GO.propLevel3.toString())
+        GO.editLevel1.setText(levelToText(GO.propLevel1, GO.isSievert))
+        GO.editLevel2.setText(levelToText(GO.propLevel2, GO.isSievert))
+        GO.editLevel3.setText(levelToText(GO.propLevel3, GO.isSievert))
+        updateLevelUnitLabels()
         GO.cbSoundLevel1.isChecked = GO.propSoundLevel1
         GO.cbSoundLevel2.isChecked = GO.propSoundLevel2
         GO.cbSoundLevel3.isChecked = GO.propSoundLevel3
@@ -1858,6 +1863,35 @@ class SettingsFragment : Fragment() {
             else -> rbuRh.isChecked = true
         }
         textDetectName.text = GO.curretnDetectorName
+    }
+
+    /** Порог из прибора (целые мкР/ч) → текст поля: мкР/ч целым или мкЗв/ч с двумя знаками (1 мкЗв/ч = 100 мкР/ч). */
+    private fun levelToText(uR: Int, sv: Boolean): String =
+        if (sv) String.format(Locale.US, "%.2f", uR / 100.0) else uR.toString()
+
+    /** Текст поля → порог в целых мкР/ч (как хранит прибор, uint16). Пустой/неверный ввод → 0. */
+    private fun textToLevel(text: String, sv: Boolean): Int {
+        val v = text.trim().replace(',', '.').toDoubleOrNull() ?: return 0
+        return Math.round(if (sv) v * 100.0 else v).toInt().coerceIn(0, 65535)
+    }
+
+    private fun updateLevelUnitLabels() {
+        val label = if (GO.isSievert) "мкЗв/ч" else "мкР/ч"
+        tvLevelUnits.forEach { it.text = label }
+        // Прибор хранит целые мкР/ч: десятичная точка нужна только в мкЗв/ч
+        val inputType = if (GO.isSievert)InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                        else InputType.TYPE_CLASS_NUMBER
+        listOf(GO.editLevel1, GO.editLevel2, GO.editLevel3).forEach { it.inputType = inputType }
+    }
+
+    /** Смена единиц: введённый текст порогов разбирается в старых единицах (до записи в unitsMess) и показывается в новых. */
+    private fun switchLevelUnits(newUnits: Int) {
+        if (newUnits == GO.unitsMess) return
+        val edits = listOf(GO.editLevel1, GO.editLevel2, GO.editLevel3)
+        val levels = edits.map { textToLevel(it.text.toString(), GO.isSievert) }
+        GO.unitsMess = newUnits
+        edits.forEachIndexed { i, e -> e.setText(levelToText(levels[i], GO.isSievert)) }
+        updateLevelUnitLabels()
     }
 
     /**

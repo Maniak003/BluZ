@@ -549,7 +549,7 @@ class SpectrumFragment : Fragment() {
      * через [MainActivity.applyDoseReadouts] на каждом BLE-фрейме.
      */
     private fun applySpecUnitLabels() {
-        val unit = if (GO.unitsMess == 1) "мкЗв/ч" else "мкР/ч"
+        val unit = if (GO.isSievert) "мкЗв/ч" else "мкР/ч"
         GO.bzSpecDoseUnit?.text = unit
         GO.bzSpecAvgUnit?.text = unit
         //GO.bzTotalSpectrPulses?.text = GO.spectrometerPulse.toString()
