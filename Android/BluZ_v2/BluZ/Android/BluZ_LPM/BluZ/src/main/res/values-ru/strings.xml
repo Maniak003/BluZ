@@ -211,4 +211,25 @@
     <string name="unit_mrh">мР/ч</string>
     <string name="unit_rh">Р/ч</string>
     <string name="clock_seconds">%1$d сек</string>
+    <!-- Main -->
+    <string name="main_toast_button_plus">Кнопка +</string>
+    <string name="main_perm_title">Нужны разрешения</string>
+    <string name="main_perm_message">Для работы с BLE нужны разрешения.</string>
+    <string name="main_perm_grant">Разрешить</string>
+    <string name="action_retry">Повторить</string>
+    <string name="nav_spectrum">Спектр</string>
+    <string name="nav_sgram">S-gram</string>
+    <string name="nav_alarm">Alarm</string>
+    <string name="nav_dose">Доза</string>
+    <string name="nav_map">Карта</string>
+    <string name="nav_settings">Настр.</string>
+    <string name="nav_exit">Выход</string>
+    <string name="nav_spectrogram">Спектрограмма</string>
+    <string name="nav_history">История</string>
+    <string name="main_toast_bg_perm">Нужны разрешения для фоновой записи</string>
+    <string name="main_exit_confirm">Выйти из BluZ?</string>
+    <string name="main_exit">Выйти</string>
+    <string name="main_perm_disabled_title">Разрешения отключены</string>
+    <string name="main_perm_disabled_message">Разрешения отключены навсегда. Выдайте необходимые разрешения в настройках.</string>
+    <string name="main_open_settings">Настройки</string>
 </resources>

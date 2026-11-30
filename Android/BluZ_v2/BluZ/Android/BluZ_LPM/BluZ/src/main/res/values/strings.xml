@@ -296,4 +296,25 @@
     <string name="unit_mrh">mR/h</string>
     <string name="unit_rh">R/h</string>
     <string name="clock_seconds">%1$d s</string>
+    <!-- Main -->
+    <string name="main_toast_button_plus">Button +</string>
+    <string name="main_perm_title">Permissions required</string>
+    <string name="main_perm_message">BLE requires permissions.</string>
+    <string name="main_perm_grant">Grant</string>
+    <string name="action_retry">Retry</string>
+    <string name="nav_spectrum">Spectrum</string>
+    <string name="nav_sgram">S-gram</string>
+    <string name="nav_alarm">Alarm</string>
+    <string name="nav_dose">Dose</string>
+    <string name="nav_map">Map</string>
+    <string name="nav_settings">Setup</string>
+    <string name="nav_exit">Exit</string>
+    <string name="nav_spectrogram">Spectrogram</string>
+    <string name="nav_history">History</string>
+    <string name="main_toast_bg_perm">Permissions are required for background recording</string>
+    <string name="main_exit_confirm">Exit BluZ?</string>
+    <string name="main_exit">Exit</string>
+    <string name="main_perm_disabled_title">Permissions disabled</string>
+    <string name="main_perm_disabled_message">Permissions are disabled permanently. Grant the necessary permissions in settings.</string>
+    <string name="main_open_settings">Settings</string>
 </resources>

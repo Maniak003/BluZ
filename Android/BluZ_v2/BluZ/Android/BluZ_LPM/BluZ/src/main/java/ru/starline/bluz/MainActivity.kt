@@ -149,7 +149,7 @@ public class MainActivity : FragmentActivity() {
         return when (keyCode) {
             KeyEvent.KEYCODE_VOLUME_UP -> {
                 // Обработка события "+"
-                Toast.makeText(this, "Кнопка +", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.main_toast_button_plus), Toast.LENGTH_SHORT).show()
                 true
             }
             KeyEvent.KEYCODE_VOLUME_DOWN -> {
@@ -969,18 +969,18 @@ public class MainActivity : FragmentActivity() {
 
     // Диалог с объяснением перед первым запросом
     private fun showInitialPermissionExplanationDialog(permissions: Array<String>) {
-        AlertDialog.Builder(this).setTitle("Need permission.").setMessage("For BLE need permissions.").setPositiveButton("Grant") { _, _ ->
+        AlertDialog.Builder(this).setTitle(R.string.main_perm_title).setMessage(R.string.main_perm_message).setPositiveButton(R.string.main_perm_grant) { _, _ ->
             requestPermissionLauncher.launch(permissions)
-        }.setNegativeButton("Cancel") { _, _ ->
+        }.setNegativeButton(R.string.action_cancel) { _, _ ->
             finish()
         }.setCancelable(false).show()
     }
 
     // Диалог с объяснением после отказа
     private fun showPermissionExplanationDialog(permissions: Array<String>) {
-        AlertDialog.Builder(this).setTitle("Need permission").setMessage("For BLE need permissions.").setPositiveButton("Retry") { _, _ ->
+        AlertDialog.Builder(this).setTitle(R.string.main_perm_title).setMessage(R.string.main_perm_message).setPositiveButton(R.string.action_retry) { _, _ ->
             requestPermissionLauncher.launch(permissions)
-        }.setNegativeButton("Cancel") { _, _ ->
+        }.setNegativeButton(R.string.action_cancel) { _, _ ->
             finish()
         }.setCancelable(false).show()
     }
@@ -1031,23 +1031,23 @@ public class MainActivity : FragmentActivity() {
         val pageCount = GO.adapter.itemCount  // 4: Spectrum, Dose, Map, Settings
 
         val tabSpecs = listOf(
-            BzTabSpec(R.id.tab_spectrum, R.drawable.ic_nav_spectrum, "Спектр"),
-            BzTabSpec(R.id.tab_s_gram_tab, R.drawable.ic_nav_s_gram, "S-gram"),
-            BzTabSpec(R.id.tab_history, R.drawable.ic_nav_spectrum, "Alarm"),
-            BzTabSpec(R.id.tab_dose,     R.drawable.ic_nav_dose,     "Доза"),
-            BzTabSpec(R.id.tab_map,      R.drawable.ic_nav_map,      "Карта"),
-            BzTabSpec(R.id.tab_settings, R.drawable.ic_nav_settings, "Настр."),
-            BzTabSpec(R.id.tab_exit,     R.drawable.ic_bz_exit,      "Выход")
+            BzTabSpec(R.id.tab_spectrum, R.drawable.ic_nav_spectrum, getString(R.string.nav_spectrum)),
+            BzTabSpec(R.id.tab_s_gram_tab, R.drawable.ic_nav_s_gram, getString(R.string.nav_sgram)),
+            BzTabSpec(R.id.tab_history, R.drawable.ic_nav_spectrum, getString(R.string.nav_alarm)),
+            BzTabSpec(R.id.tab_dose,     R.drawable.ic_nav_dose,     getString(R.string.nav_dose)),
+            BzTabSpec(R.id.tab_map,      R.drawable.ic_nav_map,      getString(R.string.nav_map)),
+            BzTabSpec(R.id.tab_settings, R.drawable.ic_nav_settings, getString(R.string.nav_settings)),
+            BzTabSpec(R.id.tab_exit,     R.drawable.ic_bz_exit,      getString(R.string.nav_exit))
         )
 
         val railSpecs = listOf(
-            BzTabSpec(R.id.rail_spectrum, R.drawable.ic_nav_spectrum, "Спектр"),
-            BzTabSpec(R.id.tab_s_gram_rail, R.drawable.ic_nav_s_gram, "S-gram"),
-            BzTabSpec(R.id.rail_history, R.drawable.ic_nav_spectrum, "Alarm"),
-            BzTabSpec(R.id.rail_dose,     R.drawable.ic_nav_dose,     "Доза"),
-            BzTabSpec(R.id.rail_map,      R.drawable.ic_nav_map,      "Карта"),
-            BzTabSpec(R.id.rail_settings, R.drawable.ic_nav_settings, "Настр."),
-            BzTabSpec(R.id.rail_exit,     R.drawable.ic_bz_exit,      "Выход")
+            BzTabSpec(R.id.rail_spectrum, R.drawable.ic_nav_spectrum, getString(R.string.nav_spectrum)),
+            BzTabSpec(R.id.tab_s_gram_rail, R.drawable.ic_nav_s_gram, getString(R.string.nav_sgram)),
+            BzTabSpec(R.id.rail_history, R.drawable.ic_nav_spectrum, getString(R.string.nav_alarm)),
+            BzTabSpec(R.id.rail_dose,     R.drawable.ic_nav_dose,     getString(R.string.nav_dose)),
+            BzTabSpec(R.id.rail_map,      R.drawable.ic_nav_map,      getString(R.string.nav_map)),
+            BzTabSpec(R.id.rail_settings, R.drawable.ic_nav_settings, getString(R.string.nav_settings)),
+            BzTabSpec(R.id.rail_exit,     R.drawable.ic_bz_exit,      getString(R.string.nav_exit))
         )
 
         @RequiresApi(Build.VERSION_CODES.Q)
@@ -1146,7 +1146,7 @@ public class MainActivity : FragmentActivity() {
         if (!GO.needTerminate) {
             if (GO.trackIsRecordeed) {
                 if (!hasPermissions()) {
-                    Toast.makeText(this, "Нужны разрешения для фоновой записи", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, getString(R.string.main_toast_bg_perm), Toast.LENGTH_LONG).show()
                     return
                 }
                 if (!checkSerice()) {
@@ -1175,9 +1175,9 @@ public class MainActivity : FragmentActivity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         AlertDialog.Builder(this)
-            .setMessage("Выйти из BluZ?")
-            .setPositiveButton("Выйти") { _, _ -> performExit() }
-            .setNegativeButton("Отмена", null)
+            .setMessage(R.string.main_exit_confirm)
+            .setPositiveButton(R.string.main_exit) { _, _ -> performExit() }
+            .setNegativeButton(R.string.action_cancel, null)
             .show()
     }
 
@@ -1187,9 +1187,9 @@ public class MainActivity : FragmentActivity() {
     // Диалог для перехода в настройки
     private fun showSettingsDialog() {
         AlertDialog.Builder(this)
-            .setTitle("Permission disabled.")
-            .setMessage("Permission disabled permanently. Need grant necessary permissions.")
-            .setPositiveButton("Settings") { _, _ ->
+            .setTitle(R.string.main_perm_disabled_title)
+            .setMessage(R.string.main_perm_disabled_message)
+            .setPositiveButton(R.string.main_open_settings) { _, _ ->
                 val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
                 val uri = Uri.fromParts("package", packageName, null)
                 intent.data = uri
@@ -1197,7 +1197,7 @@ public class MainActivity : FragmentActivity() {
                 startActivity(intent)
                 // Не закрываем сразу, чтобы пользователь мог вернуться
             }
-            .setNegativeButton("Cancel") { _, _ ->
+            .setNegativeButton(R.string.action_cancel) { _, _ ->
                 finish()
             }
             .setCancelable(false)
