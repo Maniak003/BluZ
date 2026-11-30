@@ -154,7 +154,7 @@ class drawSpecter {
         val hasCoef = GO.propCPS2UR > 0f
         val doze: Float
         if (hasCoef) {
-            doze = kotlin.math.round(GO.pulsePerSec.toFloat() * GO.propCPS2UR * 100f) / 100f
+            doze = GO.cpsToMicroR(GO.pulsePerSec.toFloat())
         } else {
             doze = GO.pulsePerSec.toFloat()
         }

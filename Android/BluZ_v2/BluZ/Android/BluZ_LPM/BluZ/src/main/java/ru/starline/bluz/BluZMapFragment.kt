@@ -291,7 +291,7 @@ class BluZMapFragment : Fragment() {
                                                 val kmlPnt = kmlTmp.replace(
                                                     "____POINT____",
                                                     "CPS:" + df.format(detLoc.cps) + " / " + df.format(
-                                                        detLoc.cps * GO.propCPS2UR * uK
+                                                        GO.cpsToMicroR(detLoc.cps) * uK
                                                     ) + when (GO.unitsMess) {
                                                         1 -> "uSv/h"
                                                         else -> "uR/h"
@@ -350,7 +350,7 @@ class BluZMapFragment : Fragment() {
                                             if (detLoc.latitude != 0.0 && detLoc.longitude != 0.0) {
                                                 val csvPnt = csvTmp
                                                     .replace("___TIME___", detLoc.timestamp.toString())
-                                                    .replace("___DOSE___", df.format(detLoc.cps * GO.propCPS2UR))
+                                                    .replace("___DOSE___", df.format(GO.cpsToMicroR(detLoc.cps)))
                                                     .replace("___LAT___", detLoc.latitude.toString())
                                                     .replace("___LNG___", detLoc.longitude.toString())
                                                     .replace("___ALT___", df.format(detLoc.altitude))

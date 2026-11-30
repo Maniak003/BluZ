@@ -890,11 +890,12 @@ public class MainActivity : FragmentActivity() {
         GO.dao.insertPoint(detail)
 
         if (location != null) {
+            val dose = GO.cpsToMicroR(frame.pulsesPerSec.toFloat())
             val imp = when {
-                frame.pulsesPerSec < GO.propLevel1.toUInt() -> GO.impArr[0]
-                frame.pulsesPerSec < GO.propLevel2.toUInt() -> GO.impArr[15]
-                frame.pulsesPerSec < GO.propLevel3.toUInt() -> GO.impArr[20]
-                else                                        -> GO.impArr[31]
+                dose < GO.propLevel1 -> GO.impArr[0]
+                dose < GO.propLevel2 -> GO.impArr[15]
+                dose < GO.propLevel3 -> GO.impArr[20]
+                else                 -> GO.impArr[31]
             }
             GO.map?.mapObjects?.addPlacemark()?.apply {
                 geometry = Point(location.latitude, location.longitude)

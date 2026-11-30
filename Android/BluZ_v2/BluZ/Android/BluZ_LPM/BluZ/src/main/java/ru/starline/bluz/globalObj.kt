@@ -633,18 +633,21 @@ class globalObj {
         }
     }
 
+    /** cps → мощность дозы в мкР/ч (округление до сотых); без коэффициента (`propCPS2UR == 0`) даёт 0. */
+    fun cpsToMicroR(cps: Float): Float = round(cps * GO.propCPS2UR * 100f) / 100f
+
     fun applyDoseReadouts() {
         val hasCoef = GO.propCPS2UR > 0f
+        val doze = cpsToMicroR(GO.pulsePerSec.toFloat())
 
         val doseText: String; val doseUnit: String
         val avgText:  String; val avgUnit:  String
         val avgSpectrText: String;
         if (hasCoef) {
-            val doze    = round(GO.pulsePerSec.toFloat() * GO.propCPS2UR * 100f) / 100f
-            val avgDoze = round(GO.cps * GO.propCPS2UR * 100f) / 100f
+            val avgDoze = cpsToMicroR(GO.cps)
             var avgSpectrDoze = 0f
             if (GO.spectrometerTime > 0u) {
-                avgSpectrDoze = round(GO.spectrometerPulse.toFloat() / GO.spectrometerTime.toFloat() * GO.propCPS2UR * 100f) / 100f
+                avgSpectrDoze = cpsToMicroR(GO.spectrometerPulse.toFloat() / GO.spectrometerTime.toFloat())
             }
             val (d, du) = formatDoseScaled(doze, GO.isSievert)
             val (a, au) = formatDoseScaled(avgDoze, GO.isSievert)
@@ -691,13 +694,12 @@ class globalObj {
             )
         )
         // Состояние тревоги: 0=норма, 1/2/3=превышение порога L1/L2/L3, 4=перегрузка.
-        // Пороги в CPS (propLevel1/2/3); если порог == 0, он не учитывается.
-        val cpsNow = GO.pulsePerSec.toInt()
+        // Пороги в мкР/ч (propLevel1/2/3), как в приборе; если порог == 0 или нет коэффициента, он не учитывается.
         val alarmLvl = when {
             GO.overloadFlag -> 4
-            GO.propLevel3 > 0 && cpsNow >= GO.propLevel3 -> 3
-            GO.propLevel2 > 0 && cpsNow >= GO.propLevel2 -> 2
-            GO.propLevel1 > 0 && cpsNow >= GO.propLevel1 -> 1
+            GO.propLevel3 > 0 && doze > GO.propLevel3 -> 3
+            GO.propLevel2 > 0 && doze > GO.propLevel2 -> 2
+            GO.propLevel1 > 0 && doze > GO.propLevel1 -> 1
             else -> 0
         }
         when (alarmLvl) {
