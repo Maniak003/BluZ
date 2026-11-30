@@ -40,7 +40,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="КАРТА · GPS ТРЕК"
+                android:text="@string/map_gps_track_label_land"
                 android:textColor="@color/bz_text_muted"
                 android:textSize="10sp"
                 android:textStyle="bold"
@@ -51,7 +51,7 @@
                 android:id="@+id/textCurrentTrack"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Трек не выбран"
+                android:text="@string/map_track_not_selected_label"
                 android:textColor="@color/bz_text"
                 android:textSize="16sp"
                 android:fontFamily="@font/bz_inter_bold"
@@ -78,7 +78,7 @@
             android:src="@drawable/ic_bz_target"
             android:tint="@color/bz_info"
             android:scaleType="centerInside"
-            android:contentDescription="Locate" />
+            android:contentDescription="@string/map_cd_locate" />
 
         <ImageButton
             android:id="@+id/buttonAddPoint"
@@ -89,7 +89,7 @@
             android:src="@drawable/ic_bz_pin"
             android:tint="@color/bz_accent"
             android:scaleType="centerInside"
-            android:contentDescription="Add point" />
+            android:contentDescription="@string/map_cd_add_point" />
     </LinearLayout>
 
     <!-- Bottom action bar -->

@@ -45,7 +45,7 @@
             android:layout_height="wrap_content"
             android:layout_marginRight="10dp"
             android:fontFamily="@font/bz_inter_bold"
-            android:text="GPS ТРЕК:"
+            android:text="@string/map_gps_track_label"
             android:textSize="18sp" />
 
         <TextView
@@ -55,7 +55,7 @@
             android:ellipsize="end"
             android:fontFamily="@font/bz_inter_bold"
             android:maxLines="1"
-            android:text="Трек не выбран"
+            android:text="@string/map_track_not_selected_label"
             android:textColor="@color/bz_text"
             android:textSize="18sp" />
 
@@ -79,7 +79,7 @@
             android:src="@drawable/ic_bz_target"
             android:tint="@color/bz_info"
             android:scaleType="centerInside"
-            android:contentDescription="Locate" />
+            android:contentDescription="@string/map_cd_locate" />
 
         <ImageButton
             android:id="@+id/buttonAddPoint"
@@ -90,7 +90,7 @@
             android:src="@drawable/ic_bz_pin"
             android:tint="@color/bz_accent"
             android:scaleType="centerInside"
-            android:contentDescription="Add point" />
+            android:contentDescription="@string/map_cd_add_point" />
     </LinearLayout>
 
     <!-- Bottom action bar — track controls -->

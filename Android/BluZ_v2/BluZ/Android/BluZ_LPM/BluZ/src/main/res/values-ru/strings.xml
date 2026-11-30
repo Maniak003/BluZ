@@ -1,0 +1,22 @@
+<resources>
+    <string name="action_save">Сохранить</string>
+    <string name="action_close">Закрыть</string>
+    <string name="action_create">Создать</string>
+    <string name="action_delete">Удалить</string>
+    <string name="msg_name_empty">Имя не задано.</string>
+    <string name="map_gps_track_label">GPS ТРЕК:</string>
+    <string name="map_gps_track_label_land">КАРТА · GPS ТРЕК</string>
+    <string name="map_track_not_selected_label">Трек не выбран</string>
+    <string name="map_cd_locate">Найти меня</string>
+    <string name="map_cd_add_point">Добавить точку</string>
+    <string name="map_toast_saved">Сохранено: %s</string>
+    <string name="map_toast_save_error">Ошибка сохранения файла. %s</string>
+    <string name="map_toast_track_not_selected">Трек не выбран.</string>
+    <string name="map_toast_track_empty">Трек %s пуст.</string>
+    <string name="map_toast_no_coeff">Коэффициент CPS → мкР/ч не задан: маркеры на карте нельзя раскрасить по мощности дозы.</string>
+    <string name="map_toast_gps_write_error">Ошибка записи GPS: %s</string>
+    <string name="map_dialog_edit_track">Редактирование трека</string>
+    <string name="map_dialog_new_track">Новый трек</string>
+    <string name="map_dialog_select_track">Выбор трека</string>
+    <string name="map_hint_track_name">Введите название трека</string>
+</resources>

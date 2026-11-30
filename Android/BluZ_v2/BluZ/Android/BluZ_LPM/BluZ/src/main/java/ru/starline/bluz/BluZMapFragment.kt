@@ -314,16 +314,16 @@ class BluZMapFragment : Fragment() {
                                             .bufferedReader().use { it.readText() }
                                         outputStream.write(kmlTmp.toByteArray())
                                         outputStream.close()
-                                        Toast.makeText(context, "Save complete to: %s".format(fileKML), Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, getString(R.string.map_toast_saved, fileKML.toString()), Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             }
                         } catch (e: IOException) {
-                            Toast.makeText(context, "Error save file. ${e.toString()}", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, getString(R.string.map_toast_save_error, e.toString()), Toast.LENGTH_SHORT).show()
                             Log.e("BluZ-BT", "Error: ", e)
                         }
                     } else {
-                        Toast.makeText(context, "Track not selected.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, getString(R.string.map_toast_track_not_selected), Toast.LENGTH_SHORT).show()
                     }
                 }
                 /* Сохранение трека в формате CSV */
@@ -362,18 +362,18 @@ class BluZMapFragment : Fragment() {
                                             }
                                         }
                                         outputStream.close()
-                                        Toast.makeText(context, "Save complete to: %s".format(fileCSV), Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, getString(R.string.map_toast_saved, fileCSV.toString()), Toast.LENGTH_SHORT).show()
                                     } else {
-                                        Toast.makeText(context, "Track %s is empty. ${GO.curretnTrcName}", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, getString(R.string.map_toast_track_empty, GO.curretnTrcName), Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             }
                         } catch (e: IOException) {
-                            Toast.makeText(context, "Error save file. ${e.toString()}", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, getString(R.string.map_toast_save_error, e.toString()), Toast.LENGTH_SHORT).show()
                             Log.e("BluZ-BT", "Error: ", e)
                         }
                     } else {
-                        Toast.makeText(context, "Track not selected.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, getString(R.string.map_toast_track_not_selected), Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -419,7 +419,7 @@ class BluZMapFragment : Fragment() {
                 GO.recordTrc.setTextColor(Color.RED)
                 GO.trackIsRecordeed = true
                 if (GO.propCPS2UR <= 0f) {
-                    Toast.makeText(context, "CPS to uR/h coefficient is not set: map markers cannot be colored by dose rate.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, getString(R.string.map_toast_no_coeff), Toast.LENGTH_LONG).show()
                 }
                 GO.locationManager?.startLocationUpdates()
                 GO.currentTrck = GO.currentTrack4Show
@@ -437,12 +437,12 @@ class BluZMapFragment : Fragment() {
                 val input = EditText(context)
                 input.setText(GO.curretnTrcName)
                 AlertDialog.Builder(context)
-                    .setTitle("Edit track")
+                    .setTitle(R.string.map_dialog_edit_track)
                     .setView(input)
-                    .setPositiveButton("Save") { dialog, _ ->
+                    .setPositiveButton(R.string.action_save) { dialog, _ ->
                         val name = input.text.toString().trim()
                         if (name.isEmpty()) {
-                            Toast.makeText(context, "Name is empty.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, getString(R.string.msg_name_empty), Toast.LENGTH_SHORT).show()
                             return@setPositiveButton
                         }
                         lifecycleScope.launch {
@@ -456,8 +456,8 @@ class BluZMapFragment : Fragment() {
                         }
                         dialog.dismiss()
                     }
-                    .setNegativeButton("Close") { dialog, _ -> dialog.cancel() }
-                    .setNeutralButton("Delete") { _, _ ->
+                    .setNegativeButton(R.string.action_close) { dialog, _ -> dialog.cancel() }
+                    .setNeutralButton(R.string.action_delete) { _, _ ->
                         if (GO.currentTrack4Show > 1) {
                             if (GO.trackIsRecordeed) {
                                 GO.recordTrc.text = getString(R.string.startRec)
@@ -489,14 +489,14 @@ class BluZMapFragment : Fragment() {
         btnNewTrack.setOnClickListener {
             val context = requireContext()
             val input = EditText(context)
-            input.hint = "Enter Track name"
+            input.setHint(R.string.map_hint_track_name)
             AlertDialog.Builder(context)
-                .setTitle("New track")
+                .setTitle(R.string.map_dialog_new_track)
                 .setView(input)
-                .setPositiveButton("Create") { dialog, _ ->
+                .setPositiveButton(R.string.action_create) { dialog, _ ->
                     val name = input.text.toString().trim()
                     if (name.isEmpty()) {
-                        Toast.makeText(context, "Name is empty.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, getString(R.string.msg_name_empty), Toast.LENGTH_SHORT).show()
                         return@setPositiveButton
                     }
                     GO.map?.mapObjects?.clear()
@@ -525,7 +525,7 @@ class BluZMapFragment : Fragment() {
                     }
                     dialog.dismiss()
                 }
-                .setNegativeButton("Close") { dialog, _ -> dialog.cancel() }
+                .setNegativeButton(R.string.action_close) { dialog, _ -> dialog.cancel() }
                 .show()
         }
 
@@ -553,7 +553,7 @@ class BluZMapFragment : Fragment() {
                     }
                 }
                 AlertDialog.Builder(requireContext())
-                    .setTitle("Select track")
+                    .setTitle(R.string.map_dialog_select_track)
                     .setAdapter(adapter) { _, which ->
                         GO.map?.mapObjects?.clear()
                         resetMyLocationMarkers()
@@ -571,7 +571,7 @@ class BluZMapFragment : Fragment() {
                             GO.locationManager?.stopLocationUpdates()
                         }
                     }
-                    .setNegativeButton("Close", null)
+                    .setNegativeButton(R.string.action_close, null)
                     .show()
             }
         }
@@ -591,7 +591,7 @@ class BluZMapFragment : Fragment() {
                     )
                 }
             } catch (e: Exception) {
-                Toast.makeText(context, "GPS write error: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, getString(R.string.map_toast_gps_write_error, e.message), Toast.LENGTH_SHORT).show()
             }
         }
 
