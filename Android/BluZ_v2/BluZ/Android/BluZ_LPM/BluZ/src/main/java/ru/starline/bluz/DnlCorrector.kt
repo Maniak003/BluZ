@@ -3,8 +3,10 @@ package ru.starline.bluz
 /**
  * Коррекция дифференциальной нелинейности 4096-канального АЦП, ширина каналов которого
  * повторяется каждые [PERIOD] каналов (алгоритм из AtomSpectra). Таблица ширин подбирается
- * по сырому накопленному спектру при каждом вызове; новые отсчёты делятся на текущую таблицу
- * и накапливаются, поэтому скорректированный спектр не убывает, пока прибор набирает данные.
+ * по сырому накопленному спектру при каждом вызове; новые отсчёты делятся между равномерными
+ * бинами, которые перекрывает их канал, пропорционально перекрытию и накапливаются,
+ * поэтому скорректированный спектр не убывает, пока прибор набирает данные.
+ * Пошаговое описание алгоритма: Android/BluZ_v2/dnl.html.
  */
 class DnlCorrector {
     private var lastRaw: DoubleArray? = null
@@ -19,7 +21,7 @@ class DnlCorrector {
             reset()
             return raw.clone()
         }
-        val table = fit(raw)
+        val widths = fit(raw)
         val last = lastRaw
         var anchor = last == null
         if (last != null) {
@@ -31,27 +33,81 @@ class DnlCorrector {
             }
         }
         if (anchor) accumulated = DoubleArray(CHANNEL_COUNT)
-        val corrected = DoubleArray(CHANNEL_COUNT)
+        val layout = widths?.let { Layout(it) }
         for (i in raw.indices) {
             val added = if (anchor) raw[i] else raw[i] - last!![i]
-            accumulated[i] += if (table == null) added else added / table[i % PERIOD]
-            corrected[i] = Math.round(accumulated[i]).toDouble()
+            if (added == 0.0) continue
+            if (layout != null) spread(i, added, layout) else accumulated[i] += added
         }
+        val corrected = DoubleArray(CHANNEL_COUNT) { Math.round(accumulated[it]).toDouble() }
         lastRaw = raw.clone()
         return corrected
     }
 
+    private fun spread(channel: Int, added: Double, layout: Layout) {
+        val start = layout.start(channel)
+        val end = layout.end(channel)
+        val width = end - start
+        val base = channel - channel % PERIOD
+        if (!(width > MIN_SPREAD_WIDTH)) {
+            accumulated[base + minOf(PERIOD - 1, start.toInt())] += added
+            return
+        }
+        val last = minOf(PERIOD - 1, Math.ceil(end).toInt() - 1)
+        for (bin in start.toInt()..last) {
+            accumulated[base + bin] += added * (minOf(end, bin + 1.0) - maxOf(start, bin.toDouble())) / width
+        }
+    }
+
+    /** Ширины каналов: по channel % PERIOD, а первого канала каждого периода — по номеру периода. */
+    private class Widths(val table: DoubleArray, val edge: DoubleArray)
+
+    /**
+     * Положение каналов на равномерной оси: ширины каждого периода масштабируются так, чтобы
+     * в сумме давать PERIOD; позиции — в равномерных бинах от начала периода канала.
+     */
+    private class Layout(private val widths: Widths) {
+        private val before = DoubleArray(PERIOD)
+        private val scale = DoubleArray(CHANNEL_COUNT / PERIOD)
+
+        init {
+            var sum = 0.0
+            for (phase in 1 until PERIOD) {
+                before[phase] = sum
+                sum += widths.table[phase]
+            }
+            for (block in scale.indices) scale[block] = PERIOD / (sum + widths.edge[block])
+        }
+
+        fun start(channel: Int): Double {
+            val phase = channel % PERIOD
+            return if (phase == 0) 0.0 else (widths.edge[channel / PERIOD] + before[phase]) * scale[channel / PERIOD]
+        }
+
+        fun end(channel: Int): Double {
+            val phase = channel % PERIOD
+            if (phase == PERIOD - 1) return PERIOD.toDouble()
+            val width = if (phase == 0) widths.edge[channel / PERIOD] else widths.table[phase]
+            return start(channel) + width * scale[channel / PERIOD]
+        }
+    }
+
     /**
      * Относительные ширины каналов по channel % PERIOD, подтянутые к 1 тем сильнее, чем слабее
-     * картина выделяется из счётного шума; null, пока не выделяется.
+     * картина выделяется из счётного шума; null, пока не выделяется. Первый канал периода берёт
+     * собственную ширину там, где она отличается от средней для первых каналов более чем
+     * на EDGE_SIGMA счётных ошибок.
      */
-    private fun fit(raw: DoubleArray): DoubleArray? {
+    private fun fit(raw: DoubleArray): Widths? {
         val table = DoubleArray(PERIOD) { 1.0 }
+        val edge = DoubleArray(CHANNEL_COUNT / PERIOD) { 1.0 }
         val corrected = DoubleArray(raw.size)
         val counts = DoubleArray(PERIOD)
         val expected = DoubleArray(PERIOD)
         repeat(ITERATIONS) {
-            for (i in raw.indices) corrected[i] = raw[i] / table[i % PERIOD]
+            for (i in raw.indices) {
+                corrected[i] = raw[i] / (if (i % PERIOD == 0) edge[i / PERIOD] else table[i % PERIOD])
+            }
             val baseline = baseline(corrected)
             counts.fill(0.0)
             expected.fill(0.0)
@@ -71,8 +127,22 @@ class DnlCorrector {
             for (phase in 0 until PERIOD) {
                 table[phase] = 1 + strength * (counts[phase] / expected[phase] / mean - 1)
             }
+            for (block in edge.indices) {
+                val channel = block * PERIOD
+                edge[block] = table[0]
+                if (channel < FIRST_CHANNEL || channel >= LAST_CHANNEL || baseline[channel] <= MIN_BASELINE) continue
+                val unitCounts = mean * baseline[channel]
+                val expectedCounts = table[0] * unitCounts
+                val deviation = raw[channel] - expectedCounts
+                val chi2Channel = deviation * deviation / expectedCounts
+                if (chi2Channel > EDGE_SIGMA * EDGE_SIGMA) {
+                    val edgeStrength = 1 - EDGE_SIGMA * EDGE_SIGMA / chi2Channel
+                    val width = table[0] + edgeStrength * (raw[channel] / unitCounts - table[0])
+                    edge[block] = maxOf(MIN_EDGE_RATIO * table[0], minOf(MAX_EDGE_RATIO * table[0], width))
+                }
+            }
         }
-        return table
+        return Widths(table, edge)
     }
 
     // значение в каждом канале квадратичной аппроксимации по соседям, сам канал не учитывается
@@ -112,5 +182,9 @@ class DnlCorrector {
         // свёрнутый хи-квадрат (PERIOD - 1 степеней свободы, шум Пуассона), ниже которого картину не отличить от шума
         const val MIN_CHI2 = 150.0
         const val ITERATIONS = 3
+        const val EDGE_SIGMA = 3.0
+        const val MIN_EDGE_RATIO = 0.5
+        const val MAX_EDGE_RATIO = 2.0
+        const val MIN_SPREAD_WIDTH = 1e-9
     }
 }

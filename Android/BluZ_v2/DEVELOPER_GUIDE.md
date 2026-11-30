@@ -6,6 +6,7 @@
 - [`BluZ_docs.md`](BluZ_docs.md) — техническая документация (22 раздела + журнал UX-итераций)
 - [`project_state.md`](project_state.md) — что сделано, что осталось, известные ограничения
 - [`AutoCalib_PeakDetection_Math.md`](AutoCalib_PeakDetection_Math.md) — математика автокалибровки по Ra-226
+- [`dnl.html`](dnl.html) — алгоритм коррекции DNL (`DnlCorrector`) по шагам
 - [`BLE_PROTOCOL.md`](BLE_PROTOCOL.md) — формат BLE-фрейма (исторический документ)
 
 ---
@@ -952,6 +953,7 @@ fun readConfigFormDevice() { ... }
 | Подробное описание BLE-протокола | раздел 5 + `BLE_PROTOCOL.md` |
 | API-документация по конкретному классу | Dokka HTML (после генерации) |
 | Автокалибровка: алгоритм и формулы | `AutoCalib_PeakDetection_Math.md` + `BluZ_docs.md` 0.31 |
+| Коррекция DNL: алгоритм | `dnl.html` + `DnlCorrector.kt` |
 | Журнал UX-изменений | `BluZ_docs.md` раздел 0 |
 | Что сделано / осталось | `project_state.md` |
 | Архитектурные решения и причины | `BluZ_docs.md` разделы 2–4 |
