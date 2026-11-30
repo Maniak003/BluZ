@@ -418,6 +418,9 @@ class BluZMapFragment : Fragment() {
                 GO.recordTrc.text = getString(R.string.stopRec)
                 GO.recordTrc.setTextColor(Color.RED)
                 GO.trackIsRecordeed = true
+                if (GO.propCPS2UR <= 0f) {
+                    Toast.makeText(context, "CPS to uR/h coefficient is not set: map markers cannot be colored by dose rate.", Toast.LENGTH_LONG).show()
+                }
                 GO.locationManager?.startLocationUpdates()
                 GO.currentTrck = GO.currentTrack4Show
                 lifecycleScope.launch {
