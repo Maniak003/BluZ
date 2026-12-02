@@ -42,7 +42,8 @@ data class DeviceFrame(
     val historyData: DoubleArray?,
     val spectrometerRunning: Boolean,
     val hw: HardwareConfig,
-    val overload: Boolean
+    val overload: Boolean,
+    val initialConfiguration: Boolean = false
 )
 
 /**

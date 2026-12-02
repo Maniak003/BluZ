@@ -508,10 +508,6 @@ public class MainActivity : FragmentActivity() {
                 val tint = ContextCompat.getColor(GO.mainContext, tintRes)
                 GO.bzBtDot.backgroundTintList = ColorStateList.valueOf(tint)
                 ImageViewCompat.setImageTintList(GO.bzBtIcon, ColorStateList.valueOf(tint))
-                if (status is BleStatus.Connecting) {
-                    // Новое подключение: спектр прошлого прибора не показываем. Если у прибора спектр есть, первый кадр его перерисует.
-                    GO.drawSPECTER.resetSpecter()
-                }
                 if (status !is BleStatus.Connected) {
                     // При отключении сбрасываем индикатор — иначе на экране висят старые «-78» с зелёным цветом.
                     GO.Current_RSSI = -400
@@ -587,6 +583,14 @@ public class MainActivity : FragmentActivity() {
         lifecycleScope.launch {
             GO.BTT.deviceFrames.collect { frame ->
                 applyFrameToState(frame)
+                if (frame.initialConfiguration) {
+                    GO.readConfigFormDevice()
+                    GO.saveDeviceConfigToPreferences()
+                    GO.enrgCalc.init(GO.propCoef4096A, GO.propCoef4096B, GO.propCoef4096C, GO.propCoef4096D, GO.propCoef4096E, GO.spectrResolution)
+                    GO.loadIsotop()
+                    GO.updateSpecSubtitle()
+                    GO.deviceConfigUpdates.tryEmit(Unit)
+                }
                 applyFrameToUi(frame)
             }
         }
@@ -797,11 +801,14 @@ public class MainActivity : FragmentActivity() {
 
         /* History spectrum */
         frame.historyData?.let { histData ->
+            GO.drawHISTORY.historyData.fill(0.0)
             histData.copyInto(GO.drawHISTORY.historyData)
-            GO.drawHISTORY.init()
-            if (GO.drawHISTORY.VSize > 0 && GO.drawHISTORY.HSize > 0) {
-                GO.drawHISTORY.clearHistory()
-                GO.drawHISTORY.redrawSpecter(GO.specterType)
+            if (GO.bzHistIntegralValue != null) {
+                GO.drawHISTORY.init()
+                if (GO.drawHISTORY.VSize > 0 && GO.drawHISTORY.HSize > 0) {
+                    GO.drawHISTORY.clearHistory()
+                    GO.drawHISTORY.redrawSpecter(GO.specterType)
+                }
             }
         }
 
@@ -809,6 +816,10 @@ public class MainActivity : FragmentActivity() {
         GO.specterRunning = frame.spectrometerRunning
         applySpecterButton()
         frame.spectrumData?.let { specData ->
+            if (frame.initialConfiguration) {
+                GO.drawSPECTER.resetSpecter()
+                GO.drawSPECTER.firstCompare = true
+            }
             specData.copyInto(GO.drawSPECTER.spectrData)
             GO.drawSPECTER.init()
             if (GO.drawSPECTER.VSize > 0 && GO.drawSPECTER.HSize > 0) {

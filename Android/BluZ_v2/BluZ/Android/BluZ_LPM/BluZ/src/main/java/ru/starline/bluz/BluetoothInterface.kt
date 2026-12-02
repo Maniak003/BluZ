@@ -335,7 +335,7 @@ class BluetoothInterface {
 
     /** Ответ на запрос hw info: запоминаем версию протокола и проверяем, что она нам известна. */
     @Synchronized
-    private fun onHardwareInfo(major: UInt, minor: UInt, spectrometerPulses: UInt) {
+    private fun onHardwareInfo(major: UInt, minor: UInt) {
         if (hwState != HwInfoState.PENDING) return
         GO.whVersInfo = major
         when {
@@ -348,10 +348,9 @@ class BluetoothInterface {
                 GO.drawLOG.appendAppLogs("Proto version: $major.$minor", 1)
                 hwState = HwInfoState.READY
                 _status.tryEmit(BleStatus.Connected)
-                /* Прибор сам кадры не шлёт, пока не задан интервал. Ответ - первый кадр: со спектром (forceSpectrum), если он набран, иначе по состоянию прибора */
                 notifyRequestedAt = SystemClock.elapsedRealtime()
                 firstFrameSeen = false
-                setNotificationInterval(NOTIFICATION_INTERVAL_S, spectrometerPulses != 0u)
+                setNotificationInterval(NOTIFICATION_INTERVAL_S, true)
             }
         }
     }
@@ -627,18 +626,14 @@ class BluetoothInterface {
             }
             GO.drawLOG.appendAppLogs("CS correct: $checkSum", 3)
             if (dataType == 7) {
-                onHardwareInfo(
-                    receiveData[6].toUInt(), receiveData[7].toUInt(),
-                    receiveData[90].toUInt() or (receiveData[91].toUInt() shl 8) or
-                        (receiveData[92].toUInt() shl 16) or (receiveData[93].toUInt() shl 24)
-                )
+                onHardwareInfo(receiveData[6].toUInt(), receiveData[7].toUInt())
                 return
             }
             if (hwState != HwInfoState.READY) {
                 Log.d("BluZ-BT", "Frame ignored: hardware info not received yet")
                 return
             }
-            firstFrameSeen = true
+            if (!firstFrameSeen && dataType !in 1..3) return
             gatt.readRemoteRssi()
             /* Decode hardware config from receiveData */
             val hw = decodeHardwareConfig(receiveData)
@@ -677,6 +672,7 @@ class BluetoothInterface {
 
             val overload = (receiveData[97] and 8.toUByte()) != 0.toUByte()
 
+            val initialConfiguration = !firstFrameSeen
             val frame = DeviceFrame(
                 frameType = dataType,
                 totalPulses = totalPulses,
@@ -691,9 +687,11 @@ class BluetoothInterface {
                 historyData = historyData,
                 spectrometerRunning = spectrometerRunning,
                 hw = hw,
-                overload = overload
+                overload = overload,
+                initialConfiguration = initialConfiguration
             )
 
+            firstFrameSeen = true
             GO.deviceReady = true
             _deviceFrames.tryEmit(frame)
         }

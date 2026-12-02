@@ -77,11 +77,6 @@ class SettingsFragment : Fragment() {
     override fun onResume() {
         super.onResume()
 
-        if (GO.autoLoadDeviceCfg && GO.deviceReady && view != null) {
-            GO.readConfigFormDevice()
-            reloadConfigParameters()
-        }
-
         val df = DecimalFormat(GO.acuricyPatern, DecimalFormatSymbols(Locale.US))
         view?.findViewById<EditText>(R.id.editPolA)?.setText(df.format(GO.propCoef4096A))
         view?.findViewById<EditText>(R.id.editPolB)?.setText(df.format(GO.propCoef4096B))
@@ -560,7 +555,7 @@ class SettingsFragment : Fragment() {
                 GO.sampleTime = 0
             }
             Log.d("BluZ-BT", "mac addr: " + GO.LEMAC + " Resolution: " + GO.spectrResolution.toString())
-            GO.writeConfigParameters()
+            GO.saveAllConfigToPreferences()
             GO.updateSpecSubtitle()
             Toast.makeText(GO.mainContext, R.string.saveComplete, Toast.LENGTH_SHORT).show()
             if (GO.LEMAC.length == 17 && GO.LEMAC[0] != 'X') {
@@ -574,15 +569,6 @@ class SettingsFragment : Fragment() {
         GO.scanButton = view.findViewById(R.id.buttonScanBT)
         GO.scanButton.setOnClickListener { startDeviceDiscovery() }
 
-        val switchAutoCfg = view.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.switchAutoLoadDeviceCfg)
-        switchAutoCfg.isChecked = GO.autoLoadDeviceCfg
-        switchAutoCfg.setOnCheckedChangeListener { _, checked ->
-            GO.autoLoadDeviceCfg = checked
-            GO.PP.setPropBoolean(GO.propAutoLoadDeviceCfg, checked)
-        }
-
-        /* Обновление интерфейса параметрами из прибора */
-        GO.btnReadFromDevice = view.findViewById(R.id.buttonReadFromDevice)
         GO.btnWriteToDevice = view.findViewById(R.id.buttonWriteToDevice)
         val deviceActionButtons = listOf(
             GO.buttonAlarmOff,
@@ -604,13 +590,12 @@ class SettingsFragment : Fragment() {
             GO.aqureEdit, GO.sampleTimeEdit
         )
         bindBleAvailability(
-            deviceSettingViews + listOf(GO.btnReadFromDevice, GO.btnWriteToDevice) + deviceActionButtons
+            deviceSettingViews + listOf(GO.btnWriteToDevice) + deviceActionButtons
         )
 
-        GO.btnReadFromDevice.setOnClickListener {
-            if (GO.deviceReady) {
-                GO.readConfigFormDevice()
-                reloadConfigParameters()
+        viewLifecycleOwner.lifecycleScope.launch {
+            GO.deviceConfigUpdates.collect {
+                reloadDeviceConfigParameters()
             }
         }
 
@@ -1266,57 +1251,17 @@ class SettingsFragment : Fragment() {
         }
     }
 
-    /** Применяет выбранный MAC: подставляет в поле, сохраняет в SharedPreferences и (опционально)
-     *  подключается к прибору для автозагрузки конфигурации. */
-    /**
-     * Применяет выбранный MAC: сохраняет в `GO.LEMAC` + SharedPreferences (ключ `propCfgADDRESS`),
-     * подставляет в EditText, запускает таймер автоподключения.
-     *
-     * **Если `autoLoadDeviceCfg` включён** — после первого пришедшего фрейма от прибора:
-     *  1. [BluetoothInterface.deviceFrames]`.first()` с таймаутом 15 сек (suspend)
-     *  2. [globalObj.readConfigFormDevice] — `HW*` → `prop*`
-     *  3. [globalObj.writeConfigParameters] — сохранить в SharedPreferences
-     *  4. [reloadConfigParameters] — обновить UI настроек
-     *  5. Toast «Настройки загружены с прибора»
-     *
-     * Иначе — просто Toast «MAC сохранён» без подключения.
-     */
     private fun applySelectedMac(mac: String) {
+        val changed = !GO.LEMAC.equals(mac, ignoreCase = true)
+        if (changed) {
+            GO.tmFull.stopTimer()
+            GO.BTT.destroyDevice()
+        }
         GO.LEMAC = mac
         GO.textMACADR.setText(mac)
         GO.PP.setPropStr(GO.propCfgADDRESS, mac)
-        if (!GO.autoLoadDeviceCfg) {
-            Toast.makeText(requireContext(), getString(R.string.settings_toast_mac_saved, mac), Toast.LENGTH_SHORT).show()
-            // Стартуем таймер автоподключения как в обычном flow Save
-            GO.tmFull.startTimer()
-            return
-        }
-
-        Toast.makeText(requireContext(), getString(R.string.settings_toast_connecting, mac), Toast.LENGTH_SHORT).show()
-        // Запускаем подключение и ждём первый фрейм с HardwareConfig
+        Toast.makeText(requireContext(), getString(R.string.settings_toast_mac_saved, mac), Toast.LENGTH_SHORT).show()
         GO.tmFull.startTimer()
-        GO.BTT.initLeDevice()
-
-        viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                val frame = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
-                    GO.BTT.deviceFrames.first()
-                }
-                if (frame == null) {
-                    Toast.makeText(requireContext(), getString(R.string.settings_toast_cfg_timeout), Toast.LENGTH_LONG).show()
-                    return@launch
-                }
-                // Прибор уже прислал свой фрейм с HardwareConfig — applyFrameToState в MainActivity
-                // успел положить hw-значения в GO.HW*-поля. Переносим их в prop*-поля и сохраняем.
-                GO.readConfigFormDevice()
-                GO.writeConfigParameters()
-                reloadConfigParameters()
-                Toast.makeText(requireContext(), getString(R.string.settings_toast_cfg_loaded), Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Log.e("BluZ-BT", "Auto-load device cfg failed", e)
-                Toast.makeText(requireContext(), getString(R.string.settings_toast_cfg_error, e.message), Toast.LENGTH_LONG).show()
-            }
-        }
     }
 
     /**
@@ -1802,8 +1747,6 @@ class SettingsFragment : Fragment() {
      *
      * Вызывается:
      *  - В [onViewCreated] для начального заполнения
-     *  - После [readConfigFormDevice][globalObj.readConfigFormDevice] (кнопка Read)
-     *  - После [applySelectedMac] с включённым auto-load switch
      *
      * Также дёргает [globalObj.updateSpecSubtitle] — коэффициенты могли измениться.
      */
@@ -1826,6 +1769,20 @@ class SettingsFragment : Fragment() {
             0 -> GO.rbLineSpectr.isChecked = true
             1 -> GO.rbGistogramSpectr.isChecked = true
         }
+        reloadDeviceConfigParameters()
+        GO.editRejectChann.setText(GO.rejectChann.toString())
+        GO.editSMA.setText(GO.windowSMA.toString())
+        GO.cbFullScrn.isChecked = GO.fullScrn
+        GO.textAppLogLevel.setText(GO.appLogLevel.toString())
+        paddingTextLeft.setText(GO.paddingLeft.toString())
+        paddingTextRight.setText(GO.paddingRight.toString())
+        GO.textXZoom.setText(GO.xZoom.toString())
+        rgUnit.check(if (GO.isSievert) rbuSvh.id else rbuRh.id)
+        textDetectName.text = GO.curretnDetectorName
+    }
+
+    private fun reloadDeviceConfigParameters() {
+        GO.propButtonInit = false
         when (GO.propSoundKvant) {
             0 -> GO.rbClickNone.isChecked = true
             1 -> GO.rbClick1.isChecked = true
@@ -1839,7 +1796,6 @@ class SettingsFragment : Fragment() {
             else -> GO.rbLedNone.isChecked = true
         }
         GO.cbSpectrometr.isChecked = GO.propAutoStartSpectrometr
-        GO.editRejectChann.setText(GO.rejectChann.toString())
         Log.d("BluZ-BT", "spectrResolution: ${GO.spectrResolution}, HWspectrResolution: ${GO.HWspectrResolution}")
         when (GO.spectrResolution) {
             0 -> GO.rbResolution1024.isChecked = true
@@ -1868,20 +1824,9 @@ class SettingsFragment : Fragment() {
         GO.editHVoltage.setText(GO.propHVoltage.toString())
         GO.editHVTempCoef.setText(GO.propHVTempCoef.toString())
         GO.editComparator.setText(GO.propComparator.toString())
-        GO.editSMA.setText(GO.windowSMA.toString())
         GO.propButtonInit = true
         GO.aqureEdit.setText(GO.aqureValue.toString())
-        GO.cbFullScrn.isChecked = GO.fullScrn
         GO.sampleTimeEdit.setText(GO.sampleTime.toString())
-        GO.textAppLogLevel.setText(GO.appLogLevel.toString())
-        paddingTextLeft.setText(GO.paddingLeft.toString())
-        paddingTextRight.setText(GO.paddingRight.toString())
-        GO.textXZoom.setText(GO.xZoom.toString())
-        when (GO.unitsMess) {
-            1 -> rbuSvh.isChecked = true
-            else -> rbuRh.isChecked = true
-        }
-        textDetectName.text = GO.curretnDetectorName
     }
 
     /** Порог из прибора (целые мкР/ч) → текст поля: мкР/ч целым или мкЗв/ч с двумя знаками (1 мкЗв/ч = 100 мкР/ч). */

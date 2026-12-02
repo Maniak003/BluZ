@@ -356,7 +356,7 @@ class AutoCalibrationController(
      *  - Перезаписывает `GO.propHVoltage` / `GO.propComparator` / `GO.propCoef{1024|2048|4096}*`
      *    (в зависимости от текущего разрешения)
      *  - Записывает `GO.compNoiseLevel` (для будущих повторных калибровок)
-     *  - Сохраняет prop-параметры в SharedPreferences через `GO.writeConfigParameters()`
+    *  - Сохраняет все параметры в SharedPreferences через `GO.saveAllConfigToPreferences()`
      *  - Отправляет `cmd_setup` в прибор через `sendFullConfigToDevice()`
      *  - Обновляет `_state` на `Phase.APPLYING` → `Phase.DONE`
      *
@@ -375,7 +375,7 @@ class AutoCalibrationController(
             GO.propCoef4096D = pending.cD
             GO.propCoef4096E = pending.cE
             GO.compNoiseLevel = pending.newComparator
-            GO.writeConfigParameters()
+            GO.saveAllConfigToPreferences()
             sendFullConfigToDevice()
             _state.value = _state.value.copy(phase = Phase.DONE,
                 message = GO.mainContext.getString(R.string.ac_done_calibrated), progressPercent = 100)

@@ -7,7 +7,7 @@ import android.util.Log
 /**
  * Тонкая обёртка над [SharedPreferences] (файл `device.properties`).
  *
- * Используется [globalObj.readConfigParameters] / [globalObj.writeConfigParameters] для
+ * Используется [globalObj.readConfigParameters] / [globalObj.saveAllConfigToPreferences] для
  * персистентности всех `prop*`-полей и других пользовательских настроек.
  *
  * Геттеры возвращают дефолты: `0` / `0f` / `""` / `false` / `0.toByte()` если ключа нет.

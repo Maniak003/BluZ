@@ -39,6 +39,7 @@ import kotlin.math.sqrt
 import com.yandex.mapkit.map.Map
 import com.yandex.mapkit.map.PlacemarkMapObject
 import com.yandex.runtime.image.ImageProvider
+import kotlinx.coroutines.flow.MutableSharedFlow
 import ru.starline.bluz.GO
 import ru.starline.bluz.data.AppDatabase
 import ru.starline.bluz.data.dao.DosimeterDao
@@ -76,6 +77,7 @@ import kotlin.math.round
  * @see [showStatistics] — центральная функция рендеринга StatusStrip + secondary stats
  */
 class globalObj {
+    val deviceConfigUpdates = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     public val propCfgADDRESS: String = "Address"
     public val propCfgBLEDeviceName: String = "BluZ"
     public val propCfgSpectrGraphType: String = "SpecterGraphType"
@@ -133,7 +135,6 @@ class globalObj {
     public val propXZoom: String = "XZoom"
     public val propUnits: String = "UnitsMess"
     public val propDetector: String = "DetectorType"
-    public val propAutoLoadDeviceCfg: String = "AutoLoadDeviceCfg"
     public val propShowBatteryPercent: String = "ShowBatteryPercent"
     /** Чувствительность ВВ → канал пика. Заполняется при первой «Первичной автокалибровке».
      *  Δch = hvSensitivity × (V_old − V_new), т.к. ВВ работает наоборот (меньше DAC = выше реальное напряжение). */
@@ -142,7 +143,6 @@ class globalObj {
      *  «Повторной калибровкой» как стартовая точка вместо итеративного подбора. */
     public val propCompNoiseLevel: String = "CompNoiseLevel"
 
-    public var autoLoadDeviceCfg: Boolean = false
     public var showBatteryPercent: Boolean = false
     public var hvSensitivity: Float = 0.0f
     public var compNoiseLevel: Int = 0
@@ -191,7 +191,6 @@ class globalObj {
     public lateinit var btnSpecterSS: ImageButton
     public var btnSpecterSSisInit: Boolean = false
     public var specterRunning: Boolean = false          // true = идёт запись спектра (иконка стоп, фон red)
-    public lateinit var btnReadFromDevice: Button
     public lateinit var buttonAlarmOff: Button          // Кнопка включения/выключения тревоги.
     public lateinit var btnWriteToDevice: Button
     public lateinit var mapView: MapView
@@ -434,6 +433,7 @@ class globalObj {
     public var needCalibrate: Boolean = false       // Флаг для инициализации закладки настроек под текущее разрешение прибора
     public var PCounter: UInt = 0u                  // Всего принято частиц
     public var cps: Float = 0.0f                    // Среднее cps
+    // TODO: выяснить назначение накопительного среднего CPS и счётчика интервалов.
     public var cpsAVG: Float = 0.0f                 // Среднее значение за длительный интервал.
     public var cpsIntervalCount: Int = 0            // Количество интервалов для усреднения CPS
     public var messTm:UInt = 0u                     // Время измерения
@@ -1099,12 +1099,6 @@ class globalObj {
      * Переносит значения, пришедшие из прибора (`HW*`-поля), в локальные `prop*`-поля.
      *
      * `HW*`-поля копируются в [MainActivity.applyFrameToState] из каждого `HardwareConfig`.
-     * Этот метод вызывается когда пользователь хочет «подтянуть» текущую конфигурацию
-     * прибора в UI настройки — например при нажатии Read в Settings или после выбора
-     * нового MAC с включённым switch «Загружать настройки с BluZ».
-     *
-     * После вызова рекомендуется [writeConfigParameters] (сохранить в SharedPreferences)
-     * и `reloadConfigParameters()` (обновить UI настроек).
      */
     fun readConfigFormDevice() {
         if (GO.HWpropLedKvant) {
@@ -1176,10 +1170,37 @@ class globalObj {
      *
      * Полный список ключей в верхней части файла ([propCfg*] константы).
      *
-     * Вызывается из обработчика Save в Settings и из [applySelectedMac][SettingsFragment]
-     * после автозагрузки конфигурации с прибора.
      */
-    fun writeConfigParameters() {
+    fun saveDeviceConfigToPreferences() {
+        GO.PP.prop.edit()
+            .putInt(propCfgResolution, GO.spectrResolution)
+            .putInt(propCfgComparator, GO.propComparator.toInt())
+            .putInt(propCfgHV, GO.propHVoltage.toInt())
+            .putInt(propCfgHVTempCoef, GO.propHVTempCoef)
+            .putFloat(propCfgCoef4096A, GO.propCoef4096A)
+            .putFloat(propCfgCoef4096B, GO.propCoef4096B)
+            .putFloat(propCfgCoef4096C, GO.propCoef4096C)
+            .putFloat(propCfgCoef4096D, GO.propCoef4096D)
+            .putFloat(propCfgCoef4096E, GO.propCoef4096E)
+            .putFloat(propCfgCPS2UR, GO.propCPS2UR)
+            .putBoolean(propCfgVibroLevel1, GO.propVibroLevel1)
+            .putBoolean(propCfgVibroLevel2, GO.propVibroLevel2)
+            .putBoolean(propCfgVibroLevel3, GO.propVibroLevel3)
+            .putBoolean(propCfgSoundLevel1, GO.propSoundLevel1)
+            .putBoolean(propCfgSoundLevel2, GO.propSoundLevel2)
+            .putBoolean(propCfgSoundLevel3, GO.propSoundLevel3)
+            .putInt(propCfgLevel1, GO.propLevel1)
+            .putInt(propCfgLevel2, GO.propLevel2)
+            .putInt(propCfgLevel3, GO.propLevel3)
+            .putBoolean(propCfgStartSpectrometr, GO.propAutoStartSpectrometr)
+            .putInt(propCfgLedKvant, GO.propLedKvant)
+            .putInt(propCfgSoundKvant, GO.propSoundKvant)
+            .putInt(propAquracy, GO.aqureValue)
+            .putInt(propSampleTime, GO.sampleTime)
+            .apply()
+    }
+
+    fun saveAppConfigToPreferences() {
         /* Сохраняем MAC адрес если корректный формат */
         val norm = GO.textMACADR.text.toString().trim()
         val macRegex = Regex("^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
@@ -1202,50 +1223,24 @@ class globalObj {
         GO.PP.setPropInt(propCfgColorDozimeter, GO.ColorDosimeter)             // Сохраним цвет дозиметра
         GO.PP.setPropInt(propCfgColorDozimeterSMA, GO.ColorDosimeterSMA)       // Сохраним цвет дозиметра
         GO.PP.setPropInt(propCfgSaveSpecterType, GO.saveSpecterType)
-        GO.PP.setPropInt(propCfgResolution, GO.spectrResolution)
-        GO.PP.setPropInt(propCfgComparator, GO.propComparator.toInt())     // Уровень Компаратора
-        GO.PP.setPropInt(propCfgHV, GO.propHVoltage.toInt())               // Уровень высокого напряжения
-        GO.PP.setPropInt(propCfgHVTempCoef, GO.propHVTempCoef)             // Температурная коррекция высокого напряжения
         GO.PP.setPropInt(propCfgSMAWindow, GO.windowSMA)
-        //GO.PP.setPropFloat(propCfgCoef1024A, GO.propCoef1024A)             // A - полинома пересчета канала в энергию
-        //GO.PP.setPropFloat(propCfgCoef1024B, GO.propCoef1024B)             // B - полинома пересчета канала в энергию
-        //GO.PP.setPropFloat(propCfgCoef1024C, GO.propCoef1024C)             // C - полинома пересчета канала в энергию
-        //GO.PP.setPropFloat(propCfgCoef2048A, GO.propCoef2048A)             // A - полинома пересчета канала в энергию
-        //GO.PP.setPropFloat(propCfgCoef2048B, GO.propCoef2048B)             // B - полинома пересчета канала в энергию
-        //GO.PP.setPropFloat(propCfgCoef2048C, GO.propCoef2048C)             // C - полинома пересчета канала в энергию
-        GO.PP.setPropFloat(propCfgCoef4096A, GO.propCoef4096A)             // A - полинома пересчета канала в энергию
-        GO.PP.setPropFloat(propCfgCoef4096B, GO.propCoef4096B)             // B - полинома пересчета канала в энергию
-        GO.PP.setPropFloat(propCfgCoef4096C, GO.propCoef4096C)             // C - полинома пересчета канала в энергию
-        GO.PP.setPropFloat(propCfgCoef4096D, GO.propCoef4096D)             // D - полинома пересчета канала в энергию
-        GO.PP.setPropFloat(propCfgCoef4096E, GO.propCoef4096E)             // E - полинома пересчета канала в энергию
-        GO.PP.setPropFloat(propCfgCPS2UR, GO.propCPS2UR)                   // Коэффициент пересчета cps в uRh
-        GO.PP.setPropBoolean(propCfgVibroLevel1, GO.propVibroLevel1)       // Вибро первого порога
-        GO.PP.setPropBoolean(propCfgVibroLevel2, GO.propVibroLevel2)       // Вибро второго порога
-        GO.PP.setPropBoolean(propCfgVibroLevel3, GO.propVibroLevel3)       // Вибро третьего порога
-        GO.PP.setPropBoolean(propCfgSoundLevel1, GO.propSoundLevel1)       // Звук первого порога
-        GO.PP.setPropBoolean(propCfgSoundLevel2, GO.propSoundLevel2)       // Звук второго порога
-        GO.PP.setPropBoolean(propCfgSoundLevel3, GO.propSoundLevel3)       // Звук третьего порога
-        GO.PP.setPropInt(propCfgLevel1, GO.propLevel1)                     // Значение первого порога
-        GO.PP.setPropInt(propCfgLevel2, GO.propLevel2)                     // Значение второго порога
-        GO.PP.setPropInt(propCfgLevel3, GO.propLevel3)                     // Значение третьего порога
-        GO.PP.setPropBoolean(propCfgStartSpectrometr, GO.propAutoStartSpectrometr)
-        GO.PP.setPropInt(propCfgLedKvant, GO.propLedKvant)
-        GO.PP.setPropInt(propCfgSoundKvant, GO.propSoundKvant)
         GO.PP.setPropInt(propCfgSpectrGraphType, GO.specterGraphType)
-        GO.PP.setPropInt(propAquracy, GO.aqureValue)                        // Точность усреднения для дозиметра, количество импульсов.
         GO.PP.setPropBoolean(propFullScrn, GO.fullScrn)                     // Полноэкранный режим
         GO.PP.setPropInt(propSaveTrackType, GO.saveTrackType)               // Формат для сохранения трека
-        GO.PP.setPropInt(propSampleTime, GO.sampleTime)                     // Время выборки АЦП
         GO.PP.setPropInt(propLogLevel, GO.appLogLevel)                      // Включает запись логов приложения
         GO.PP.setPropFloat(propXZoom, GO.xZoom)                             // Масштабирование по Y
         GO.PP.setPropInt(propPaddingLeft, GO.paddingLeft)                   // Отступ слева
         GO.PP.setPropInt(propPaddingRight, GO.paddingRight)                 // Отступ справа
         GO.PP.setPropInt(propUnits, GO.unitsMess)                           // Единици измеения uR/h, uSv/h
-        GO.PP.setPropBoolean(propAutoLoadDeviceCfg, GO.autoLoadDeviceCfg)   // Автозагрузка настроек с прибора при выборе MAC
         GO.PP.setPropBoolean(propShowBatteryPercent, GO.showBatteryPercent) // Показывать заряд АКБ в процентах вместо вольт
         GO.PP.setPropFloat(propHvSensitivity, GO.hvSensitivity)             // Чувствительность ВВ → масштаб спектра (для авто-калибровки)
         GO.PP.setPropInt(propCompNoiseLevel, GO.compNoiseLevel)             // Последний рабочий компаратор (для авто-калибровки)
         GO.PP.setPropInt(propDetector, GO.currentDetector.toInt())          // Детектор для энергокомпенсации
+    }
+
+    fun saveAllConfigToPreferences() {
+        saveAppConfigToPreferences()
+        saveDeviceConfigToPreferences()
     }
 
     /*
@@ -1346,7 +1341,6 @@ class globalObj {
         }
         GO.xZoomHistory = GO.xZoom
         GO.unitsMess = GO.PP.getPropInt(propUnits)
-        GO.autoLoadDeviceCfg = GO.PP.getPropBoolean(propAutoLoadDeviceCfg)
         GO.showBatteryPercent = GO.PP.getPropBoolean(propShowBatteryPercent)
         GO.hvSensitivity = GO.PP.getPropFloat(propHvSensitivity)
         GO.compNoiseLevel = GO.PP.getPropInt(propCompNoiseLevel)
