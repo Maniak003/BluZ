@@ -583,6 +583,51 @@ class SettingsFragment : Fragment() {
 
         /* Обновление интерфейса параметрами из прибора */
         GO.btnReadFromDevice = view.findViewById(R.id.buttonReadFromDevice)
+        GO.btnWriteToDevice = view.findViewById(R.id.buttonWriteToDevice)
+        val deviceActionButtons = listOf(
+            GO.buttonAlarmOff,
+            view.findViewById<Button>(R.id.buttonFind),
+            view.findViewById<Button>(R.id.buttonCalibrateBatt),
+            view.findViewById<Button>(R.id.buttonAutoCalibrate),
+            view.findViewById<Button>(R.id.buttonTuneComparator)
+        )
+
+        val deviceSettingViews = listOf<View>(
+            GO.rbClickNone, GO.rbClick1, GO.rbClick10,
+            GO.rbLedNone, GO.rbLed1, GO.rbLed10, GO.cbSpectrometr,
+            GO.editLevel1, GO.editLevel2, GO.editLevel3,
+            GO.cbSoundLevel1, GO.cbSoundLevel2, GO.cbSoundLevel3,
+            GO.cbVibroLevel1, GO.cbVibroLevel2, GO.cbVibroLevel3,
+            GO.editCPS2Rh, GO.rbResolution1024, GO.rbResolution2048, GO.rbResolution4096,
+            GO.editPolinomA, GO.editPolinomB, GO.editPolinomC, GO.editPolinomD, GO.editPolinomE,
+            GO.editHVoltage, GO.editHVTempCoef, GO.editComparator,
+            GO.aqureEdit, GO.sampleTimeEdit
+        )
+        fun updateDeviceSettingsAvailability() {
+            val available = GO.BTT.connected && GO.configDataReady
+            deviceSettingViews.forEach { setting ->
+                setting.isEnabled = available
+                setting.alpha = if (available) 1f else 0.3f
+            }
+            listOf(GO.btnReadFromDevice, GO.btnWriteToDevice).forEach { button ->
+                button.isEnabled = available
+                button.alpha = if (available) 1f else 0.3f
+            }
+            val connected = GO.BTT.connected
+            deviceActionButtons.forEach { button ->
+                button.isEnabled = connected
+                button.alpha = if (connected) 1f else 0.3f
+            }
+        }
+
+        updateDeviceSettingsAvailability()
+        viewLifecycleOwner.lifecycleScope.launch {
+            GO.BTT.status.collect { updateDeviceSettingsAvailability() }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            GO.BTT.deviceFrames.collect { updateDeviceSettingsAvailability() }
+        }
+
         GO.btnReadFromDevice.setOnClickListener {
             if (GO.configDataReady) {
                 GO.readConfigFormDevice()
@@ -590,8 +635,9 @@ class SettingsFragment : Fragment() {
             }
         }
 
-        GO.btnWriteToDevice = view.findViewById(R.id.buttonWriteToDevice)
         GO.btnWriteToDevice.setOnClickListener {
+            if (!GO.BTT.connected || !GO.configDataReady) return@setOnClickListener
+
             if (GO.rbClickNone.isChecked) {
                 GO.propSoundKvant = 0
             } else if (GO.rbClick1.isChecked) {
@@ -1025,7 +1071,7 @@ class SettingsFragment : Fragment() {
 
         val buttonFnd = view.findViewById<Button>(R.id.buttonFind)
         buttonFnd.setOnClickListener {
-            GO.BTT.sendCommand(6u)
+            if (GO.BTT.connected) GO.BTT.sendCommand(6u)
         }
 
         val buttonLogs = view.findViewById<Button>(R.id.buttonLogs)
