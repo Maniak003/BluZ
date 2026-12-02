@@ -235,7 +235,6 @@ class globalObj {
     public var bzDoseStatusTitle: TextView? = null
     public var deviceReady: Boolean = false             // Handshake принят и получен первый полный кадр прибора
     public var propButtonInit: Boolean = false          // Флаг активности изменения состояния переключателей
-    public var bluetoothRunning: Boolean = false        // Флаг активности таймера
     //private var saveStat1: String = ""
     //private var saveStat2: String = ""
     //private var saveStat3: String = ""
@@ -1191,6 +1190,12 @@ class globalObj {
         saveDeviceConfigToPreferences()
     }
 
+    fun initializeBluetoothInterface() {
+        if (!::BTT.isInitialized) {
+            BTT = BluetoothInterface()
+        }
+    }
+
     /*
     *   Чтение всех параметров из конфигурационного файла
     */
@@ -1227,10 +1232,6 @@ class globalObj {
         GO.specterGraphType = GO.PP.getPropInt(propCfgSpectrGraphType)
         GO.rejectChann = GO.PP.getPropInt(propCfgRejectCann)
         //Log.d("BluZ-BT", "Reject chann: " +GO.rejectCann )
-        if (! bluetoothRunning) {
-            bluetoothRunning = true
-            GO.BTT = BluetoothInterface()
-        }
         /*
         *       Параметры прибора
         */
@@ -1340,7 +1341,7 @@ class globalObj {
      * проверяет [BluetoothInterface.connected]; если false → `destroyDevice + initLeDevice`.
      *
      * Вызывается в [MainActivity.onCreate] после получения всех разрешений и проверок.
-     * Защита от дубля через флаг [bluetoothRunning].
+     * Повторный запуск блокируется через [oneShotBLETimer], повторное расписание — через [intervalTimer].
      */
     fun startBluetoothTimer() {
         if (GO.oneShotBLETimer) {

@@ -415,6 +415,7 @@ public class MainActivity : FragmentActivity() {
         */
         GO.PP = propControl()
         GO.readConfigParameters()
+        GO.initializeBluetoothInterface()
         if (GO.ColorDosimeter == 0) {
             GO.ColorDosimeter = resources.getColor(R.color.ColorDosimeter, theme)
         }
