@@ -463,14 +463,6 @@ class AutoCalibrationController(
         }
     }
 
-    /** Текущие коэффициенты полинома для активного разрешения. */
-    /*
-    private fun currentResolutionCoefs(): Triple<Float, Float, Float> = when (GO.spectrResolution) {
-        1 -> Triple(GO.propCoef2048A, GO.propCoef2048B, GO.propCoef2048C)
-        2 -> Triple(GO.propCoef4096A, GO.propCoef4096B, GO.propCoef4096C)
-        else -> Triple(GO.propCoef1024A, GO.propCoef1024B, GO.propCoef1024C)
-    }*/
-
     // ───────────────────────────── Procedure ─────────────────────────────
 
     /**
@@ -1216,26 +1208,6 @@ class AutoCalibrationController(
 
 
     /**
-     * Записывает коэффициенты полинома в `GO.propCoef{N}*` для активного разрешения.
-     *
-     * Прошивка хранит три независимых набора коэффициентов (для 1024, 2048, 4096
-     * каналов) — при переключении разрешения используется свой полином. Эта функция
-     * пишет ТОЛЬКО в активный набор.
-     *
-     * @param cA коэффициент при ch² (типично малое значение ~1e-5..1e-3).
-     * @param cB коэффициент при ch (типично 1..5).
-     * @param cC свободный член (типично от -200 до +50 кэВ).
-     */
-    /*
-    private fun writeCurrentResolutionCoefs(cA: Float, cB: Float, cC: Float) {
-        when (GO.spectrResolution) {
-            0 -> { GO.propCoef1024A = cA; GO.propCoef1024B = cB; GO.propCoef1024C = cC }
-            1 -> { GO.propCoef2048A = cA; GO.propCoef2048B = cB; GO.propCoef2048C = cC }
-            2 -> { GO.propCoef4096A = cA; GO.propCoef4096B = cB; GO.propCoef4096C = cC }
-        }
-    }*/
-
-    /**
      * Заполняет [BluetoothInterface.sendBuffer] полным набором конфигурационных полей
      * из текущих `GO.prop*` и шлёт `cmd_setup` (0u) — прошивка применяет всё (ВВ,
      * компаратор, полином, пороги, режимы) сразу, без перезагрузки прибора.
@@ -1253,13 +1225,12 @@ class AutoCalibrationController(
      *  - `[12..15]` propLevel3
      *  - `[16..19]` propCPS2UR (float)
      *  - `[20]` бит-маска индикации (LED/Sound/Vibro per level)
-     *  - `[21..32]` polynom 1024 (3 float)
      *  - `[33..34]` propHVoltage (uint16 LE)
      *  - `[35..36]` propComparator (uint16 LE)
      *  - `[37]` spectrResolution (0/1/2)
      *  - `[38]` bit-mask: spectrometer-on + sampleTime + click10 + led10
-     *  - `[39..50]` polynom 2048
-     *  - `[51..62]` polynom 4096
+    *  - `[43..50]` polynom 4096 D, E (2 float)
+    *  - `[51..62]` polynom 4096 A, B, C (3 float)
      *  - `[63..64]` aqureValue (uint16 LE)
      *  - `[65..66]` propHVTempCoef (int16 LE, 0.001 кода DAC на °C)
      */
@@ -1286,11 +1257,6 @@ class AutoCalibrationController(
         if (GO.propVibroLevel3) bits = bits or 0b10000000u
         buf[20] = bits
 
-        // Полиномы 1024/2048/4096 — по 3 float'а каждый.
-        //ByteBuffer.allocate(4).putFloat(GO.propCoef1024A).array().also { putBytes(buf, 21, it) }
-        //ByteBuffer.allocate(4).putFloat(GO.propCoef1024B).array().also { putBytes(buf, 25, it) }
-        //ByteBuffer.allocate(4).putFloat(GO.propCoef1024C).array().also { putBytes(buf, 29, it) }
-
         // propHVoltage / propComparator — uint16 little-endian
         buf[33] = (GO.propHVoltage and 255u).toUByte()
         buf[34] = ((GO.propHVoltage.toUInt() shr 8) and 255u).toUByte()
@@ -1308,9 +1274,6 @@ class AutoCalibrationController(
         if (GO.propSoundKvant == 2) b38 = b38 or 32u  // delitel ×10
         buf[38] = b38
 
-        //ByteBuffer.allocate(4).putFloat(GO.propCoef2048A).array().also { putBytes(buf, 39, it) }
-        //ByteBuffer.allocate(4).putFloat(GO.propCoef2048B).array().also { putBytes(buf, 43, it) }
-        //ByteBuffer.allocate(4).putFloat(GO.propCoef2048C).array().also { putBytes(buf, 47, it) }
         ByteBuffer.allocate(4).putFloat(GO.propCoef4096A).array().also { putBytes(buf, 51, it) }
         ByteBuffer.allocate(4).putFloat(GO.propCoef4096B).array().also { putBytes(buf, 55, it) }
         ByteBuffer.allocate(4).putFloat(GO.propCoef4096C).array().also { putBytes(buf, 59, it) }

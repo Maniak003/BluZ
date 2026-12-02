@@ -639,12 +639,6 @@ public class MainActivity : FragmentActivity() {
         GO.HWpropHVoltage          = hw.hVoltage
         GO.HWpropComparator        = hw.comparator
         GO.HWpropHVTempCoef       = hw.hvTempCoef
-        //GO.HWCoef1024A             = hw.coef1024A
-        //GO.HWCoef1024B             = hw.coef1024B
-        //GO.HWCoef1024C             = hw.coef1024C
-        //GO.HWCoef2048A             = hw.coef2048A
-        //GO.HWCoef2048B             = hw.coef2048B
-        //GO.HWCoef2048C             = hw.coef2048C
         GO.HWCoef4096A             = hw.coef4096A
         GO.HWCoef4096B             = hw.coef4096B
         GO.HWCoef4096C             = hw.coef4096C

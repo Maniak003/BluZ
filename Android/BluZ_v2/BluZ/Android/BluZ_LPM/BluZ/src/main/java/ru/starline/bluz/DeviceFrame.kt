@@ -63,6 +63,9 @@ data class LogEntry(val timestamp: UInt, val action: UByte)
  * Поля `GO.prop*` — то, что хочет иметь пользователь (UI настройки), записываются в прибор
  * при нажатии Write в Settings.
  *
+ * Энергия в кэВ: `E = A*x⁴ + B*x³ + C*x² + D*x + E`, где `x` — номер канала
+ * в шкале 4096: для 1024 каналов `x = 4*ch`, для 2048 `x = 2*ch`, для 4096 `x = ch`.
+ *
  * @property ledKvant Подсветка каждого зарегистрированного кванта (импульса).
  * @property soundKvant Озвучка каждого кванта.
  * @property soundLevel1 Включён звук при превышении порога L1 ([level1]).
@@ -82,15 +85,11 @@ data class LogEntry(val timestamp: UInt, val action: UByte)
  * @property comparator Порог компаратора АЦП (10-битное, 0..1023). Используется для
  *  расчёта первого «живого» канала в [globalObj.updateSpecSubtitle].
  * @property hvTempCoef Температурная коррекция высокого напряжения, int16, 0.001 кода DAC на °C (байты 98-99).
- * @property coef1024A Коэф полинома `A·ch² + B·ch + C` (энергия в кэВ) для разрешения 1024.
- * @property coef1024B B-коэф для 1024.
- * @property coef1024C C-коэф для 1024.
- * @property coef2048A A-коэф для 2048.
- * @property coef2048B B-коэф для 2048.
- * @property coef2048C C-коэф для 2048.
- * @property coef4096A A-коэф для 4096.
- * @property coef4096B B-коэф для 4096.
- * @property coef4096C C-коэф для 4096.
+ * @property coef4096A Коэффициент при x⁴.
+ * @property coef4096B Коэффициент при x³.
+ * @property coef4096C Коэффициент при x².
+ * @property coef4096D Коэффициент при x.
+ * @property coef4096E Свободный член.
  * @property acquireValue Точность измерения дозиметра (unsigned 16-bit, 0..65535).
  * @property sampleTime Время выборки АЦП (3 бита).
  * @property spectrometerTime Время работы спектрометра, секунд.
@@ -115,8 +114,6 @@ data class HardwareConfig(
     val hVoltage: UShort,
     val comparator: UShort,
     val hvTempCoef: Int,
-    //val coef1024A: Float, val coef1024B: Float, val coef1024C: Float,
-    //val coef2048A: Float, val coef2048B: Float, val coef2048C: Float,
     val coef4096A: Float, val coef4096B: Float, val coef4096C: Float, val coef4096D: Float, val coef4096E: Float,
     val acquireValue: UShort,
     val sampleTime: UByte,

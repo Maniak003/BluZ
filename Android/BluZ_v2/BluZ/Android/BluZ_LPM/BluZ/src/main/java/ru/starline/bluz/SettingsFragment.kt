@@ -415,13 +415,7 @@ class SettingsFragment : Fragment() {
                 if (noChange) {
                     if (GO.editPolinomA.text.isNotEmpty()) {
                         try {
-                            //if (GO.rbResolution1024.isChecked) {
-                                //GO.propCoef1024A = GO.editPolinomA.text.toString().toFloat()
-                            //} else if (GO.rbResolution2048.isChecked) {
-                                //GO.propCoef2048A = GO.editPolinomA.text.toString().toFloat()
-                            //} else if (GO.rbResolution4096.isChecked) {
-                                GO.propCoef4096A = GO.editPolinomA.text.toString().toFloat()
-                            //}
+                            GO.propCoef4096A = GO.editPolinomA.text.toString().toFloat()
                         } catch (e: NumberFormatException) {}
                     }
                 }
@@ -435,13 +429,7 @@ class SettingsFragment : Fragment() {
                 if (noChange) {
                     if (GO.editPolinomB.text.isNotEmpty()) {
                         try {
-                            //if (GO.rbResolution1024.isChecked) {
-                                //GO.propCoef1024B = GO.editPolinomB.text.toString().toFloat()
-                            //} else if (GO.rbResolution2048.isChecked) {
-                                //GO.propCoef2048B = GO.editPolinomB.text.toString().toFloat()
-                            //} else if (GO.rbResolution4096.isChecked) {
-                                GO.propCoef4096B = GO.editPolinomB.text.toString().toFloat()
-                            //}
+                            GO.propCoef4096B = GO.editPolinomB.text.toString().toFloat()
                         } catch (e: NumberFormatException) {}
                     }
                 }
@@ -455,13 +443,7 @@ class SettingsFragment : Fragment() {
                 if (noChange) {
                     if (GO.editPolinomC.text.isNotEmpty()) {
                         try {
-                            //if (GO.rbResolution1024.isChecked) {
-                                //GO.propCoef1024C = GO.editPolinomC.text.toString().toFloat()
-                            //} else if (GO.rbResolution2048.isChecked) {
-                                //GO.propCoef2048C = GO.editPolinomC.text.toString().toFloat()
-                            //} else if (GO.rbResolution4096.isChecked) {
-                                GO.propCoef4096C = GO.editPolinomC.text.toString().toFloat()
-                            //}
+                            GO.propCoef4096C = GO.editPolinomC.text.toString().toFloat()
                         } catch (e: NumberFormatException) {}
                     }
                 }
@@ -475,13 +457,7 @@ class SettingsFragment : Fragment() {
                 if (noChange) {
                     if (GO.editPolinomD.text.isNotEmpty()) {
                         try {
-                            //if (GO.rbResolution1024.isChecked) {
-                                //GO.propCoef1024C = GO.editPolinomC.text.toString().toFloat()
-                            //} else if (GO.rbResolution2048.isChecked) {
-                                //GO.propCoef2048C = GO.editPolinomC.text.toString().toFloat()
-                            //} else if (GO.rbResolution4096.isChecked) {
-                                GO.propCoef4096D = GO.editPolinomD.text.toString().toFloat()
-                            //}
+                            GO.propCoef4096D = GO.editPolinomD.text.toString().toFloat()
                         } catch (e: NumberFormatException) {}
                     }
                 }
@@ -495,13 +471,7 @@ class SettingsFragment : Fragment() {
                 if (noChange) {
                     if (GO.editPolinomE.text.isNotEmpty()) {
                         try {
-                            //if (GO.rbResolution1024.isChecked) {
-                                //GO.propCoef1024C = GO.editPolinomC.text.toString().toFloat()
-                            //} else if (GO.rbResolution2048.isChecked) {
-                                //GO.propCoef2048C = GO.editPolinomC.text.toString().toFloat()
-                            //} else if (GO.rbResolution4096.isChecked) {
-                                GO.propCoef4096E = GO.editPolinomE.text.toString().toFloat()
-                            //}
+                            GO.propCoef4096E = GO.editPolinomE.text.toString().toFloat()
                         } catch (e: NumberFormatException) {}
                     }
                 }

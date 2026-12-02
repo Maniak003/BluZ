@@ -100,12 +100,6 @@ class globalObj {
     public val propCfgVibroLevel2: String = "vibroLevel2"
     public val propCfgVibroLevel3: String = "vibroLevel3"
     public val propCfgCPS2UR: String = "CPS2UR"
-    public val propCfgCoef1024A: String = "CoeffA"
-    public val propCfgCoef1024B: String = "CoeffB"
-    public val propCfgCoef1024C: String = "CoeffC"
-    public val propCfgCoef2048A: String = "Coeff2048A"
-    public val propCfgCoef2048B: String = "Coeff2048B"
-    public val propCfgCoef2048C: String = "Coeff2048C"
     public val propCfgCoef4096A: String = "Coeff4096A"
     public val propCfgCoef4096B: String = "Coeff4096B"
     public val propCfgCoef4096C: String = "Coeff4096C"
@@ -460,12 +454,6 @@ class globalObj {
     public var propVibroLevel3: Boolean = true      // Разрешение вибро третьего уровня
     public var propAutoStartSpectrometr: Boolean = false
     public var propCPS2UR: Float = 0.0f             // Коэффициент пересчета CPS в uRh
-    //public var propCoef1024A: Float = 0.0f          // Коэффициенты полинома преобразования канала в энергию
-    //public var propCoef1024B: Float = 0.0f
-    //public var propCoef1024C: Float = 0.0f
-    //public var propCoef2048A: Float = 0.0f
-    //public var propCoef2048B: Float = 0.0f
-    //public var propCoef2048C: Float = 0.0f
     public var propCoef4096A: Float = 0.0f
     public var propCoef4096B: Float = 0.0f
     public var propCoef4096C: Float = 0.0f
@@ -577,14 +565,6 @@ class globalObj {
     public var HWspectrResolution: Int = 0
 
     public var HWpropAutoStartSpectrometr: Boolean = false
-
-    //public var HWCoef1024A: Float = 0.0f
-    //public var HWCoef1024B: Float = 0.0f
-    //public var HWCoef1024C: Float = 0.0f
-
-    //public var HWCoef2048A: Float = 0.0f
-    //public var HWCoef2048B: Float = 0.0f
-    //public var HWCoef2048C: Float = 0.0f
 
     public var HWCoef4096A: Float = 0.0f
     public var HWCoef4096B: Float = 0.0f
@@ -817,18 +797,6 @@ class globalObj {
             2 -> 4096
             else -> 1024
         };
-        /*
-        when (GO.spectrResolution) {
-            1 -> { a = GO.propCoef2048A; b = GO.propCoef2048B; c = GO.propCoef2048C }
-            2 -> { a = GO.propCoef4096A; b = GO.propCoef4096B; c = GO.propCoef4096C }
-            else -> { a = GO.propCoef1024A; b = GO.propCoef1024B; c = GO.propCoef1024C }
-        }*/
-        /*
-        val powVal = when (GO.spectrResolution) {
-            1 -> 2.0f
-            2 -> 1.0f
-            else -> 4.0f
-        }*/
         if (GO.propCoef4096A == 0f && GO.propCoef4096B == 0f  && GO.propCoef4096C == 0f ) {
             // Калибровка не выставлена или 1:1 — диапазон не показываем.
             tv.text = tv.context.getString(R.string.spec_subtitle, channels)
@@ -1119,14 +1087,6 @@ class globalObj {
         } else {
             GO.propSoundKvant = 0
         }
-        /*
-        GO.propCoef1024A = GO.HWCoef1024A
-        GO.propCoef1024B = GO.HWCoef1024B
-        GO.propCoef1024C = GO.HWCoef1024C
-        GO.propCoef2048A = GO.HWCoef2048A
-        GO.propCoef2048B = GO.HWCoef2048B
-        GO.propCoef2048C = GO.HWCoef2048C
-         */
         GO.propCoef4096A = GO.HWCoef4096A
         GO.propCoef4096B = GO.HWCoef4096B
         GO.propCoef4096C = GO.HWCoef4096C
@@ -1286,12 +1246,6 @@ class globalObj {
         GO.propLevel1 = GO.PP.getPropInt(propCfgLevel1)
         GO.propLevel2 = GO.PP.getPropInt(propCfgLevel2)
         GO.propLevel3 = GO.PP.getPropInt(propCfgLevel3)
-        //GO.propCoef1024A = GO.PP.getPropFloat(propCfgCoef1024A)
-        //GO.propCoef1024B = GO.PP.getPropFloat(propCfgCoef1024B)
-        //GO.propCoef1024C = GO.PP.getPropFloat(propCfgCoef1024C)
-        //GO.propCoef2048A = GO.PP.getPropFloat(propCfgCoef2048A)
-        //GO.propCoef2048B = GO.PP.getPropFloat(propCfgCoef2048B)
-        //GO.propCoef2048C = GO.PP.getPropFloat(propCfgCoef2048C)
         GO.propCoef4096A = GO.PP.getPropFloat(propCfgCoef4096A)
         GO.propCoef4096B = GO.PP.getPropFloat(propCfgCoef4096B)
         GO.propCoef4096C = GO.PP.getPropFloat(propCfgCoef4096C)
