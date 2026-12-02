@@ -853,6 +853,63 @@ class BluetoothInterface {
     @Synchronized
     fun sendCommand(cmd: UByte) = sendPacket(cmd, sendBuffer)
 
+    /**
+     * Заполняет `sendBuffer` из текущих `GO.prop*` и шлёт `cmd_setup` (0u).
+     * Раскладка соответствует прошивке (`bluz_app.c`, cmd_setup).
+     */
+    @Synchronized
+    fun sendConfig() {
+        val buf = sendBuffer
+        fun put(offset: Int, bytes: ByteArray) { for (i in bytes.indices) buf[offset + i] = bytes[i].toUByte() }
+        fun putInt(offset: Int, v: Int) = put(offset, ByteBuffer.allocate(4).putInt(v).array())
+        fun putFloat(offset: Int, v: Float) = put(offset, ByteBuffer.allocate(4).putFloat(v).array())
+
+        putInt(4, GO.propLevel1)
+        putInt(8, GO.propLevel2)
+        putInt(12, GO.propLevel3)
+        putFloat(16, GO.propCPS2UR)
+
+        var bits: UByte = 0u
+        if (GO.propLedKvant != 0) bits = 1u
+        if (GO.propSoundKvant != 0) bits = bits or 0b00000010u
+        if (GO.propSoundLevel1) bits = bits or 0b00000100u
+        if (GO.propSoundLevel2) bits = bits or 0b00001000u
+        if (GO.propSoundLevel3) bits = bits or 0b00010000u
+        if (GO.propVibroLevel1) bits = bits or 0b00100000u
+        if (GO.propVibroLevel2) bits = bits or 0b01000000u
+        if (GO.propVibroLevel3) bits = bits or 0b10000000u
+        buf[20] = bits
+
+        putFloat(43, GO.propCoef4096D)
+        putFloat(47, GO.propCoef4096E)
+        putFloat(51, GO.propCoef4096A)
+        putFloat(55, GO.propCoef4096B)
+        putFloat(59, GO.propCoef4096C)
+
+        // uint16 LE; .toShort() допускает значения >32767
+        val aqure = GO.aqureValue.toShort().toInt()
+        buf[63] = (aqure and 255).toUByte()
+        buf[64] = ((aqure shr 8) and 255).toUByte()
+
+        buf[33] = (GO.propHVoltage and 255u).toUByte()
+        buf[34] = ((GO.propHVoltage.toUInt() shr 8) and 255u).toUByte()
+        buf[35] = (GO.propComparator and 255u).toUByte()
+        buf[36] = ((GO.propComparator.toUInt() shr 8) and 255u).toUByte()
+        buf[37] = GO.spectrResolution.toUByte()
+
+        var b38: UByte = if (GO.propAutoStartSpectrometr) 1u else 0u
+        b38 = b38 or ((GO.sampleTime.toUInt() and 7u) shl 1).toUByte()
+        if (GO.propSoundKvant == 2) b38 = b38 or 16u
+        if (GO.propLedKvant == 2) b38 = b38 or 32u
+        buf[38] = b38
+
+        // Температурная коррекция ВВ, int16 LE, 0.001 кода DAC на °C, 0 - выключена
+        buf[65] = (GO.propHVTempCoef and 255).toUByte()
+        buf[66] = ((GO.propHVTempCoef shr 8) and 255).toUByte()
+
+        sendCommand(0u)
+    }
+
     /** Заполняет заголовок и контрольную сумму пакета [buffer] и отправляет его. */
     @Synchronized
     private fun sendPacket(cmd: UByte, buffer: UByteArray) {
