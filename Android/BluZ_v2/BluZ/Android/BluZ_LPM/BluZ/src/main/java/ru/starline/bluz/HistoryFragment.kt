@@ -28,6 +28,15 @@ class HistoryFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View? = inflater.inflate(R.layout.history_layout, container, false)
 
+    override fun onResume() {
+        super.onResume()
+        GO.drawHISTORY.init()
+        if (GO.drawHISTORY.HSize > 0 && GO.drawHISTORY.VSize > 0) {
+            GO.drawHISTORY.clearHistory()
+            GO.drawHISTORY.redrawSpecter(GO.specterType)
+        }
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)

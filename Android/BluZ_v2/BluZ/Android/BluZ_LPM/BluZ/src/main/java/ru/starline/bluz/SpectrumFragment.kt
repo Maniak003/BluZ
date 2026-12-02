@@ -70,6 +70,15 @@ class SpectrumFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View? = inflater.inflate(R.layout.spectr_layout, container, false)
 
+    override fun onResume() {
+        super.onResume()
+        GO.drawSPECTER.init()
+        if (GO.drawSPECTER.HSize > 0 && GO.drawSPECTER.VSize > 0) {
+            GO.drawSPECTER.clearSpecter()
+            GO.drawSPECTER.redrawSpecter(GO.specterType)
+        }
+    }
+
     @RequiresApi(Build.VERSION_CODES.Q)
     @SuppressLint("ClickableViewAccessibility")
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
