@@ -147,10 +147,6 @@ class drawSpecter {
         //Log.d("BluZ-BT", "Type: $spType HSize: $HSize VSize: $VSize, Res: $ResolutionSpectr")
         Log.i("BluZ-BT", "Draw specter.")
         val paintMarker = Paint()
-        val paintLin = Paint()
-        val paintLog = Paint()
-        val paintFoneLin = Paint()
-        val paintFoneLog = Paint()
         val hasCoef = GO.propCPS2UR > 0f
         val doze: Float
         if (hasCoef) {
@@ -180,33 +176,17 @@ class drawSpecter {
         var summChan = 0.0
         when (ResolutionSpectr) {
             1024 -> {
-                paintLin.strokeWidth = 3.0f //xSize.toFloat()
-                paintLog.strokeWidth = 3.0f // xSize.toFloat()
-                paintFoneLin.strokeWidth = 4.0f //xSize.toFloat() * 2
-                paintFoneLog.strokeWidth = 4.0f //xSize.toFloat() * 2
                 convert1024 = 1
             }
 
             2048 -> {
-                paintLin.strokeWidth = 2.0f //xSize.toFloat()
-                paintLog.strokeWidth = 2.0f // xSize.toFloat()
-                paintFoneLin.strokeWidth = 3.0f //xSize.toFloat() * 2
-                paintFoneLog.strokeWidth = 3.0f //xSize.toFloat() * 2
                 convert1024 = 2
             }
 
             4096 -> {
-                paintLin.strokeWidth = 1.0f //xSize.toFloat()
-                paintLog . strokeWidth = 1.0f // xSize.toFloat()
-                paintFoneLin.strokeWidth = 2.0f //xSize.toFloat() * 2
-                paintFoneLog.strokeWidth = 2.0f //xSize.toFloat() * 2
                 convert1024 = 4
             }
             else -> {
-                paintLin.strokeWidth = 3.0f //xSize.toFloat()
-                paintLog.strokeWidth = 3.0f // xSize.toFloat()
-                paintFoneLin.strokeWidth = 4.0f //xSize.toFloat() * 2
-                paintFoneLog.strokeWidth = 4.0f //xSize.toFloat() * 2
                 convert1024 = 1
             }
         }
@@ -277,26 +257,8 @@ class drawSpecter {
         xSize = HSize.toDouble() / ResolutionSpectr * GO.xZoom
 
         paintMarker.strokeWidth = 5.0f
-        //paintMarker.strokeWidth = paintLin.strokeWidth * 2
 
-        if (GO.specterGraphType == 0) {         // Линейный стиль графика
-            paintLin.color = GO.ColorLin        // Цвет для отображения линейного спектра
-            paintLog.color = GO.ColorLog        // Цвет для отображения логарифмического спектра
-            paintFoneLin.color = GO.ColorFone
-            paintFoneLog.color = GO.ColorFoneLg
-        } else {                                // Стиль гистограмма
-            paintLin.color = GO.ColorLinGisto   // Цвет для отображения линейного спектра
-            paintLog.color = GO.ColorLogGisto   // Цвет для отображения логарифмического спектра
-            paintFoneLin.color = GO.ColorFoneGisto
-            paintFoneLog.color = GO.ColorFoneLgGisto
-        }
-        var oldYlin: Double = VSize.toDouble()
-        var oldYlog: Double = VSize.toDouble()
-        var oldX: Double = 0.0
-        var maxYlin: Double = 0.0
-        var maxYlog: Double = 0.0
-        //var tmpLog: Double
-
+        val isLineGraph = GO.specterGraphType == 0
         /* Поиск максимального значения массива MLEM */
         if (flagMLEM) { // Массив готов и можно прорисовывать
             /* Очистим младшие каналы, там всегда шум. */
@@ -304,83 +266,47 @@ class drawSpecter {
                 mlemBuffer[idxm] = 0.0
             }
         }
-        /* Поиск максимального значения для масштабирования */
-        for (idx in GO.rejectChann..<ResolutionSpectr) {
-            if (maxYlin < tmpSpecterData[idx]) {
-                maxYlin = tmpSpecterData[idx]
-            }
-        }
-        maxYlog = ln(1.0 + maxYlin);
-        //Log.d("BluZ-BT", "MAX: : $maxYlin")
-        koefLin = VSize / maxYlin
-        koefLog = VSize / maxYlog
-        var Ylin: Float
-        var Ylog: Float
-        for (idx in 0 until ResolutionSpectr) {
-            var idx1 = (idx + GO.xPosition).toInt()
-            if (idx1 >= ResolutionSpectr) {
-                idx1 = ResolutionSpectr - 1
-            }
-            /* Подготовка данных спектра */
-            Ylin = (VSize - tmpSpecterData[idx1] * koefLin).toFloat()
-            Ylog = if (tmpSpecterData[idx1] != 0.0) {
-                (VSize - ln(1.0 + tmpSpecterData[idx1]) * koefLog).toFloat()
-            } else {
-                VSize.toFloat()
-            }
-            if (GO.specterGraphType == 0) {         // Стиль графика - линия
-                /* Прорисовка линейного графика */
-
-                if ( ! (oldYlin == VSize.toDouble() && tmpSpecterData[idx1] == 0.0)) {
-                    specCanvas.drawLine(
-                        (oldX * xSize).toFloat(),   // Начальный X
-                        oldYlin.toFloat(),          // Начальный Y
-                        (idx * xSize).toFloat(),    // Конечный X
-                        Ylin,                       // Конечный Y
-                        paintLin
-                    )
-                }
-                /* Прорисовка логарифмического графика */
-                if ( ! (oldYlog == VSize.toDouble() /*&& spectrData[idx] == 0.0*/ && Ylog == VSize.toFloat())) {
-                    specCanvas.drawLine(
-                        (oldX * xSize).toFloat(),   // Начальный X
-                        oldYlog.toFloat(),          // Начальный Y
-                        (idx * xSize).toFloat(),    // Конечный X
-                        Ylog,                       // Конечный Y
-                        paintLog
-                    )
-                }
-            } else {                                // Стиль графика - гистограмма
-                /* Линейный график */
-                specCanvas.drawLine((idx * xSize).toFloat(), Ylin, (idx * xSize).toFloat(),VSize.toFloat(), paintLin )
-                /* Логарифмический график */
-                specCanvas.drawLine((idx * xSize).toFloat(), Ylog, (idx * xSize).toFloat(),VSize.toFloat(), paintLog )
-            }
-            /* Требуется подсветка изменений */
-            if (flagMARKER) {
-                if (deltaSpectr[idx1] > 0) {
-                    if (hasCoef) {
-                        paintMarker.color = when {
-                            doze < GO.propLevel1 -> Color.GREEN
-                            doze < GO.propLevel2 -> Color.YELLOW
-                            doze < GO.propLevel3 -> Color.RED
-                            else -> Color.MAGENTA
+        val plotScale = SpectrumPlotRenderer.render(
+            specCanvas,
+            SpectrumPlotRequest(
+                spectrum = SpectrumPlotSeries(
+                    tmpSpecterData,
+                    if (isLineGraph) GO.ColorLin else GO.ColorLinGisto,
+                    if (isLineGraph) GO.ColorLog else GO.ColorLogGisto
+                ),
+                // Empty until a background spectrum source is connected.
+                background = SpectrumPlotSeries(
+                    SpectrumPlotRenderer.emptyBackgroundData,
+                    if (isLineGraph) GO.ColorFone else GO.ColorFoneGisto,
+                    if (isLineGraph) GO.ColorFoneLg else GO.ColorFoneLgGisto
+                ),
+                resolution = ResolutionSpectr,
+                canvasWidth = HSize,
+                canvasHeight = VSize,
+                zoom = GO.xZoom,
+                xPosition = GO.xPosition,
+                rejectChannels = GO.rejectChann,
+                graphType = GO.specterGraphType,
+                onChannelRendered = { channel, sourceChannel, x, logarithmicY ->
+                    if (flagMARKER && deltaSpectr[sourceChannel] > 0) {
+                        if (hasCoef) {
+                            paintMarker.color = when {
+                                doze < GO.propLevel1 -> Color.GREEN
+                                doze < GO.propLevel2 -> Color.YELLOW
+                                doze < GO.propLevel3 -> Color.RED
+                                else -> Color.MAGENTA
+                            }
+                        } else {
+                            paintMarker.color = Color.MAGENTA
                         }
-                    } else {
-                        paintMarker.color = Color.MAGENTA
+                        specCanvas.drawPoint(x, logarithmicY, paintMarker)
                     }
-                    specCanvas.drawPoint((idx * xSize).toFloat(), Ylog, paintMarker)
                 }
-            }
-            //if ((Ylin.toDouble() < VSize) && (GO.specterGraphType == 0)) {
-                oldYlin = Ylin.toDouble()
-                oldYlog = Ylog.toDouble()
-                oldX = idx.toDouble()
-            //}
-        }
-
-        /* Тестовая линия */
-        //specCanvas.drawLine(0.0f, VSize.toFloat(), HSize.toFloat(),VSize.toFloat(), paintLin )
+            )
+        )
+        xSize = plotScale.xSize
+        koefLin = plotScale.linear
+        koefLog = plotScale.logarithmic
 
         imgView.setImageBitmap(specBitmap)
 

@@ -3,7 +3,6 @@ package ru.starline.bluz
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
 import android.util.Log
 import android.widget.CheckBox
 import android.widget.ImageView
@@ -84,9 +83,6 @@ class drawHistory {
         }
         Log.d("BluZ-BT", "Type: $spType HSize: $HSize VSize: $VSize, Res: $ResolutionHistory")
         //Log.d("BluZ-BT", "Draw specter.")
-        var paintLin: Paint = Paint()
-        var paintLog: Paint = Paint()
-
         /*
          *  Подготовка массива для отрисовки данных
          *  Функии фильтрации
@@ -128,84 +124,32 @@ class drawHistory {
         }
 
         //xSize = HSize.toDouble() / ResolutionHistory
-        xSize = HSize.toDouble() / ResolutionHistory * GO.xZoomHistory
-        val strokeWidth = when (ResolutionHistory) {
-            2048 -> 2f
-            4096 -> 1f
-            else -> 3f
-        }
-        paintLin.strokeWidth = strokeWidth
-        paintLog.strokeWidth = strokeWidth
-
-        if (GO.specterGraphType == 0) {         // Линейный стиль графика
-            paintLin.color = GO.ColorLin        // Цвет для отображения линейного спектра
-            paintLog.color = GO.ColorLog        // Цвет для отображения логарифмического спектра
-        } else {                                // Стиль гистограмма
-            paintLin.color = GO.ColorLinGisto   // Цвет для отображения линейного спектра
-            paintLog.color = GO.ColorLogGisto   // Цвет для отображения логарифмического спектра
-        }
-        var oldYlin: Double = VSize.toDouble()
-        var oldYlog: Double = VSize.toDouble()
-        var oldX: Double = 0.0
-        var maxYlin: Double = 0.0
-        var maxYlog: Double = 0.0
-        var tmpLog: Double
-
-        /* Поиск максимального значения для масштабирования */
-        for (idx in GO.rejectChann .. ResolutionHistory - 1) {
-            if (maxYlin < tmpHistoryData[idx]) {
-                maxYlin = tmpHistoryData[idx]
-            }
-        }
-        maxYlog = ln(1.0 + maxYlin);
-        //Log.d("BluZ-BT", "MAX: : $maxYlin")
-        koefLin = VSize / maxYlin
-        koefLog = VSize / maxYlog
-        var Ylin: Float
-        var Ylog: Float
-        for (idx in 0 until ResolutionHistory) {
-            var idx1 = (idx + GO.xPositionHistory).toInt()
-            if (idx1 >= ResolutionHistory) {
-                idx1 = ResolutionHistory - 1
-            }
-            Ylin = (VSize - tmpHistoryData[idx1] * koefLin).toFloat()
-            if (tmpHistoryData[idx] != 0.0) {
-                Ylog = (VSize - ln(1.0 + tmpHistoryData[idx1]) * koefLog).toFloat()
-            } else {
-                Ylog = VSize.toFloat()
-            }
-            if (GO.specterGraphType == 0) {         // Стиль графика - линия
-                /* Прорисовка линейного графика */
-
-                if ( ! (oldYlin == VSize.toDouble() && tmpHistoryData[idx1] == 0.0)) {
-                    histCanvas.drawLine(
-                        (oldX * xSize).toFloat(),   // Начальный X
-                        oldYlin.toFloat(),          // Начальный Y
-                        (idx * xSize).toFloat(),    // Конечный X
-                        Ylin,                       // Конечный Y
-                        paintLin
-                    )
-                }
-                /* Прорисовка логарифмического графика */
-                if ( ! (oldYlog == VSize.toDouble() /*&& spectrData[idx] == 0.0*/ && Ylog == VSize.toFloat())) {
-                    histCanvas.drawLine(
-                        (oldX * xSize).toFloat(),   // Начальный X
-                        oldYlog.toFloat(),          // Начальный Y
-                        (idx * xSize).toFloat(),    // Конечный X
-                        Ylog,                       // Конечный Y
-                        paintLog
-                    )
-                }
-            } else {                                // Стиль графика - гистограмма
-                /* Линейный график */
-                histCanvas.drawLine((idx * xSize).toFloat(), Ylin, (idx * xSize).toFloat(),VSize.toFloat(), paintLin )
-                /* Логарифмический график */
-                histCanvas.drawLine((idx * xSize).toFloat(), Ylog, (idx * xSize).toFloat(),VSize.toFloat(), paintLog )
-            }
-            oldYlin = Ylin.toDouble()
-            oldYlog = Ylog.toDouble()
-            oldX = idx.toDouble()
-        }
+        val isLineGraph = GO.specterGraphType == 0
+        val plotScale = SpectrumPlotRenderer.render(
+            histCanvas,
+            SpectrumPlotRequest(
+                spectrum = SpectrumPlotSeries(
+                    tmpHistoryData,
+                    if (isLineGraph) GO.ColorLin else GO.ColorLinGisto,
+                    if (isLineGraph) GO.ColorLog else GO.ColorLogGisto
+                ),
+                background = SpectrumPlotSeries(
+                    SpectrumPlotRenderer.emptyBackgroundData,
+                    if (isLineGraph) GO.ColorFone else GO.ColorFoneGisto,
+                    if (isLineGraph) GO.ColorFoneLg else GO.ColorFoneLgGisto
+                ),
+                resolution = ResolutionHistory,
+                canvasWidth = HSize,
+                canvasHeight = VSize,
+                zoom = GO.xZoomHistory,
+                xPosition = GO.xPositionHistory,
+                rejectChannels = GO.rejectChann,
+                graphType = GO.specterGraphType
+            )
+        )
+        xSize = plotScale.xSize
+        koefLin = plotScale.linear
+        koefLog = plotScale.logarithmic
         imgView.setImageBitmap(histBitmap)
     }
 
