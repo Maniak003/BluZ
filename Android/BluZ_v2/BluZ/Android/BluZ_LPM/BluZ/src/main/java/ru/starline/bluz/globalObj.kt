@@ -654,8 +654,12 @@ class globalObj {
             val (s, su) = formatDoseScaled(avgSpectrDoze, GO.isSievert)
             doseText = d; doseUnit = du; avgText = a; avgUnit = au; avgSpectrText = s
         } else {
-            doseText = "%d".format((GO.spectrometerPulse.toFloat() / GO.pulsePerSec.toFloat()).toLong())
-            avgSpectrText = "%d".format(GO.pulsePerSec.toLong())
+            doseText = "%d".format(GO.pulsePerSec.toLong())
+            avgSpectrText = if (GO.spectrometerTime > 0u) {
+                "%.2f".format(GO.spectrometerPulse.toFloat() / GO.spectrometerTime.toFloat())
+            } else {
+                "0.00"
+            }
             avgText  = "%.2f".format(GO.cps)
             doseUnit = "cps"
             avgUnit  = "cps"
