@@ -74,9 +74,12 @@ class DoseFragment : Fragment() {
         )
 
         val btnClearDose: ImageButton = view.findViewById(R.id.buttonClearDoze)
+        bindBleAvailability(listOf(btnClearDose))
         btnClearDose.setOnClickListener {
-            GO.BTT.sendCommand(3u)
-            Toast.makeText(GO.mainContext, R.string.resetDosimeter, Toast.LENGTH_LONG).show()
+            if (GO.deviceReady) {
+                GO.BTT.sendCommand(3u)
+                Toast.makeText(GO.mainContext, R.string.resetDosimeter, Toast.LENGTH_LONG).show()
+            }
         }
     }
 

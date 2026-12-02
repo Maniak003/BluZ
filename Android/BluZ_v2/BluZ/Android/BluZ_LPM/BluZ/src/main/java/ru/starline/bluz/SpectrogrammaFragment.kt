@@ -28,6 +28,7 @@ class SpectrogrammaFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val btnStartSGram: ImageButton = view.findViewById(R.id.btnStartSpectrogram)
+        bindBleAvailability(listOf(btnStartSGram))
         GO.sGramView = view.findViewById(R.id.sGrammaView)
         val running = GO.drawSPECTER.spectrogramActive
         btnStartSGram.setImageResource(if (running) R.drawable.ic_bz_stop else R.drawable.ic_bz_play)
@@ -37,6 +38,7 @@ class SpectrogrammaFragment : Fragment() {
         )
 
         btnStartSGram.setOnClickListener {
+            if (!GO.deviceReady) return@setOnClickListener
             GO.drawSPECTER.spectrogramActive = ! GO.drawSPECTER.spectrogramActive
             val running = GO.drawSPECTER.spectrogramActive
             btnStartSGram.setImageResource(if (running) R.drawable.ic_bz_stop else R.drawable.ic_bz_play)

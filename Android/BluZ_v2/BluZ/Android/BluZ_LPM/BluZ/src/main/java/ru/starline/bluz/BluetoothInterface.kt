@@ -302,6 +302,7 @@ class BluetoothInterface {
     @Synchronized
     private fun resetHandshake() {
         hwState = HwInfoState.IDLE
+        GO.deviceReady = false
     }
 
     /**
@@ -413,7 +414,6 @@ class BluetoothInterface {
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     connected = false
                     writePending = false
-                    GO.configDataReady = false
                     resetHandshake()
                     Log.i("BluZ-BT", "Disconnect.")
                     GO.drawLOG.appendAppLogs("Disconnect.", 1)
@@ -694,7 +694,7 @@ class BluetoothInterface {
                 overload = overload
             )
 
-            GO.configDataReady = true
+            GO.deviceReady = true
             _deviceFrames.tryEmit(frame)
         }
 

@@ -241,7 +241,7 @@ class globalObj {
     public var bzDoseAvgLabel: TextView? = null
     public var bzDoseStatusPill: TextView? = null
     public var bzDoseStatusTitle: TextView? = null
-    public var configDataReady: Boolean = false         // Флаг готовности параметров из прибора
+    public var deviceReady: Boolean = false             // Handshake принят и получен первый полный кадр прибора
     public var propButtonInit: Boolean = false          // Флаг активности изменения состояния переключателей
     public var bluetoothRunning: Boolean = false        // Флаг активности таймера
     //private var saveStat1: String = ""
@@ -1465,4 +1465,4 @@ class globalObj {
     val dao: DosimeterDao
         get() = database.dosimeterDao()
 
-}
+}

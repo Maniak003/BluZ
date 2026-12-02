@@ -56,9 +56,13 @@ class HistoryFragment : Fragment() {
         )
 
         val btnHistoryLoad: Button = view.findViewById(R.id.buttonLoadHistory)
+        val btnHistoryClear: ImageButton = view.findViewById(R.id.buttonClearHistory)
+        bindBleAvailability(listOf(btnHistoryLoad, btnHistoryClear))
         btnHistoryLoad.setOnClickListener {
-            GO.BTT.sendCommand(5u)
-            Toast.makeText(GO.mainContext, R.string.historyRequest, Toast.LENGTH_LONG).show()
+            if (GO.deviceReady) {
+                GO.BTT.sendCommand(5u)
+                Toast.makeText(GO.mainContext, R.string.historyRequest, Toast.LENGTH_LONG).show()
+            }
         }
 
         val btnHistorySave: Button = view.findViewById(R.id.buttonHistorySave)
@@ -68,18 +72,19 @@ class HistoryFragment : Fragment() {
             Toast.makeText(GO.mainContext, R.string.saveComplete, Toast.LENGTH_LONG).show()
         }
 
-        val btnHistoryClear: ImageButton = view.findViewById(R.id.buttonClearHistory)
         btnHistoryClear.setOnClickListener {
             AlertDialog.Builder(view.context)
                 .setTitle(R.string.history_dlg_title)
                 .setMessage(R.string.history_dlg_message)
                 .setPositiveButton(R.string.action_clear) { dialog, _ ->
-                    GO.BTT.sendCommand(8u)
-                    for (iii in 0 until GO.drawHISTORY.ResolutionHistory) {
-                        GO.drawHISTORY.historyData[iii] = 0.0
+                    if (GO.deviceReady) {
+                        GO.BTT.sendCommand(8u)
+                        for (iii in 0 until GO.drawHISTORY.ResolutionHistory) {
+                            GO.drawHISTORY.historyData[iii] = 0.0
+                        }
+                        GO.drawHISTORY.clearHistory()
+                        GO.drawHISTORY.redrawSpecter(GO.specterType)
                     }
-                    GO.drawHISTORY.clearHistory()
-                    GO.drawHISTORY.redrawSpecter(GO.specterType)
                 }
                 .setNegativeButton(R.string.action_cancel, null) // null автоматически закрывает диалог
                 .setCancelable(true)               // позволяет закрыть по нажатию вне окна или кнопке Back

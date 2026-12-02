@@ -351,6 +351,7 @@ class SpectrumFragment : Fragment() {
         }
 
         GO.btnSpecterSS.setOnClickListener {
+            if (!GO.deviceReady) return@setOnClickListener
             GO.BTT.sendCommand(2u)
             GO.specterRunning = !GO.specterRunning
             (activity as? MainActivity)?.applySpecterButton()
@@ -364,6 +365,7 @@ class SpectrumFragment : Fragment() {
 
         /* Очистка спектра */
         val btnClearSpecter: ImageButton = view.findViewById(R.id.buttonClearSpectr)
+        bindBleAvailability(listOf(GO.btnSpecterSS, btnClearSpecter))
         btnClearSpecter.setOnClickListener {
             //GO.BTT.sendCommand(1u)
             //GO.drawSPECTER.resetSpecter()
@@ -371,9 +373,10 @@ class SpectrumFragment : Fragment() {
                 .setTitle(R.string.spec_dlg_clear_title)
                 .setMessage(R.string.history_dlg_message)
                 .setPositiveButton(R.string.action_clear) { dialog, _ ->
-                    // Выполняем очистку только после подтверждения
-                    GO.BTT.sendCommand(1u)
-                    GO.drawSPECTER.resetSpecter()
+                    if (GO.deviceReady) {
+                        GO.BTT.sendCommand(1u)
+                        GO.drawSPECTER.resetSpecter()
+                    }
                 }
                 .setNegativeButton(R.string.action_cancel, null) // null автоматически закрывает диалог
                 .setCancelable(true)               // позволяет закрыть по нажатию вне окна или кнопке Back
@@ -482,9 +485,13 @@ class SpectrumFragment : Fragment() {
                 GO.bzHistAvgCpsValue = v.findViewById(R.id.bzHistAvgCpsValue)
 
                 val btnLoad: Button = v.findViewById(R.id.buttonLoadHistory)
+                val btnClear: ImageButton = v.findViewById(R.id.buttonClearHistory)
+                bindBleAvailability(listOf(btnLoad, btnClear))
                 btnLoad.setOnClickListener {
-                    GO.BTT.sendCommand(5u)
-                    Toast.makeText(GO.mainContext, R.string.historyRequest, Toast.LENGTH_LONG).show()
+                    if (GO.deviceReady) {
+                        GO.BTT.sendCommand(5u)
+                        Toast.makeText(GO.mainContext, R.string.historyRequest, Toast.LENGTH_LONG).show()
+                    }
                 }
                 val btnSave: Button = v.findViewById(R.id.buttonHistorySave)
                 btnSave.setOnClickListener {
@@ -492,14 +499,15 @@ class SpectrumFragment : Fragment() {
                     saveBqMon.saveSpecter()
                     Toast.makeText(GO.mainContext, R.string.saveComplete, Toast.LENGTH_LONG).show()
                 }
-                val btnClear: ImageButton = v.findViewById(R.id.buttonClearHistory)
                 btnClear.setOnClickListener {
-                    GO.BTT.sendCommand(8u)
-                    for (i in 0 until GO.drawHISTORY.ResolutionHistory) {
-                        GO.drawHISTORY.historyData[i] = 0.0
+                    if (GO.deviceReady) {
+                        GO.BTT.sendCommand(8u)
+                        for (i in 0 until GO.drawHISTORY.ResolutionHistory) {
+                            GO.drawHISTORY.historyData[i] = 0.0
+                        }
+                        GO.drawHISTORY.clearHistory()
+                        GO.drawHISTORY.redrawSpecter(GO.specterType)
                     }
-                    GO.drawHISTORY.clearHistory()
-                    GO.drawHISTORY.redrawSpecter(GO.specterType)
                 }
 
                 v.post {

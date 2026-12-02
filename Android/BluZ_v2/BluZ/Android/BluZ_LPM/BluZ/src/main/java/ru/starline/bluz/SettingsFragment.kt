@@ -77,7 +77,7 @@ class SettingsFragment : Fragment() {
     override fun onResume() {
         super.onResume()
 
-        if (GO.autoLoadDeviceCfg && GO.configDataReady && view != null) {
+        if (GO.autoLoadDeviceCfg && GO.deviceReady && view != null) {
             GO.readConfigFormDevice()
             reloadConfigParameters()
         }
@@ -603,40 +603,19 @@ class SettingsFragment : Fragment() {
             GO.editHVoltage, GO.editHVTempCoef, GO.editComparator,
             GO.aqureEdit, GO.sampleTimeEdit
         )
-        fun updateDeviceSettingsAvailability() {
-            val available = GO.BTT.connected && GO.configDataReady
-            deviceSettingViews.forEach { setting ->
-                setting.isEnabled = available
-                setting.alpha = if (available) 1f else 0.3f
-            }
-            listOf(GO.btnReadFromDevice, GO.btnWriteToDevice).forEach { button ->
-                button.isEnabled = available
-                button.alpha = if (available) 1f else 0.3f
-            }
-            val connected = GO.BTT.connected
-            deviceActionButtons.forEach { button ->
-                button.isEnabled = connected
-                button.alpha = if (connected) 1f else 0.3f
-            }
-        }
-
-        updateDeviceSettingsAvailability()
-        viewLifecycleOwner.lifecycleScope.launch {
-            GO.BTT.status.collect { updateDeviceSettingsAvailability() }
-        }
-        viewLifecycleOwner.lifecycleScope.launch {
-            GO.BTT.deviceFrames.collect { updateDeviceSettingsAvailability() }
-        }
+        bindBleAvailability(
+            deviceSettingViews + listOf(GO.btnReadFromDevice, GO.btnWriteToDevice) + deviceActionButtons
+        )
 
         GO.btnReadFromDevice.setOnClickListener {
-            if (GO.configDataReady) {
+            if (GO.deviceReady) {
                 GO.readConfigFormDevice()
                 reloadConfigParameters()
             }
         }
 
         GO.btnWriteToDevice.setOnClickListener {
-            if (!GO.BTT.connected || !GO.configDataReady) return@setOnClickListener
+            if (!GO.deviceReady) return@setOnClickListener
 
             if (GO.rbClickNone.isChecked) {
                 GO.propSoundKvant = 0
