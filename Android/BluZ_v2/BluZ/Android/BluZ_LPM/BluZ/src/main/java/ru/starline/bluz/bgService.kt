@@ -97,6 +97,7 @@ class BleMonitoringService : Service() {
     private lateinit var scanner: BluetoothLeScanner
     private val handler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(Dispatchers.IO + Job())
+    @Volatile private var isServiceDestroyed = false
 
     private val database by lazy { AppDatabase.getDatabase(this) }
     private val dao by lazy { database.dosimeterDao() }
@@ -229,7 +230,7 @@ class BleMonitoringService : Service() {
                 // Запускаем сканирование BLE
                 startBleScan()
                 /* Таймер для перезапуска сканирования, каждые 5 минут. */
-                handler.postDelayed(restartRunnable, 300000)
+                scheduleRestart()
             } catch (e: SecurityException) {
                 Log.e("BluZ-BT", "Security error when starting scan", e)
                 stopSelf()
@@ -246,8 +247,18 @@ class BleMonitoringService : Service() {
     @SuppressLint("MissingPermission")
     private val restartRunnable = object : Runnable {
         override fun run() {
+            if (isServiceDestroyed) return
             restartBleScan()
-            handler.postDelayed(this, 300000) // каждые 5 минут
+            if (!isServiceDestroyed) handler.postDelayed(this, 300000)
+        }
+    }
+
+    private fun scheduleRestart() {
+        handler.post {
+            if (!isServiceDestroyed) {
+                handler.removeCallbacks(restartRunnable)
+                handler.postDelayed(restartRunnable, 300000)
+            }
         }
     }
 
@@ -315,6 +326,8 @@ class BleMonitoringService : Service() {
      * сброс foreground-уведомления, флаг `is_ble_service_running = false` в SharedPreferences.
      */
     override fun onDestroy() {
+        isServiceDestroyed = true
+        handler.removeCallbacks(restartRunnable)
         scope.cancel()
         try {
             if (hasPermissions() && ::scanner.isInitialized) {
