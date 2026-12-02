@@ -129,8 +129,13 @@ class drawHistory {
 
         //xSize = HSize.toDouble() / ResolutionHistory
         xSize = HSize.toDouble() / ResolutionHistory * GO.xZoomHistory
-        paintLin.strokeWidth = xSize.toFloat()
-        paintLog.strokeWidth = xSize.toFloat()
+        val strokeWidth = when (ResolutionHistory) {
+            2048 -> 2f
+            4096 -> 1f
+            else -> 3f
+        }
+        paintLin.strokeWidth = strokeWidth
+        paintLog.strokeWidth = strokeWidth
 
         if (GO.specterGraphType == 0) {         // Линейный стиль графика
             paintLin.color = GO.ColorLin        // Цвет для отображения линейного спектра
