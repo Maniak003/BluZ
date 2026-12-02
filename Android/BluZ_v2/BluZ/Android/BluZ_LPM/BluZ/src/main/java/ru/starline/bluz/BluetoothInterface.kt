@@ -270,6 +270,8 @@ class BluetoothInterface {
             GO.needTerminate = true
             return
         }
+        /* Старый GATT обязан быть закрыт: после close() его колбэки до нас не доходят */
+        destroyDevice()
         device = BTA.getRemoteDevice(GO.LEMAC.uppercase())
         GO.drawLOG.appendAppLogs("MAC:${GO.LEMAC}, Status: ${BTA.state}", 1)
         if (device == null) {
@@ -281,7 +283,7 @@ class BluetoothInterface {
         GO.drawLOG.appendAppLogs("Try gatt connect.", 1)
         resetHandshake()
         _status.tryEmit(BleStatus.InitBLE)
-        gatt = device!!.connectGatt(GO.mainContext, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+        gatt = device?.connectGatt(GO.mainContext, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
         if (gatt == null) {
             Log.i("BluZ-BT", "Error: Gatt create failed.")
             GO.drawLOG.appendAppLogs("Gatt create failed.", 0)
@@ -411,12 +413,9 @@ class BluetoothInterface {
                     gatt.readRemoteRssi()
                 }
                 BluetoothProfile.STATE_DISCONNECTED -> {
-                    connected = false
-                    writePending = false
-                    resetHandshake()
                     Log.i("BluZ-BT", "Disconnect.")
                     GO.drawLOG.appendAppLogs("Disconnect.", 1)
-                    _status.tryEmit(BleStatus.Disconnected)
+                    destroyDevice()
                 }
             }
         }
@@ -756,26 +755,26 @@ class BluetoothInterface {
     // --- Destroy ---
 
     /**
-     * Принудительный разрыв GATT-соединения: `gatt?.disconnect() + gatt?.close()`,
-     * обнуление references, очистка очереди записи. Эмитит `BleStatus.Disconnected`.
+     * Идемпотентное освобождение GATT: `disconnect() + close()`, обнуление references,
+     * очистка очереди записи. Эмитит `BleStatus.Disconnected`.
      *
-     * Вызывается из [intervalTimer] при потере связи (для последующего реконнекта)
-     * и из [SettingsFragment.pingDevice] при смене целевого MAC.
+     * Вызывается из `STATE_DISCONNECTED` коллбэка (там `disconnect()` уже ничего не делает),
+     * из [intervalTimer] перед реконнектом, из [initLeDevice] и из [SettingsFragment.pingDevice]
+     * при смене целевого MAC.
      */
     @SuppressLint("MissingPermission")
+    @Synchronized
     fun destroyDevice() {
         GO.drawLOG.appendAppLogs("BLE destroy.", 4)
+        device = null
         connected = false
+        writePending = false
+        writeBuffer?.let { synchronized(it) { it.clear() } }
         resetHandshake()
         _status.tryEmit(BleStatus.Disconnected)
-        if (gatt != null) {
-            GO.drawLOG.appendAppLogs("gatt close.", 4)
-            gatt!!.disconnect()
-            gatt!!.close()
-            gatt = null
-            device = null
-            writeBuffer?.clear()
-        }
+        gatt?.disconnect()
+        gatt?.close()
+        gatt = null
     }
 
     // --- Write queue (fixed: no double-remove bug) ---
@@ -798,19 +797,25 @@ class BluetoothInterface {
                 null
             }
         }
-        data?.let {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                gatt!!.writeCharacteristic(wrCharacteristic!!, it, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)
-            } else {
-                @Suppress("DEPRECATION")
-                wrCharacteristic!!.value = it
-                @Suppress("DEPRECATION")
-                if (!gatt!!.writeCharacteristic(wrCharacteristic)) {
-                    Log.e("BluZ-BT", "Write Characteristic error")
-                }
+        data?.let { writeChunk(it) }
+    }
+
+    /** Шлёт один чанк; gatt и характеристика читаются один раз, т.к. destroyDevice() может обнулить gatt из другого потока. */
+    @SuppressLint("MissingPermission")
+    private fun writeChunk(chunk: ByteArray) {
+        val g = gatt ?: return
+        val ch = wrCharacteristic ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            g.writeCharacteristic(ch, chunk, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)
+        } else {
+            @Suppress("DEPRECATION")
+            ch.value = chunk
+            @Suppress("DEPRECATION")
+            if (!g.writeCharacteristic(ch)) {
+                Log.e("BluZ-BT", "Write Characteristic error")
             }
-            Log.d("BluZ-BT", "write started from next, len=${it.size}")
         }
+        Log.d("BluZ-BT", "write started, len=${chunk.size}")
     }
 
     /**
@@ -907,19 +912,7 @@ class BluetoothInterface {
                 }
             }
         }
-        data0?.let {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                gatt!!.writeCharacteristic(wrCharacteristic!!, it, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)
-            } else {
-                @Suppress("DEPRECATION")
-                wrCharacteristic!!.setValue(it)
-                @Suppress("DEPRECATION")
-                if (!gatt!!.writeCharacteristic(wrCharacteristic)) {
-                    Log.d("BluZ-BT", "Write Characteristic error")
-                }
-            }
-            Log.d("BluZ-BT", "write started, len=${it.size}")
-        }
+        data0?.let { writeChunk(it) }
     }
 
     private val mGattUpdateReceiver: BroadcastReceiver = object : BroadcastReceiver() {
