@@ -665,7 +665,8 @@
 
                 <TableLayout
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent">
+                    android:layout_height="match_parent"
+                    android:shrinkColumns="0">
 
                     <TableRow
                         android:layout_width="match_parent"
@@ -689,7 +690,7 @@
 
                             <RadioButton
                                 android:id="@+id/rbLine"
-                                android:layout_width="wrap_content"
+                                android:layout_width="72dp"
                                 android:layout_height="wrap_content"
                                 android:buttonTint="@color/bz_accent"
                                 android:text="@string/setup_chart_line"
@@ -730,7 +731,7 @@
 
                             <RadioButton
                                 android:id="@+id/rbBqMon"
-                                android:layout_width="wrap_content"
+                                android:layout_width="72dp"
                                 android:layout_height="wrap_content"
                                 android:buttonTint="@color/bz_accent"
                                 android:text="BqMon"
@@ -771,7 +772,7 @@
 
                             <RadioButton
                                 android:id="@+id/rbURH"
-                                android:layout_width="wrap_content"
+                                android:layout_width="72dp"
                                 android:layout_height="wrap_content"
                                 android:buttonTint="@color/bz_accent"
                                 android:text="@string/setup_unit_urh"
