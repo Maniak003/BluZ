@@ -208,6 +208,9 @@ class AutoCalibrationController(
     /** Готовность пользователя продолжить после ответа на [UserPrompt]. */
     private var userPromptResolved: Boolean = false
 
+    /** Глобальная чувствительность ВВ (каналы/В) из bracket scan текущего запуска. */
+    private var hvSensitivity: Float = 0.0f
+
     // ───────────────────────────── Константы алгоритма ─────────────────────────────
 
     /**
@@ -355,7 +358,6 @@ class AutoCalibrationController(
      * Side effects:
      *  - Перезаписывает `GO.propHVoltage` / `GO.propComparator` / `GO.propCoef{1024|2048|4096}*`
      *    (в зависимости от текущего разрешения)
-     *  - Записывает `GO.compNoiseLevel` (для будущих повторных калибровок)
     *  - Сохраняет все параметры в SharedPreferences через `GO.saveAllConfigToPreferences()`
      *  - Отправляет `cmd_setup` в прибор через `sendFullConfigToDevice()`
      *  - Обновляет `_state` на `Phase.APPLYING` → `Phase.DONE`
@@ -374,7 +376,6 @@ class AutoCalibrationController(
             GO.propCoef4096C = pending.cC
             GO.propCoef4096D = pending.cD
             GO.propCoef4096E = pending.cE
-            GO.compNoiseLevel = pending.newComparator
             GO.saveAllConfigToPreferences()
             sendFullConfigToDevice()
             _state.value = _state.value.copy(phase = Phase.DONE,
@@ -639,10 +640,10 @@ class AutoCalibrationController(
                     // (нет prev, или V не сменился) используем глобальную из bracket scan.
                     val localSens: Float = if (prevV != null && prevCh609 != null && prevV != finalHv) {
                         val s = ((curCh609 - prevCh609!!) / (finalHv - prevV!!)).toFloat()
-                        Log.i("BluZ-AutoCalib", "Refine $i: local sensitivity = $s ch/V (vs global ${GO.hvSensitivity})")
+                        Log.i("BluZ-AutoCalib", "Refine $i: local sensitivity = $s ch/V (vs global $hvSensitivity)")
                         s
                     } else {
-                        GO.hvSensitivity
+                        hvSensitivity
                     }
                     if (localSens == 0.0f) {
                         Log.w("BluZ-AutoCalib", "Refine $i: sensitivity=0, stopping")
@@ -822,11 +823,9 @@ class AutoCalibrationController(
             comp = (comp + step).coerceAtMost(1023)
             if (comp >= 1023) {
                 Log.w("BluZ-AutoCalib", "Comp reached max DAC, stopping")
-                GO.compNoiseLevel = comp
                 return comp
             }
         }
-        GO.compNoiseLevel = comp
         return comp
     }
 
@@ -846,7 +845,6 @@ class AutoCalibrationController(
         if (!writeAndConfirmComp(withSafety)) {
             Log.w("BluZ-AutoCalib", "Comp safety step: write not confirmed, продолжаем")
         }
-        GO.compNoiseLevel = withSafety
         return withSafety
     }
 
@@ -860,7 +858,7 @@ class AutoCalibrationController(
      * Bracket scan ВВ при V=500 и V=100 с накоплением **по 500000 импульсов** в каждом
      * замере. Линейная интерполяция к каналу `channels × 609/3500`.
      *
-     * Запоминает `GO.hvSensitivity = Δch / ΔV` (глобальная) + возвращает ближайшую
+     * Запоминает `hvSensitivity = Δch / ΔV` (глобальная) + возвращает ближайшую
      * измеренную точку для refine.
      */
     private suspend fun tuneHvByBracket500and100(channels: Int): BracketResult {
@@ -898,7 +896,7 @@ class AutoCalibrationController(
             throw IllegalStateException(GO.mainContext.getString(R.string.ac_err_hv_no_effect, ch500, ch100))
         }
         val sensitivity = deltaCh / deltaV  // ch/V
-        GO.hvSensitivity = sensitivity
+        hvSensitivity = sensitivity
         Log.i("BluZ-AutoCalib", "hvSensitivity=$sensitivity ch/V")
         val tunedV = (HV_BRACKET_HIGH + (targetCh - ch500) / sensitivity)
             .toInt().coerceIn(MIN_HV_DAC, MAX_HV_DAC)

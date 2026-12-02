@@ -767,7 +767,7 @@ val table: List<Pair<Float, Int>> = listOf(
 │ • V=500, накопление 500к импульсов, ch_609 справа налево     │
 │ • V=100, накопление 500к импульсов, ch_609 справа налево     │
 │ • Глобальная sensitivity = (ch100-ch500)/(100-500), запись   │
-│   в GO.hvSensitivity                                         │
+│   в hvSensitivity                                         │
 │ • V_tuned = 500 + (targetCh − ch500)/sensitivity             │
 │ • Возвращает BracketResult(tunedV, nearestV, nearestCh) —    │
 │   ближайшая измеренная точка для refine 1                    │
@@ -823,7 +823,7 @@ val table: List<Pair<Float, Int>> = listOf(
 - Таймаут 10 минут — защита от очень слабого источника
 
 **Локальная sensitivity в refine**:
-- Глобальная `GO.hvSensitivity` (от bracket scan V=100..V=500) может сильно отличаться от реальной около финального V — зависимость V↔ch нелинейная.
+- `hvSensitivity` (от bracket scan V=100..V=500) может сильно отличаться от реальной около финального V — зависимость V↔ch нелинейная.
 - На каждой итерации refine считаем локальную sens по двум последним измерениям `(V, ch_609)`. Первая итерация — `prev` инициализируется из bracket scan (ближайшая к финальному V точка).
 
 **Read-back подтверждение с retry** для ВВ и компаратора (`writeAndConfirmHv` / `writeAndConfirmComp`):

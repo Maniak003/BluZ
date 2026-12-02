@@ -129,16 +129,8 @@ class globalObj {
     public val propUnits: String = "UnitsMess"
     public val propDetector: String = "DetectorType"
     public val propShowBatteryPercent: String = "ShowBatteryPercent"
-    /** Чувствительность ВВ → канал пика. Заполняется при первой «Первичной автокалибровке».
-     *  Δch = hvSensitivity × (V_old − V_new), т.к. ВВ работает наоборот (меньше DAC = выше реальное напряжение). */
-    public val propHvSensitivity: String = "HvSensitivity"
-    /** Последний рабочий уровень компаратора, найденный автокалибровкой. Используется
-     *  «Повторной калибровкой» как стартовая точка вместо итеративного подбора. */
-    public val propCompNoiseLevel: String = "CompNoiseLevel"
 
     public var showBatteryPercent: Boolean = false
-    public var hvSensitivity: Float = 0.0f
-    public var compNoiseLevel: Int = 0
 
     public var allPermissionAccept: Boolean = false
     public var LEMAC: String = ""               // default 00:08:E1:2A:12:34
@@ -1178,8 +1170,6 @@ class globalObj {
             .putInt(propPaddingRight, GO.paddingRight) // Правый отступ
             .putInt(propUnits, GO.unitsMess) // Единицы мощности дозы
             .putBoolean(propShowBatteryPercent, GO.showBatteryPercent) // Заряд батареи в процентах
-            .putFloat(propHvSensitivity, GO.hvSensitivity) // Чувствительность ВВ для автокалибровки
-            .putInt(propCompNoiseLevel, GO.compNoiseLevel) // Последний рабочий уровень компаратора
             .putInt(propDetector, GO.currentDetector.toInt()) // Выбранный детектор
             .apply()
     }
@@ -1285,8 +1275,6 @@ class globalObj {
         GO.xZoomHistory = GO.xZoom
         GO.unitsMess = GO.PP.getPropInt(propUnits)
         GO.showBatteryPercent = GO.PP.getPropBoolean(propShowBatteryPercent)
-        GO.hvSensitivity = GO.PP.getPropFloat(propHvSensitivity)
-        GO.compNoiseLevel = GO.PP.getPropInt(propCompNoiseLevel)
         GO.currentDetector = GO.PP.getPropInt(propDetector).toLong()
     }
 
