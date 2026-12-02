@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.OpenableColumns
 import android.text.Editable
+import android.text.InputFilter
 import android.text.InputType
 import android.text.Spannable
 import android.text.SpannableString
@@ -51,6 +52,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import ru.starline.bluz.data.entity.DetectorType
+import ru.starline.bluz.utils.setControlsEnabled
 
 @OptIn(ExperimentalUnsignedTypes::class)
 class SettingsFragment : Fragment() {
@@ -112,6 +114,40 @@ class SettingsFragment : Fragment() {
         editC?.setText(GO.propCoef4096C.toString())
         editD?.setText(GO.propCoef4096D.toString())
         editE?.setText(GO.propCoef4096E.toString())*/
+    }
+
+    override fun onPause() {
+        persistAppSettingsFromView()
+        super.onPause()
+    }
+
+    private fun parseMacAddress(value: String): String? {
+        val address = value.trim()
+        val macRegex = Regex("^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
+        return address.takeIf {
+            it.matches(macRegex) && it.split(":").all { octet -> octet.toInt(16) in 0..255 }
+        }?.uppercase()
+    }
+
+    private fun persistAppSettingsFromView() {
+        val settingsView = view ?: return
+
+        GO.rejectChann = GO.editRejectChann.text.toString().toIntOrNull() ?: GO.rejectChann
+        GO.editSMA.text.toString().toIntOrNull()?.let { value ->
+            GO.windowSMA = (value / 2) * 2 + 1
+        }
+        GO.appLogLevel = GO.textAppLogLevel.text.toString().toIntOrNull() ?: GO.appLogLevel
+        GO.textXZoom.text.toString().toFloatOrNull()?.takeIf { it > 0f }?.let { GO.xZoom = it }
+        paddingTextLeft.text.toString().toIntOrNull()?.let { GO.paddingLeft = it }
+        paddingTextRight.text.toString().toIntOrNull()?.let { GO.paddingRight = it }
+        GO.fullScrn = GO.cbFullScrn.isChecked
+        GO.unitsMess = if (rbuSvh.isChecked) 1 else 0
+        GO.saveSpecterType = if (GO.rbSpctTypeSPE.isChecked) 1 else 0
+        GO.saveTrackType = if (GO.rbGPXType.isChecked) 1 else 0
+        GO.specterGraphType = if (GO.rbGistogramSpectr.isChecked) 1 else 0
+        GO.showBatteryPercent = settingsView.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.bzSwitchBatteryPercent).isChecked
+
+        GO.saveAppConfigToPreferences()
     }
 
     private val chiFileLauncher = registerForActivityResult(
@@ -472,99 +508,12 @@ class SettingsFragment : Fragment() {
             }
         })
 
-        var btnRestoreSetup: Button = view.findViewById(R.id.buttonRestoreSetup)
-        btnRestoreSetup.setOnClickListener {
-            GO.readConfigParameters()
-            reloadConfigParameters()
-        }
-
-        val btnSaveSetup: Button = view.findViewById(R.id.buttonSaveSetup)
-        btnSaveSetup.setOnClickListener {
-            val pdTmpL = paddingTextLeft.text.toString().toIntOrNull() ?: 0
-            val pdTmpR = paddingTextRight.text.toString().toIntOrNull() ?: 0
-            val activity = requireActivity()
-            val mainLayout = activity.findViewById<View>(R.id.main)
-            if ((pdTmpL != GO.paddingLeft) or (pdTmpR != GO.paddingRight)) {
-                GO.paddingLeft = pdTmpL
-                GO.paddingRight = pdTmpR
-                mainLayout.setPadding(GO.paddingLeft, mainLayout.paddingTop, GO.paddingRight, mainLayout.paddingBottom)
-            }
-            GO.xZoom = GO.textXZoom.text.toString().toFloatOrNull() ?: 1.0f
-            GO.appLogLevel = GO.textAppLogLevel.text.toString().toInt()
-            if (rbuRh.isChecked) {
-                GO.unitsMess = 0
-            } else {
-                GO.unitsMess = 1
-            }
-            if (GO.rbSpctTypeBq.isChecked) {
-                GO.saveSpecterType = 0
-            } else {
-                GO.saveSpecterType = 1
-            }
-            GO.rejectChann = GO.editRejectChann.text.toString().toInt()
-            if (GO.rbLineSpectr.isChecked) {
-                GO.specterGraphType = 0
-            } else {
-                GO.specterGraphType = 1
-            }
-            if (GO.rbClickNone.isChecked) {
-                GO.propSoundKvant = 0
-            } else if (GO.rbClick1.isChecked) {
-                GO.propSoundKvant = 1
-            } else if (GO.rbClick10.isChecked) {
-                GO.propSoundKvant = 2
-            }
-            if (GO.rbLedNone.isChecked) {
-                GO.propLedKvant = 0
-            } else {
-                if (GO.rbLed1.isChecked) {
-                    GO.propLedKvant = 1
-                } else {
-                    GO.propLedKvant = 2
-                }
-            }
-            GO.propAutoStartSpectrometr = GO.cbSpectrometr.isChecked
-            // Безопасный парсинг: пустые поля → 0 вместо NumberFormatException.
-            GO.propLevel1 = textToLevel(GO.editLevel1.text.toString(), GO.isSievert)
-            GO.propLevel2 = textToLevel(GO.editLevel2.text.toString(), GO.isSievert)
-            GO.propLevel3 = textToLevel(GO.editLevel3.text.toString(), GO.isSievert)
-            GO.propSoundLevel1 = GO.cbSoundLevel1.isChecked
-            GO.propSoundLevel2 = GO.cbSoundLevel2.isChecked
-            GO.propSoundLevel3 = GO.cbSoundLevel3.isChecked
-            GO.propVibroLevel1 = GO.cbVibroLevel1.isChecked
-            GO.propVibroLevel2 = GO.cbVibroLevel2.isChecked
-            GO.propVibroLevel3 = GO.cbVibroLevel3.isChecked
-            GO.propCPS2UR = GO.editCPS2Rh.text.toString().trim().replace(',', '.').toFloatOrNull() ?: 0f
-            val smaRaw = GO.editSMA.text.toString().trim().toIntOrNull() ?: 0
-            GO.windowSMA = (smaRaw / 2) * 2 + 1
-            GO.propHVoltage = (GO.editHVoltage.text.toString().trim().toIntOrNull() ?: 0).toUShort()
-            GO.propHVTempCoef = (GO.editHVTempCoef.text.toString().trim().toIntOrNull() ?: 0).coerceIn(-32768, 32767)
-            GO.propComparator = (GO.editComparator.text.toString().trim().toIntOrNull() ?: 0).toUShort()
-            if (GO.rbResolution1024.isChecked) {
-                GO.spectrResolution = 0
-            } else if (GO.rbResolution2048.isChecked) {
-                GO.spectrResolution = 1
-            } else if (GO.rbResolution4096.isChecked) {
-                GO.spectrResolution = 2
-            } else {
-                GO.spectrResolution = 0
-            }
-            GO.aqureValue = GO.aqureEdit.text.toString().trim().toIntOrNull() ?: 0
-            GO.sampleTime = GO.sampleTimeEdit.text.toString().trim().toIntOrNull() ?: 0
-            if (GO.sampleTime < 0 || GO.sampleTime > 7) {
-                GO.sampleTime = 0
-            }
-            Log.d("BluZ-BT", "mac addr: " + GO.LEMAC + " Resolution: " + GO.spectrResolution.toString())
-            GO.saveAllConfigToPreferences()
-            GO.updateSpecSubtitle()
-            Toast.makeText(GO.mainContext, R.string.saveComplete, Toast.LENGTH_SHORT).show()
-            if (GO.LEMAC.length == 17 && GO.LEMAC[0] != 'X') {
-                GO.tmFull.startTimer()
-            } else {
-                GO.oneShotBLETimer = false
-                GO.tmFull.stopTimer()
-            }
-        }
+        // TODO: Restore all application and device settings from a user-selected file via the Storage Access Framework.
+        // TODO: Export all application and device settings to a user-selected file via the Storage Access Framework.
+        setControlsEnabled(
+            listOf(view.findViewById(R.id.buttonRestoreSetup), view.findViewById(R.id.buttonSaveSetup)),
+            enabled = false
+        )
 
         GO.scanButton = view.findViewById(R.id.buttonScanBT)
         GO.scanButton.setOnClickListener { startDeviceDiscovery() }
@@ -692,43 +641,7 @@ class SettingsFragment : Fragment() {
             if (GO.cbVibroLevel3.isChecked) {
                 GO.BTT.sendBuffer[20] = GO.BTT.sendBuffer[20] or 0b10000000u
             }
-            /*
-            convVal = ByteBuffer.allocate(4).putFloat(GO.propCoef1024A).array()
-            GO.BTT.sendBuffer[21] = convVal[0].toUByte()
-            GO.BTT.sendBuffer[22] = convVal[1].toUByte()
-            GO.BTT.sendBuffer[23] = convVal[2].toUByte()
-            GO.BTT.sendBuffer[24] = convVal[3].toUByte()
 
-            convVal = ByteBuffer.allocate(4).putFloat(GO.propCoef1024B).array()
-            GO.BTT.sendBuffer[25] = convVal[0].toUByte()
-            GO.BTT.sendBuffer[26] = convVal[1].toUByte()
-            GO.BTT.sendBuffer[27] = convVal[2].toUByte()
-            GO.BTT.sendBuffer[28] = convVal[3].toUByte()
-
-            convVal = ByteBuffer.allocate(4).putFloat(GO.propCoef1024C).array()
-            GO.BTT.sendBuffer[29] = convVal[0].toUByte()
-            GO.BTT.sendBuffer[30] = convVal[1].toUByte()
-            GO.BTT.sendBuffer[31] = convVal[2].toUByte()
-            GO.BTT.sendBuffer[32] = convVal[3].toUByte()
-
-            convVal = ByteBuffer.allocate(4).putFloat(GO.propCoef2048A).array()
-            GO.BTT.sendBuffer[39] = convVal[0].toUByte()
-            GO.BTT.sendBuffer[40] = convVal[1].toUByte()
-            GO.BTT.sendBuffer[41] = convVal[2].toUByte()
-            GO.BTT.sendBuffer[42] = convVal[3].toUByte()
-
-            convVal = ByteBuffer.allocate(4).putFloat(GO.propCoef2048B).array()
-            GO.BTT.sendBuffer[43] = convVal[0].toUByte()
-            GO.BTT.sendBuffer[44] = convVal[1].toUByte()
-            GO.BTT.sendBuffer[45] = convVal[2].toUByte()
-            GO.BTT.sendBuffer[46] = convVal[3].toUByte()
-
-            convVal = ByteBuffer.allocate(4).putFloat(GO.propCoef2048C).array()
-            GO.BTT.sendBuffer[47] = convVal[0].toUByte()
-            GO.BTT.sendBuffer[48] = convVal[1].toUByte()
-            GO.BTT.sendBuffer[49] = convVal[2].toUByte()
-            GO.BTT.sendBuffer[50] = convVal[3].toUByte()
-*/
             convVal = ByteBuffer.allocate(4).putFloat(GO.propCoef4096A).array()
             GO.BTT.sendBuffer[51] = convVal[0].toUByte()
             GO.BTT.sendBuffer[52] = convVal[1].toUByte()
@@ -812,110 +725,33 @@ class SettingsFragment : Fragment() {
         rbFoneLin = view.findViewById(R.id.RBFoneLin)
         rbFoneLg = view.findViewById(R.id.RBFoneLg)
         rgTypeSpec = view.findViewById(R.id.rgTypeSpectr)
-        rbResolution = view.findViewById(R.id.RGResolution)
-
-        GO.rbTrackFmt.setOnCheckedChangeListener { _, checkedId ->
-            view.findViewById<RadioButton>(checkedId)?.apply {
-                noChange = false
-                when (checkedId) {
-                    GO.rbKMLType.id -> {
-                        GO.saveTrackType = 0
-                        if (GO.isButtonSaveTrackInitialized) {
-                            GO.buttonSaveTrack.text = resources.getString(R.string.textKML)
-                        }
-                    }
-                    GO.rbGPXType.id -> {
-                        GO.saveTrackType = 1
-                        if (GO.isButtonSaveTrackInitialized) {
-                            GO.buttonSaveTrack.text = resources.getString(R.string.textGPX)
-                        }
-                    }
-                }
-                noChange = true
-            }
-        }
-
-        GO.rbSpctType.setOnCheckedChangeListener { _, checkedId ->
-            view.findViewById<RadioButton>(checkedId)?.apply {
-                noChange = false
-                when (checkedId) {
-                    GO.rbSpctTypeBq.id -> GO.saveSpecterType = 0
-                    GO.rbSpctTypeSPE.id -> GO.saveSpecterType = 1
-                }
-                noChange = true
-            }
-        }
-
-        rbResolution.setOnCheckedChangeListener { _, checkedId ->
-            view.findViewById<RadioButton>(checkedId)?.apply {
-                noChange = false
-                val df = DecimalFormat(GO.acuricyPatern, DecimalFormatSymbols(Locale.US))
-                GO.editPolinomA.setText(df.format(GO.propCoef4096A))
-                GO.editPolinomB.setText(df.format(GO.propCoef4096B))
-                GO.editPolinomC.setText(df.format(GO.propCoef4096C))
-                GO.editPolinomD.setText(df.format(GO.propCoef4096D))
-                GO.editPolinomE.setText(df.format(GO.propCoef4096E))
-                noChange = true
-            }
-        }
-
-        rgUnit.setOnCheckedChangeListener { _, checkedId ->
-            view.findViewById<RadioButton>(checkedId)?.apply {
-                noChange = false
-                switchLevelUnits(if (checkedId == rbuSvh.id) 1 else 0)
-                noChange = true
-            }
-        }
-
         rgTypeSpec.setOnCheckedChangeListener { _, checkedId ->
             view.findViewById<RadioButton>(checkedId)?.apply {
                 noChange = false
                 if (checkedId == GO.rbLineSpectr.id) {
                     GO.specterGraphType = 0
-                    if (rbLine.isChecked) {
-                        selA.setProgress(Color.alpha(GO.ColorLin), false)
-                        selR.setProgress(Color.red(GO.ColorLin), false)
-                        selG.setProgress(Color.green(GO.ColorLin), false)
-                        selB.setProgress(Color.blue(GO.ColorLin), false)
-                    } else if (rbLg.isChecked) {
-                        selA.setProgress(Color.alpha(GO.ColorLog), false)
-                        selR.setProgress(Color.red(GO.ColorLog), false)
-                        selG.setProgress(Color.green(GO.ColorLog), false)
-                        selB.setProgress(Color.blue(GO.ColorLog), false)
-                    } else if (rbFoneLin.isChecked) {
-                        selA.setProgress(Color.alpha(GO.ColorFone), false)
-                        selR.setProgress(Color.red(GO.ColorFone), false)
-                        selG.setProgress(Color.green(GO.ColorFone), false)
-                        selB.setProgress(Color.blue(GO.ColorFone), false)
-                    } else if (rbFoneLg.isChecked) {
-                        selA.setProgress(Color.alpha(GO.ColorFoneLg), false)
-                        selR.setProgress(Color.red(GO.ColorFoneLg), false)
-                        selG.setProgress(Color.green(GO.ColorFoneLg), false)
-                        selB.setProgress(Color.blue(GO.ColorFoneLg), false)
+                    val color = when {
+                        rbLine.isChecked -> GO.ColorLin
+                        rbLg.isChecked -> GO.ColorLog
+                        rbFoneLin.isChecked -> GO.ColorFone
+                        else -> GO.ColorFoneLg
                     }
+                    selA.setProgress(Color.alpha(color), false)
+                    selR.setProgress(Color.red(color), false)
+                    selG.setProgress(Color.green(color), false)
+                    selB.setProgress(Color.blue(color), false)
                 } else if (checkedId == GO.rbGistogramSpectr.id) {
                     GO.specterGraphType = 1
-                    if (rbLine.isChecked) {
-                        selA.setProgress(Color.alpha(GO.ColorLinGisto), false)
-                        selR.setProgress(Color.red(GO.ColorLinGisto), false)
-                        selG.setProgress(Color.green(GO.ColorLinGisto), false)
-                        selB.setProgress(Color.blue(GO.ColorLinGisto), false)
-                    } else if (rbLg.isChecked) {
-                        selA.setProgress(Color.alpha(GO.ColorLogGisto), false)
-                        selR.setProgress(Color.red(GO.ColorLogGisto), false)
-                        selG.setProgress(Color.green(GO.ColorLogGisto), false)
-                        selB.setProgress(Color.blue(GO.ColorLogGisto), false)
-                    } else if (rbFoneLin.isChecked) {
-                        selA.setProgress(Color.alpha(GO.ColorFoneGisto), false)
-                        selR.setProgress(Color.red(GO.ColorFoneGisto), false)
-                        selG.setProgress(Color.green(GO.ColorFoneGisto), false)
-                        selB.setProgress(Color.blue(GO.ColorFoneGisto), false)
-                    } else if (rbFoneLg.isChecked) {
-                        selA.setProgress(Color.alpha(GO.ColorFoneLgGisto), false)
-                        selR.setProgress(Color.red(GO.ColorFoneLgGisto), false)
-                        selG.setProgress(Color.green(GO.ColorFoneLgGisto), false)
-                        selB.setProgress(Color.blue(GO.ColorFoneLgGisto), false)
+                    val color = when {
+                        rbLine.isChecked -> GO.ColorLinGisto
+                        rbLg.isChecked -> GO.ColorLogGisto
+                        rbFoneLin.isChecked -> GO.ColorFoneGisto
+                        else -> GO.ColorFoneLgGisto
                     }
+                    selA.setProgress(Color.alpha(color), false)
+                    selR.setProgress(Color.red(color), false)
+                    selG.setProgress(Color.green(color), false)
+                    selB.setProgress(Color.blue(color), false)
                 }
                 GO.drawExamp.exampRedraw()
                 noChange = true
@@ -1106,6 +942,7 @@ class SettingsFragment : Fragment() {
         val hintTv = content.findViewById<TextView>(R.id.bzScanHint)
         val listContainer = content.findViewById<android.widget.LinearLayout>(R.id.bzScanList)
         val restartBtn = content.findViewById<Button>(R.id.bzScanRestart)
+        val manualMacBtn = content.findViewById<Button>(R.id.bzScanManualMac)
         val closeBtn = content.findViewById<Button>(R.id.bzScanClose)
 
         val dialog = AlertDialog.Builder(ctx)
@@ -1125,9 +962,47 @@ class SettingsFragment : Fragment() {
             hintTv.text = getString(R.string.scan_waiting)
             launchScanCycle(countdownTv, hintTv, listContainer)
         }
+        manualMacBtn.setOnClickListener { showManualMacDialog() }
 
         dialog.show()
         launchScanCycle(countdownTv, hintTv, listContainer)
+    }
+
+    private fun showManualMacDialog() {
+        val context = requireContext()
+        val input = EditText(context).apply {
+            hint = getString(R.string.scan_manual_mac_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            filters = arrayOf(InputFilter.LengthFilter(17))
+            setSingleLine(true)
+            setText(GO.LEMAC)
+            setSelection(text.length)
+        }
+        val dialog = AlertDialog.Builder(context)
+            .setTitle(R.string.scan_manual_mac_title)
+            .setView(input)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.scan_manual_mac_use, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val address = parseMacAddress(input.text.toString())
+                if (address == null) {
+                    Toast.makeText(
+                        context,
+                        getString(R.string.mac_incorrect, input.text.toString().trim()),
+                        Toast.LENGTH_LONG
+                    ).show()
+                    input.requestFocus()
+                    return@setOnClickListener
+                }
+                dialog.dismiss()
+                scanDialog?.dismiss()
+                applySelectedMac(address)
+            }
+        }
+        dialog.show()
+        input.requestFocus()
     }
 
     /** Запускает один цикл сканирования: countdown в заголовке + динамическое добавление найденных. */

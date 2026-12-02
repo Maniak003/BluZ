@@ -6,6 +6,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import ru.starline.bluz.utils.setControlsEnabled
 
 internal fun Fragment.bindBleAvailability(controls: List<View>) {
     var lastAvailability: Boolean? = null
@@ -14,10 +15,7 @@ internal fun Fragment.bindBleAvailability(controls: List<View>) {
         val available = GO.deviceReady
         if (available == lastAvailability) return
         lastAvailability = available
-        controls.forEach { control ->
-            control.isEnabled = available
-            control.alpha = if (available) 1f else 0.3f
-        }
+        setControlsEnabled(controls, available)
     }
 
     updateAvailability()

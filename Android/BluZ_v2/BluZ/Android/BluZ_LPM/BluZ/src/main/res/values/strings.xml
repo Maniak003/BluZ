@@ -65,6 +65,10 @@
     <string name="scan_found_done">Found: %1$d · scan complete</string>
     <string name="scan_none">No BluZ devices found</string>
     <string name="scan_restart">Scan again</string>
+    <string name="scan_manual_mac">Enter MAC manually</string>
+    <string name="scan_manual_mac_title">Connect using MAC</string>
+    <string name="scan_manual_mac_hint">AA:BB:CC:DD:EE:FF</string>
+    <string name="scan_manual_mac_use">Use MAC</string>
     <string name="scan_cd_ping">Ping device</string>
     <string name="scan_toast_ping">Signal to %1$s</string>
     <string name="scan_toast_ping_connecting">Signal to %1$s…</string>

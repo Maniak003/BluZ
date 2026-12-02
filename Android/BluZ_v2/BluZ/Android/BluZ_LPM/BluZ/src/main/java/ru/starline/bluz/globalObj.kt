@@ -40,7 +40,6 @@ import com.yandex.mapkit.map.Map
 import com.yandex.mapkit.map.PlacemarkMapObject
 import com.yandex.runtime.image.ImageProvider
 import kotlinx.coroutines.flow.MutableSharedFlow
-import ru.starline.bluz.GO
 import ru.starline.bluz.data.AppDatabase
 import ru.starline.bluz.data.dao.DosimeterDao
 import ru.starline.bluz.data.entity.TrackDetail
@@ -1161,83 +1160,72 @@ class globalObj {
         /* Текущее разрешение спектрометра */
         GO.spectrResolution = GO.HWspectrResolution
     }
-    /*
-    *   Запись всех параметров в конфигурационный файл
-    */
     /**
-     * Сохраняет все `prop*`-поля в SharedPreferences `device.properties` через
-     * [propControl] ([GO.PP]).
-     *
-     * Полный список ключей в верхней части файла ([propCfg*] константы).
-     *
+     * Сохраняет только настройки прибора из `GO.prop*` в `device.properties`.
+     * Вызывается после чтения конфигурации прибора и при записи всех настроек.
      */
     fun saveDeviceConfigToPreferences() {
         GO.PP.prop.edit()
-            .putInt(propCfgResolution, GO.spectrResolution)
-            .putInt(propCfgComparator, GO.propComparator.toInt())
-            .putInt(propCfgHV, GO.propHVoltage.toInt())
-            .putInt(propCfgHVTempCoef, GO.propHVTempCoef)
-            .putFloat(propCfgCoef4096A, GO.propCoef4096A)
-            .putFloat(propCfgCoef4096B, GO.propCoef4096B)
-            .putFloat(propCfgCoef4096C, GO.propCoef4096C)
-            .putFloat(propCfgCoef4096D, GO.propCoef4096D)
-            .putFloat(propCfgCoef4096E, GO.propCoef4096E)
-            .putFloat(propCfgCPS2UR, GO.propCPS2UR)
-            .putBoolean(propCfgVibroLevel1, GO.propVibroLevel1)
-            .putBoolean(propCfgVibroLevel2, GO.propVibroLevel2)
-            .putBoolean(propCfgVibroLevel3, GO.propVibroLevel3)
-            .putBoolean(propCfgSoundLevel1, GO.propSoundLevel1)
-            .putBoolean(propCfgSoundLevel2, GO.propSoundLevel2)
-            .putBoolean(propCfgSoundLevel3, GO.propSoundLevel3)
-            .putInt(propCfgLevel1, GO.propLevel1)
-            .putInt(propCfgLevel2, GO.propLevel2)
-            .putInt(propCfgLevel3, GO.propLevel3)
-            .putBoolean(propCfgStartSpectrometr, GO.propAutoStartSpectrometr)
-            .putInt(propCfgLedKvant, GO.propLedKvant)
-            .putInt(propCfgSoundKvant, GO.propSoundKvant)
-            .putInt(propAquracy, GO.aqureValue)
-            .putInt(propSampleTime, GO.sampleTime)
+            .putInt(propCfgResolution, GO.spectrResolution) // Разрешение спектра
+            .putInt(propCfgComparator, GO.propComparator.toInt()) // Порог компаратора
+            .putInt(propCfgHV, GO.propHVoltage.toInt()) // Высокое напряжение
+            .putInt(propCfgHVTempCoef, GO.propHVTempCoef) // Температурная коррекция ВВ
+            .putFloat(propCfgCoef4096A, GO.propCoef4096A) // Коэффициент калибровки A
+            .putFloat(propCfgCoef4096B, GO.propCoef4096B) // Коэффициент калибровки B
+            .putFloat(propCfgCoef4096C, GO.propCoef4096C) // Коэффициент калибровки C
+            .putFloat(propCfgCoef4096D, GO.propCoef4096D) // Коэффициент калибровки D
+            .putFloat(propCfgCoef4096E, GO.propCoef4096E) // Коэффициент калибровки E
+            .putFloat(propCfgCPS2UR, GO.propCPS2UR) // Пересчёт CPS в мощность дозы
+            .putBoolean(propCfgVibroLevel1, GO.propVibroLevel1) // Вибрация порога 1
+            .putBoolean(propCfgVibroLevel2, GO.propVibroLevel2) // Вибрация порога 2
+            .putBoolean(propCfgVibroLevel3, GO.propVibroLevel3) // Вибрация порога 3
+            .putBoolean(propCfgSoundLevel1, GO.propSoundLevel1) // Звук порога 1
+            .putBoolean(propCfgSoundLevel2, GO.propSoundLevel2) // Звук порога 2
+            .putBoolean(propCfgSoundLevel3, GO.propSoundLevel3) // Звук порога 3
+            .putInt(propCfgLevel1, GO.propLevel1) // Уровень порога 1
+            .putInt(propCfgLevel2, GO.propLevel2) // Уровень порога 2
+            .putInt(propCfgLevel3, GO.propLevel3) // Уровень порога 3
+            .putBoolean(propCfgStartSpectrometr, GO.propAutoStartSpectrometr) // Автозапуск спектрометра
+            .putInt(propCfgLedKvant, GO.propLedKvant) // Режим LED-индикации импульсов
+            .putInt(propCfgSoundKvant, GO.propSoundKvant) // Режим звуковой индикации импульсов
+            .putInt(propAquracy, GO.aqureValue) // Точность дозиметра
+            .putInt(propSampleTime, GO.sampleTime) // Время выборки АЦП
             .apply()
     }
 
+    /** Сохраняет настройки приложения из `GO` в `device.properties`, не записывая настройки прибора. */
     fun saveAppConfigToPreferences() {
-        /* Сохраняем MAC адрес если корректный формат */
-        val norm = GO.textMACADR.text.toString().trim()
-        val macRegex = Regex("^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
-        if (norm.matches(macRegex) && norm.split(":").all { it.toInt(16) in 0..255 }) {
-            GO.LEMAC = GO.textMACADR.text.toString().uppercase()
-        } else {
-            Toast.makeText(GO.mainContext, mainContext.getString(R.string.mac_incorrect, norm), Toast.LENGTH_SHORT).show()
-        }
-        //Log.d("BluZ-BT", "Reject chann: " + GO.rejectChann )
-        GO.PP.setPropInt(propCfgRejectCann, GO.rejectChann)                    // Сохраним количество не отображаемых каналов
-        GO.PP.setPropStr(propCfgADDRESS, GO.LEMAC)                             // Сохраним MAC адрес устройства
-        GO.PP.setPropInt(propCfgColorSpecterLin, GO.ColorLin)                  // Сохраним цвет линейного графика
-        GO.PP.setPropInt(propCfgColorSpecterLog, GO.ColorLog)                  // Сохраним цвет логарифмического графика
-        GO.PP.setPropInt(propCfgColorSpecterFone, GO.ColorFone)                // Сохраним цвет графика фона
-        GO.PP.setPropInt(propCfgColorSpecterFoneLg, GO.ColorFoneLg)            // Сохраним цвет логарифмического графика фона
-        GO.PP.setPropInt(propCfgColorSpecterLinGisto, GO.ColorLinGisto)        // Сохраним цвет линейного графика гистограммы
-        GO.PP.setPropInt(propCfgColorSpecterLogGisto, GO.ColorLogGisto)        // Сохраним цвет логарифмического графика  гистограммы
-        GO.PP.setPropInt(propCfgColorSpecterFoneGisto, GO.ColorFoneGisto)      // Сохраним цвет графика фона гистограммы
-        GO.PP.setPropInt(propCfgColorSpecterFoneLgGisto, GO.ColorFoneLgGisto)  // Сохраним цвет логарифмического графика фона гистограммы
-        GO.PP.setPropInt(propCfgColorDozimeter, GO.ColorDosimeter)             // Сохраним цвет дозиметра
-        GO.PP.setPropInt(propCfgColorDozimeterSMA, GO.ColorDosimeterSMA)       // Сохраним цвет дозиметра
-        GO.PP.setPropInt(propCfgSaveSpecterType, GO.saveSpecterType)
-        GO.PP.setPropInt(propCfgSMAWindow, GO.windowSMA)
-        GO.PP.setPropInt(propCfgSpectrGraphType, GO.specterGraphType)
-        GO.PP.setPropBoolean(propFullScrn, GO.fullScrn)                     // Полноэкранный режим
-        GO.PP.setPropInt(propSaveTrackType, GO.saveTrackType)               // Формат для сохранения трека
-        GO.PP.setPropInt(propLogLevel, GO.appLogLevel)                      // Включает запись логов приложения
-        GO.PP.setPropFloat(propXZoom, GO.xZoom)                             // Масштабирование по Y
-        GO.PP.setPropInt(propPaddingLeft, GO.paddingLeft)                   // Отступ слева
-        GO.PP.setPropInt(propPaddingRight, GO.paddingRight)                 // Отступ справа
-        GO.PP.setPropInt(propUnits, GO.unitsMess)                           // Единици измеения uR/h, uSv/h
-        GO.PP.setPropBoolean(propShowBatteryPercent, GO.showBatteryPercent) // Показывать заряд АКБ в процентах вместо вольт
-        GO.PP.setPropFloat(propHvSensitivity, GO.hvSensitivity)             // Чувствительность ВВ → масштаб спектра (для авто-калибровки)
-        GO.PP.setPropInt(propCompNoiseLevel, GO.compNoiseLevel)             // Последний рабочий компаратор (для авто-калибровки)
-        GO.PP.setPropInt(propDetector, GO.currentDetector.toInt())          // Детектор для энергокомпенсации
+        GO.PP.prop.edit()
+            .putInt(propCfgRejectCann, GO.rejectChann) // Пропуск начальных каналов
+            .putString(propCfgADDRESS, GO.LEMAC) // MAC выбранного прибора
+            .putInt(propCfgColorSpecterLin, GO.ColorLin) // Цвет линейного спектра
+            .putInt(propCfgColorSpecterLog, GO.ColorLog) // Цвет логарифмического спектра
+            .putInt(propCfgColorSpecterFone, GO.ColorFone) // Цвет фона спектра
+            .putInt(propCfgColorSpecterFoneLg, GO.ColorFoneLg) // Цвет фона логарифмического спектра
+            .putInt(propCfgColorSpecterLinGisto, GO.ColorLinGisto) // Цвет линейной гистограммы
+            .putInt(propCfgColorSpecterLogGisto, GO.ColorLogGisto) // Цвет логарифмической гистограммы
+            .putInt(propCfgColorSpecterFoneGisto, GO.ColorFoneGisto) // Цвет фона гистограммы
+            .putInt(propCfgColorSpecterFoneLgGisto, GO.ColorFoneLgGisto) // Цвет фона логарифмической гистограммы
+            .putInt(propCfgColorDozimeter, GO.ColorDosimeter) // Цвет дозиметра
+            .putInt(propCfgColorDozimeterSMA, GO.ColorDosimeterSMA) // Цвет сглаженного графика дозиметра
+            .putInt(propCfgSaveSpecterType, GO.saveSpecterType) // Формат сохранения спектра
+            .putInt(propCfgSMAWindow, GO.windowSMA) // Ширина SMA-сглаживания
+            .putInt(propCfgSpectrGraphType, GO.specterGraphType) // Тип графика спектра
+            .putBoolean(propFullScrn, GO.fullScrn) // Полноэкранный режим
+            .putInt(propSaveTrackType, GO.saveTrackType) // Формат сохранения трека
+            .putInt(propLogLevel, GO.appLogLevel) // Уровень логирования приложения
+            .putFloat(propXZoom, GO.xZoom) // Масштаб спектра
+            .putInt(propPaddingLeft, GO.paddingLeft) // Левый отступ
+            .putInt(propPaddingRight, GO.paddingRight) // Правый отступ
+            .putInt(propUnits, GO.unitsMess) // Единицы мощности дозы
+            .putBoolean(propShowBatteryPercent, GO.showBatteryPercent) // Заряд батареи в процентах
+            .putFloat(propHvSensitivity, GO.hvSensitivity) // Чувствительность ВВ для автокалибровки
+            .putInt(propCompNoiseLevel, GO.compNoiseLevel) // Последний рабочий уровень компаратора
+            .putInt(propDetector, GO.currentDetector.toInt()) // Выбранный детектор
+            .apply()
     }
 
+    /** Сохраняет настройки приложения и прибора; UI должен заранее перенести ввод в `GO`. */
     fun saveAllConfigToPreferences() {
         saveAppConfigToPreferences()
         saveDeviceConfigToPreferences()

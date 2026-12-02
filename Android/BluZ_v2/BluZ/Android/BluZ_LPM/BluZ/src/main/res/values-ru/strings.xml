@@ -34,6 +34,10 @@
     <string name="scan_found_done">Найдено: %1$d · поиск завершён</string>
     <string name="scan_none">Устройства BluZ не найдены</string>
     <string name="scan_restart">Повторить поиск</string>
+    <string name="scan_manual_mac">Ввести MAC вручную</string>
+    <string name="scan_manual_mac_title">Подключение по MAC</string>
+    <string name="scan_manual_mac_hint">AA:BB:CC:DD:EE:FF</string>
+    <string name="scan_manual_mac_use">Использовать MAC</string>
     <string name="scan_cd_ping">Подать сигнал на устройство</string>
     <string name="scan_toast_ping">Сигнал на %1$s</string>
     <string name="scan_toast_ping_connecting">Сигнал на %1$s…</string>
