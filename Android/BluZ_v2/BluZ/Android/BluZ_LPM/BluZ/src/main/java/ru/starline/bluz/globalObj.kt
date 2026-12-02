@@ -636,6 +636,11 @@ class globalObj {
     /** cps → мощность дозы в мкР/ч (округление до сотых); без коэффициента (`propCPS2UR == 0`) даёт 0. */
     fun cpsToMicroR(cps: Float): Float = round(cps * GO.propCPS2UR * 100f) / 100f
 
+    fun updateHistoryReadouts() {
+        bzHistIntegralValue?.text = String.format("%,d", PCounter.toLong()).replace(',', ' ')
+        bzHistAvgCpsValue?.text = "%.2f".format(cps)
+    }
+
     fun applyDoseReadouts() {
         val hasCoef = GO.propCPS2UR > 0f
         val doze = cpsToMicroR(GO.pulsePerSec.toFloat())
@@ -869,7 +874,6 @@ class globalObj {
      *    через [formatClock] с флагом `clockShowSecondsHist`
      *  - `bzRecClock` (нижний таймер на странице Spectrum) — время работы спектрометра
      *    (`spectrometerTime`) с флагом `clockShowSecondsSpec`
-     *  - `bzHistDuration` (на странице history) — то же что bzClockValue
      *  - `txtStat1` (legacy скрытый) — температура, RSSI, заряд АКБ (цвет по уровню)
      *  - `txtStat2` (legacy) — Total impulse + accuracy (3 sigma) + Avg
      *  - `txtCompMED` (legacy) — компенсированный МЭД, если активна MLEM-фильтрация
@@ -920,7 +924,6 @@ class globalObj {
         }
         bzRecClock?.text = formatClock(GO.spectrometerTime.toInt(), GO.clockShowSecondsSpec)
         bzHistDuration?.text = formatClock(GO.messTm.toInt(), GO.clockShowSecondsHist)
-
         /*
         *   Вывод первой строки статистики
         */

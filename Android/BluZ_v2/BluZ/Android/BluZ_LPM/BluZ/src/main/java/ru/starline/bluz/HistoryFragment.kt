@@ -11,6 +11,7 @@ import android.view.ViewTreeObserver
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.ImageButton
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
@@ -18,6 +19,9 @@ import androidx.fragment.app.Fragment
 class HistoryFragment : Fragment() {
 
     private var currentScaleX = 1f
+    private var historyDurationView: TextView? = null
+    private var historyIntegralView: TextView? = null
+    private var historyAverageView: TextView? = null
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -31,13 +35,18 @@ class HistoryFragment : Fragment() {
         // Phase D: register hero refs (nullable; null when fragment not visible)
         val CBDNL: CheckBox = view.findViewById(R.id.cbHistoryDNL)
         val CBSMA: CheckBox = view.findViewById(R.id.cbHistorySMA)
-        GO.bzHistDuration = view.findViewById(R.id.bzHistDuration)
-        GO.bzHistIntegralValue = view.findViewById(R.id.bzHistIntegralValue)
-        GO.bzHistAvgCpsValue = view.findViewById(R.id.bzHistAvgCpsValue)
-        GO.bzHistDuration?.setOnClickListener {
+        historyDurationView = view.findViewById(R.id.bzHistDuration)
+        historyIntegralView = view.findViewById(R.id.bzHistIntegralValue)
+        historyAverageView = view.findViewById(R.id.bzHistAvgCpsValue)
+        GO.bzHistDuration = historyDurationView
+        GO.bzHistIntegralValue = historyIntegralView
+        GO.bzHistAvgCpsValue = historyAverageView
+        historyDurationView?.setOnClickListener {
             GO.clockShowSecondsHist = !GO.clockShowSecondsHist
             GO.showStatistics()
         }
+        GO.showStatistics()
+        GO.updateHistoryReadouts()
 
         GO.drawHISTORY.imgView = view.findViewById(R.id.historyView)
         GO.drawHistoryCURSOR.cursorView = view.findViewById(R.id.historyCursorView)
@@ -213,9 +222,12 @@ class HistoryFragment : Fragment() {
 
 
     override fun onDestroyView() {
-        GO.bzHistDuration = null
-        GO.bzHistIntegralValue = null
-        GO.bzHistAvgCpsValue = null
+        if (GO.bzHistDuration === historyDurationView) GO.bzHistDuration = null
+        if (GO.bzHistIntegralValue === historyIntegralView) GO.bzHistIntegralValue = null
+        if (GO.bzHistAvgCpsValue === historyAverageView) GO.bzHistAvgCpsValue = null
+        historyDurationView = null
+        historyIntegralView = null
+        historyAverageView = null
         GO.txtHistoryIsotop = null
         super.onDestroyView()
     }

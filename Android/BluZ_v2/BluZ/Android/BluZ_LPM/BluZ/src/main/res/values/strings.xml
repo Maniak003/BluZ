@@ -200,10 +200,12 @@
     <string name="log_toast_file_error">File create error</string>
     <string name="log_toast_hw_request">Request HW info</string>
     <string name="action_clear">Clear</string>
-    <string name="history_header">HISTORY · ACCUMULATED SPECTRUM</string>
-    <string name="history_stats">Statistics</string>
+    <string name="history_header">ALARM SPECTRUM</string>
+    <string name="history_device_stats">DEVICE STATISTICS</string>
+    <string name="history_duration_label">SINCE POWER-ON</string>
+    <string name="history_stats">TOTAL PULSES</string>
     <string name="history_unit_pulses">pulses</string>
-    <string name="history_avg_cps">AVG CPS</string>
+    <string name="history_avg_cps">AVG RATE</string>
     <string name="history_unit_pps">pulses/s</string>
     <string name="history_cd_clear">Clear</string>
     <string name="history_dlg_title">Delete event spectrum</string>
@@ -218,7 +220,7 @@
     <string name="spec_dose">DOSE</string>
     <string name="spec_swipe_to_spectrum">HISTORY · SWIPE RIGHT — SPECTRUM</string>
     <string name="spec_swipe_to_history"> SWIPE LEFT — VIEW HISTORY</string>
-    <string name="spec_integral">TOTAL</string>
+    <string name="spec_integral">TOTAL PULSES</string>
     <string name="action_add">Add</string>
     <string name="spec_dlg_enter_energy">Enter energy for channel %1$d, point: %2$d</string>
     <string name="spec_dlg_clear_title">Delete accumulated spectrum</string>

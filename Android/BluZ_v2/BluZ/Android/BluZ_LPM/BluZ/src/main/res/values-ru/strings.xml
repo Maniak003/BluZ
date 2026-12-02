@@ -169,10 +169,12 @@
     <string name="log_toast_file_error">Ошибка создания файла</string>
     <string name="log_toast_hw_request">Запрос информации об устройстве</string>
     <string name="action_clear">Очистить</string>
-    <string name="history_header">ИСТОРИЯ · НАКОПЛЕННЫЙ СПЕКТР</string>
-    <string name="history_stats">Статистика</string>
+    <string name="history_header">ТРЕВОЖНЫЙ СПЕКТР</string>
+    <string name="history_device_stats">СТАТИСТИКА ПРИБОРА</string>
+    <string name="history_duration_label">С ВКЛЮЧЕНИЯ</string>
+    <string name="history_stats">ВСЕГО ИМПУЛЬСОВ</string>
     <string name="history_unit_pulses">имп</string>
-    <string name="history_avg_cps">СР. CPS</string>
+    <string name="history_avg_cps">СР. СЧЕТ</string>
     <string name="history_unit_pps">имп/с</string>
     <string name="history_cd_clear">Очистить</string>
     <string name="history_dlg_title">Удаление спектра событий</string>
@@ -187,7 +189,7 @@
     <string name="spec_dose">ДОЗА</string>
     <string name="spec_swipe_to_spectrum">ИСТОРИЯ · СВАЙП ВПРАВО — СПЕКТР</string>
     <string name="spec_swipe_to_history"> СВАЙП ВЛЕВО — ПРОСМОТР ИСТОРИИ</string>
-    <string name="spec_integral">ИНТЕГРАЛ</string>
+    <string name="spec_integral">ВСЕГО ИМП.</string>
     <string name="action_add">Добавить</string>
     <string name="spec_dlg_enter_energy">Энергия для канала %1$d, точка: %2$d</string>
     <string name="spec_dlg_clear_title">Удаление набранного спектра</string>

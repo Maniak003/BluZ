@@ -25,11 +25,21 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/history_header"
+            android:text="@string/history_device_stats"
             android:textColor="@color/bz_text_muted"
-            android:textSize="11sp"
+            android:textSize="9sp"
             android:textStyle="bold"
-            android:letterSpacing="0.12"
+            android:letterSpacing="0.08"
+            android:fontFamily="@font/bz_inter_bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/history_duration_label"
+            android:textColor="@color/bz_text_muted"
+            android:textSize="9sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.08"
             android:fontFamily="@font/bz_inter_bold" />
 
         <TextView
@@ -147,6 +157,21 @@
         </LinearLayout>
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/historySpectrumTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="18dp"
+        android:layout_marginTop="4dp"
+        android:text="@string/history_header"
+        android:textColor="@color/bz_text_muted"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        android:letterSpacing="0.08"
+        android:fontFamily="@font/bz_inter_bold"
+        app:layout_constraintTop_toBottomOf="@id/histHero"
+        app:layout_constraintStart_toStartOf="parent" />
+
     <!-- Chart card -->
     <FrameLayout
         android:id="@+id/histChartCard"
@@ -159,7 +184,7 @@
         app:layout_constraintBottom_toTopOf="@id/histActions"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/histHero">
+        app:layout_constraintTop_toBottomOf="@id/historySpectrumTitle">
 
         <ImageView
             android:id="@+id/historyView"

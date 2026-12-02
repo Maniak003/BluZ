@@ -767,9 +767,7 @@ public class MainActivity : FragmentActivity() {
 
         GO.showStatistics()
 
-        /* Phase D: history hero readouts */
-        GO.bzHistIntegralValue?.text = String.format("%,d", frame.totalPulses.toLong()).replace(',', ' ')
-        GO.bzHistAvgCpsValue?.text = "%.2f".format(frame.avgCps)
+        GO.updateHistoryReadouts()
 
         GO.applyDoseReadouts()
 

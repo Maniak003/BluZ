@@ -60,6 +60,8 @@ import kotlin.math.abs
 class SpectrumFragment : Fragment() {
 
     private var currentScaleX = 1f
+    private var bottomHistoryIntegralView: TextView? = null
+    private var bottomHistoryAverageView: TextView? = null
     private lateinit var btnCalibrate: Button
     private lateinit var btnConfirmCalibrate: Button
 
@@ -427,9 +429,10 @@ class SpectrumFragment : Fragment() {
         GO.bzTotalSpectrPulses = null
         GO.bzRecClock = null
         GO.bzRecLabel = null
-        GO.bzHistDuration = null
-        GO.bzHistIntegralValue = null
-        GO.bzHistAvgCpsValue = null
+        if (GO.bzHistIntegralValue === bottomHistoryIntegralView) GO.bzHistIntegralValue = null
+        if (GO.bzHistAvgCpsValue === bottomHistoryAverageView) GO.bzHistAvgCpsValue = null
+        bottomHistoryIntegralView = null
+        bottomHistoryAverageView = null
         GO.txtIsotopInfo = null
         GO.bzSpecSubtitle = null
         GO.bzSpecPageIsHistory = false
@@ -480,9 +483,11 @@ class SpectrumFragment : Fragment() {
                 }
                 GO.showStatistics()
             } else {
-                GO.bzHistDuration = null  // удалён из layout — таймер теперь в верхнем статусбаре
-                GO.bzHistIntegralValue = v.findViewById(R.id.bzHistIntegralValue)
-                GO.bzHistAvgCpsValue = v.findViewById(R.id.bzHistAvgCpsValue)
+                bottomHistoryIntegralView = v.findViewById(R.id.bzHistIntegralValue)
+                bottomHistoryAverageView = v.findViewById(R.id.bzHistAvgCpsValue)
+                GO.bzHistIntegralValue = bottomHistoryIntegralView
+                GO.bzHistAvgCpsValue = bottomHistoryAverageView
+                GO.updateHistoryReadouts()
 
                 val btnLoad: Button = v.findViewById(R.id.buttonLoadHistory)
                 val btnClear: ImageButton = v.findViewById(R.id.buttonClearHistory)
