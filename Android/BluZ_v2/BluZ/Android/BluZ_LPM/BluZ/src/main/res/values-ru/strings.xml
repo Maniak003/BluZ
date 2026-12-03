@@ -269,8 +269,8 @@
     <string name="historyRequest">Запрос истории</string>
     <string name="hintDnl4096">DNL работает только при 4096 каналах</string>
     <string name="writeToDevice">Записать</string>
-    <string name="textSaveSetup">Сохранить</string>
-    <string name="textRestoreSetup">Восст.</string>
+    <string name="textSaveSetup">Экспорт</string>
+    <string name="textRestoreSetup">Импорт</string>
     <string name="textFind">Найти</string>
     <string name="textClearLog">Очистить</string>
     <string name="stopRec">Стоп</string>
