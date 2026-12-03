@@ -2,12 +2,12 @@ package ru.starline.bluz
 
 import android.util.Log
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import ru.starline.bluz.GO
@@ -81,10 +81,8 @@ import kotlin.math.roundToInt
  *  - `cmd_find_device` (6u) — звук/вибро на приборе. Шлём перед каждым
  *    [UserPrompt] чтобы привлечь внимание пользователя.
  *
- * Подтверждение применения настроек делается через read-back: после `cmd_setup`
- * ждём фрейм с `frame.hw.hVoltage == target` (или `frame.hw.comparator == target`)
- * с retry (5 сек → повторный `cmd_setup` → 10 сек). См. [writeAndConfirmHv],
- * [writeAndConfirmComp].
+ * После `cmd_setup` ждём следующий подходящий фрейм; при отсутствии ответа
+ * автокалибровка завершается с ошибкой.
  *
  * ## ВВ работает «наоборот»
  *
@@ -358,9 +356,9 @@ class AutoCalibrationController(
      * Side effects:
      *  - Перезаписывает `GO.propHVoltage` / `GO.propComparator` / `GO.propCoef{1024|2048|4096}*`
      *    (в зависимости от текущего разрешения)
-    *  - Сохраняет все параметры в SharedPreferences через `GO.saveAllConfigToPreferences()`
-     *  - Отправляет `cmd_setup` в прибор через `sendFullConfigToDevice()`
-     *  - Обновляет `_state` на `Phase.APPLYING` → `Phase.DONE`
+    *  - Отправляет `cmd_setup` и ждёт фрейм состояния прибора
+    *  - Сохраняет фактическую конфигурацию из ответа в SharedPreferences
+    *  - Обновляет `_state` на `Phase.APPLYING` → `Phase.DONE` или сообщает об ошибке
      *
      * Если pendingResult == null (фаза AWAITING_APPLY не достигнута) — функция выходит молча.
      */
@@ -376,8 +374,15 @@ class AutoCalibrationController(
             GO.propCoef4096C = pending.cC
             GO.propCoef4096D = pending.cD
             GO.propCoef4096E = pending.cE
-            GO.saveAllConfigToPreferences()
-            sendFullConfigToDevice()
+            try {
+                sendConfigAndAwaitResponse()
+            } catch (error: IllegalStateException) {
+                _state.value = _state.value.copy(
+                    phase = Phase.IDLE,
+                    failure = error.message
+                )
+                return@launch
+            }
             _state.value = _state.value.copy(phase = Phase.DONE,
                 message = GO.mainContext.getString(R.string.ac_done_calibrated), progressPercent = 100)
         }
@@ -391,7 +396,7 @@ class AutoCalibrationController(
      * простое `job?.cancel()` без эффекта.
      *
      * Применяется состояние прибора в момент отмены **не откатывается** — что было записано
-     * через `sendFullConfigToDevice()` до отмены, в приборе и останется. Пользователь может
+    * через `sendConfigAndAwaitResponse()` до отмены, в приборе и останется. Пользователь может
      * восстановить старые настройки через ручной ввод или повторный запуск.
      */
     fun cancel() {
@@ -779,9 +784,7 @@ class AutoCalibrationController(
                 progressPercent = (iter - 1) * 100 / MAX_COMP_ITERATIONS,
             )
             GO.propComparator = comp.toUShort()
-            if (!writeAndConfirmComp(comp)) {
-                Log.w("BluZ-AutoCalib", "Comp iter $iter: setup not confirmed, продолжаем")
-            }
+            sendConfigAndAwaitResponse()
             // Накопление по времени С АКТИВНЫМ ожиданием очистки буфера до старта.
             // Без источника естественный фон даёт единицы счётов/сек — по времени
             // надёжнее чем по импульсам (которых может не набраться за разумное время).
@@ -842,9 +845,7 @@ class AutoCalibrationController(
         val withSafety = (converged + baseStep).coerceAtMost(1023)
         Log.i("BluZ-AutoCalib", "Comp converged at $converged ($reason), +1 step → $withSafety")
         GO.propComparator = withSafety.toUShort()
-        if (!writeAndConfirmComp(withSafety)) {
-            Log.w("BluZ-AutoCalib", "Comp safety step: write not confirmed, продолжаем")
-        }
+        sendConfigAndAwaitResponse()
         return withSafety
     }
 
@@ -949,9 +950,7 @@ class AutoCalibrationController(
      *
      * Шаги:
      *  1. Обновляет `GO.propHVoltage`.
-     *  2. Вызывает [writeAndConfirmHv] для отправки и подтверждения; при таймауте
-     *     процедура **продолжается** — это позволяет пройти случай когда прибор не
-     *     отражает новое значение во фрейме (но физически применил).
+     *  2. Отправляет конфигурацию и ждёт фрейм; при отсутствии ответа процедура завершается с ошибкой.
      *  3. Пауза [HV_STABILIZE_MS] на стабилизацию SiPM.
      *  4. `cmd_clear_specter` + 500 мс — очистка буфера для чистого следующего накопления.
      *
@@ -960,91 +959,27 @@ class AutoCalibrationController(
     private suspend fun applyHvAndClearSpectrum(newHv: Int) {
         Log.i("BluZ-AutoCalib", "applyHvAndClearSpectrum: writing HV=$newHv")
         GO.propHVoltage = newHv.toUShort()
-        if (!writeAndConfirmHv(newHv)) {
-            Log.w("BluZ-AutoCalib", "HV=$newHv NOT confirmed after retry — продолжаем без подтверждения")
-        }
+        sendConfigAndAwaitResponse()
         delay(HV_STABILIZE_MS)
         GO.BTT.sendCommand(1u)
         delay(500L)
     }
 
-    /**
-     * Отправляет полный конфиг (`cmd_setup`) и подтверждает применение ВВ через
-     * read-back BLE-фрейма с retry.
-     *
-     *  1. `sendFullConfigToDevice()` → `cmd_setup` (0u).
-     *  2. Ждём до 5 сек фрейм где `frame.hw.hVoltage == target`.
-     *  3. Если не дождались — **повторяем** `cmd_setup` и ждём ещё 10 сек.
-     *
-     * Read-back через сам BLE-фрейм (а не отдельную команду чтения) — прибор сам
-     * периодически шлёт состояние своей конфигурации, мы просто его читаем.
-     *
-     * @return `true` если значение подтверждено прибором (хотя бы со второй попытки),
-     *         `false` иначе. Возврат `false` не означает что прибор не применил
-     *         значение — возможно прошивка просто не обновила поле во фрейме.
-     */
-    private suspend fun writeAndConfirmHv(target: Int): Boolean {
-        sendFullConfigToDevice()
-        if (waitForHvFrame(target, 5_000L)) {
-            Log.i("BluZ-AutoCalib", "HV=$target confirmed by device")
-            return true
-        }
-        Log.w("BluZ-AutoCalib", "HV=$target not confirmed within 5s, retrying cmd_setup…")
-        sendFullConfigToDevice()
-        if (waitForHvFrame(target, 10_000L)) {
-            Log.i("BluZ-AutoCalib", "HV=$target confirmed after retry")
-            return true
-        }
-        return false
-    }
-
-    /**
-     * Подписывается на поток BLE-фреймов и ждёт первого с `hw.hVoltage == target`.
-     *
-     * @return `true` если за [timeoutMs] миллисекунд пришёл нужный фрейм, `false` иначе.
-     *
-     * Реализована как `kotlinx.coroutines.withTimeoutOrNull` + бесконечный `while (true)`
-     * с `deviceFrames.first()` — корутина кооперативно прерывается по таймауту.
-     */
-    private suspend fun waitForHvFrame(target: Int, timeoutMs: Long): Boolean =
-        kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
-            while (true) {
-                val frame = GO.BTT.deviceFrames.first()
-                if (frame.hw.hVoltage.toInt() == target) return@withTimeoutOrNull true
+    /** Sends once and fails if no response is received. */
+    private suspend fun sendConfigAndAwaitResponse() {
+        val result = CompletableDeferred<Boolean>()
+        val request = GO.BTT.sendConfig(
+            onResponse = { result.complete(true) },
+            onFailure = { result.complete(false) }
+        )
+        try {
+            if (!result.await()) {
+                throw IllegalStateException(GO.mainContext.getString(R.string.ac_err_config_write))
             }
-            @Suppress("UNREACHABLE_CODE") false
-        } ?: false
-
-    /**
-     * Аналог [writeAndConfirmHv] для компаратора.
-     *
-     * Семантика идентична: `cmd_setup` → ждём 5 сек подтверждение → если нет, повторяем
-     * `cmd_setup` → ждём 10 сек. Возврат `false` не блокирует процедуру.
-     */
-    private suspend fun writeAndConfirmComp(target: Int): Boolean {
-        sendFullConfigToDevice()
-        if (waitForCompFrame(target, 5_000L)) {
-            Log.i("BluZ-AutoCalib", "Comp=$target confirmed by device")
-            return true
+        } finally {
+            request.cancel()
         }
-        Log.w("BluZ-AutoCalib", "Comp=$target not confirmed within 5s, retrying cmd_setup…")
-        sendFullConfigToDevice()
-        if (waitForCompFrame(target, 10_000L)) {
-            Log.i("BluZ-AutoCalib", "Comp=$target confirmed after retry")
-            return true
-        }
-        return false
     }
-
-    /** Аналог [waitForHvFrame] для поля `frame.hw.comparator`. */
-    private suspend fun waitForCompFrame(target: Int, timeoutMs: Long): Boolean =
-        kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
-            while (true) {
-                val frame = GO.BTT.deviceFrames.first()
-                if (frame.hw.comparator.toInt() == target) return@withTimeoutOrNull true
-            }
-            @Suppress("UNREACHABLE_CODE") false
-        } ?: false
 
     /**
      * Поиск опорного пика 609 кэВ **справа налево** с двойным критерием:
@@ -1204,7 +1139,6 @@ class AutoCalibrationController(
         return GO.drawSPECTER.spectrData.copyOf(channels)
     }
 
-
-    /** Шлёт `cmd_setup` с полным конфигом из `GO.prop*` — прошивка применяет его без перезагрузки. */
-    private fun sendFullConfigToDevice() = GO.BTT.sendConfig()
 }
+
+

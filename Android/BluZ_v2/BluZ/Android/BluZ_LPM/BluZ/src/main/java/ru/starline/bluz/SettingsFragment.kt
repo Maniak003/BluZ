@@ -566,7 +566,22 @@ class SettingsFragment : Fragment() {
             GO.aqureValue = (GO.aqureEdit.text.toString().trim().toIntOrNull() ?: 0).coerceIn(0, 65535)
             GO.sampleTime = (GO.sampleTimeEdit.text.toString().trim().toIntOrNull() ?: 0).coerceIn(0, 7)
 
-            GO.BTT.sendConfig()
+            val controls = deviceSettingViews + listOf(GO.btnWriteToDevice) + deviceActionButtons
+            setControlsEnabled(controls, enabled = false)
+            GO.BTT.sendConfig(
+                onResponse = {
+                    context?.let {
+                        Toast.makeText(it, R.string.settings_toast_write_response, Toast.LENGTH_SHORT).show()
+                    }
+                    if (view != null) setControlsEnabled(controls, enabled = GO.deviceReady)
+                },
+                onFailure = {
+                    context?.let {
+                        Toast.makeText(it, R.string.settings_toast_write_timeout, Toast.LENGTH_SHORT).show()
+                    }
+                    if (view != null) setControlsEnabled(controls, enabled = GO.deviceReady)
+                }
+            )
         }
 
         rbLine = view.findViewById(R.id.RBLin)

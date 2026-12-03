@@ -54,7 +54,7 @@ import kotlin.math.round
  *  - Ссылки на [BluetoothInterface], БД-DAO, MapKit-карту
  *  - Все измерения с прибора ([cps], [tempMC], [battLevel], [PCounter], [messTm], etc)
  *  - `prop*`-поля (то, что пользователь хочет — настройки в SharedPreferences `device.properties`)
- *  - `HW*`-поля (то, что прибор сейчас имеет — копируется из [DeviceFrame.hw])
+ *  - `HW*`-поля (то, что прибор сейчас имеет — копируется из [DeviceFrame.hardwareConfig])
  *  - Ссылки на View (lateinit для долгоживущих в Activity, nullable для view внутри фрагментов)
  *  - Палитру [radClrs] для отрисовки треков на карте
  *  - Справочник изотопов через [loadIsotop]
@@ -66,7 +66,7 @@ import kotlin.math.round
  *    привязываются в `onViewCreated`, обнуляются в `onDestroyView`
  *  - View-ссылки в Activity (`txtStat1`, `bzCpsValue`) — `lateinit var TextView`, не сбрасываются
  *  - Числовые поля (`cps`, `tempMC`, etc) — обычные, не сбрасываются между фрагментами
- *  - `prop*` ↔ `HW*` синхронизируются через [readConfigFormDevice] (HW→prop) и
+ *  - `prop*` ↔ `HW*` синхронизируются через [copyHardwareConfigToAppSettings] (HW→prop) и
  *    [SettingsFragment] Save+Write (prop → прибор)
  *
  * Создан 27 июня 2024 автором приложения. Текущий объём ~1100 строк.
@@ -176,6 +176,7 @@ class globalObj {
     public lateinit var btnSpecterSS: ImageButton
     public var btnSpecterSSisInit: Boolean = false
     public var specterRunning: Boolean = false          // true = идёт запись спектра (иконка стоп, фон red)
+    public var lastFrameType: Int = 0
     public lateinit var buttonAlarmOff: Button          // Кнопка включения/выключения тревоги.
     public lateinit var btnWriteToDevice: Button
     public lateinit var mapView: MapView
@@ -1054,11 +1055,11 @@ class globalObj {
     *   Чтение параметров прибора в закладку Setup
     */
     /**
-     * Переносит значения, пришедшие из прибора (`HW*`-поля), в локальные `prop*`-поля.
+    * Копирует текущий аппаратный конфиг из `HW*` в настройки приложения `prop*`.
      *
-     * `HW*`-поля копируются в [MainActivity.applyFrameToState] из каждого `HardwareConfig`.
+    * `HW*`-поля копируются из [HardwareConfig] каждого принятого фрейма.
      */
-    fun readConfigFormDevice() {
+    fun copyHardwareConfigToAppSettings() {
         if (GO.HWpropLedKvant) {
             if (HWpropLed10) {
                GO.propLedKvant = 2
@@ -1111,11 +1112,68 @@ class globalObj {
         /* Текущее разрешение спектрометра */
         GO.spectrResolution = GO.HWspectrResolution
     }
+
+    /** Applies the cached hardware configuration to app settings and preferences. */
+    fun applyCurrentHardwareConfigSnapshot() {
+        copyHardwareConfigToAppSettings()
+        saveHardwareConfigToPreferences()
+        enrgCalc.init(
+            propCoef4096A,
+            propCoef4096B,
+            propCoef4096C,
+            propCoef4096D,
+            propCoef4096E,
+            spectrResolution
+        )
+        loadIsotop()
+        updateSpecSubtitle()
+        deviceConfigUpdates.tryEmit(Unit)
+    }
+
+    /** Updates the cached hardware configuration and spectrum-resolution metadata only. */
+    fun updateHardwareConfigSnapshot(config: HardwareConfig, frameType: Int) {
+        HWpropLedKvant = config.ledKvant
+        HWpropSoundKvant = config.soundKvant
+        HWpropSoundLevel1 = config.soundLevel1
+        HWpropSoundLevel2 = config.soundLevel2
+        HWpropSoundLevel3 = config.soundLevel3
+        HWpropVibroLevel1 = config.vibroLevel1
+        HWpropVibroLevel2 = config.vibroLevel2
+        HWpropVibroLevel3 = config.vibroLevel3
+        HWpropAutoStartSpectrometr = config.autoStartSpectrometer
+        HWpropClick10 = config.click10
+        HWpropLed10 = config.led10
+        HWpropLevel1 = config.level1
+        HWpropLevel2 = config.level2
+        HWpropLevel3 = config.level3
+        HWpropCPS2UR = config.cps2ur
+        HWpropHVoltage = config.hVoltage
+        HWpropComparator = config.comparator
+        HWpropHVTempCoef = config.hvTempCoef
+        HWCoef4096A = config.coef4096A
+        HWCoef4096B = config.coef4096B
+        HWCoef4096C = config.coef4096C
+        HWCoef4096D = config.coef4096D
+        HWCoef4096E = config.coef4096E
+        HWAqureValue = config.acquireValue
+        HWSampleTime = config.sampleTime
+        spectrometerTime = config.spectrometerTime
+        spectrometerPulse = config.spectrometerPulse
+
+        when (frameType) {
+            1 -> { specterType = 0; drawSPECTER.ResolutionSpectr = 1024; HWspectrResolution = 0 }
+            2 -> { specterType = 1; drawSPECTER.ResolutionSpectr = 2048; HWspectrResolution = 1 }
+            3 -> { specterType = 2; drawSPECTER.ResolutionSpectr = 4096; HWspectrResolution = 2 }
+            4 -> { specterType = 0; drawHISTORY.ResolutionHistory = 1024; HWspectrResolution = 0 }
+            5 -> { specterType = 1; drawHISTORY.ResolutionHistory = 2048; HWspectrResolution = 1 }
+            6 -> { specterType = 2; drawHISTORY.ResolutionHistory = 4096; HWspectrResolution = 2 }
+        }
+    }
     /**
      * Сохраняет только настройки прибора из `GO.prop*` в `device.properties`.
      * Вызывается после чтения конфигурации прибора и при записи всех настроек.
      */
-    fun saveDeviceConfigToPreferences() {
+    fun saveHardwareConfigToPreferences() {
         GO.PP.prop.edit()
             .putInt(propCfgResolution, GO.spectrResolution) // Разрешение спектра
             .putInt(propCfgComparator, GO.propComparator.toInt()) // Порог компаратора
@@ -1177,7 +1235,7 @@ class globalObj {
     /** Сохраняет настройки приложения и прибора; UI должен заранее перенести ввод в `GO`. */
     fun saveAllConfigToPreferences() {
         saveAppConfigToPreferences()
-        saveDeviceConfigToPreferences()
+        saveHardwareConfigToPreferences()
     }
 
     fun initializeBluetoothInterface() {

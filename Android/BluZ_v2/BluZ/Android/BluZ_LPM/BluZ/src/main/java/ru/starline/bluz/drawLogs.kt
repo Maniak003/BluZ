@@ -36,7 +36,7 @@ import java.util.Locale
  * Фильтрация — уровень показа задаётся [globalObj.appLogLevel] (0..5).
  *
  * **Hardware log** ([updateLogs]) — 50 последних событий прибора (массив [logData]).
- * Заполняется в [MainActivity.applyFrameToUi] из [DeviceFrame.logEntries]. Время
+ * Заполняется BluetoothInterface из [DeviceFrame.logEntries]. Время
  * записи вычисляется относительно [globalObj.messTm].
  */
 class drawLogs {

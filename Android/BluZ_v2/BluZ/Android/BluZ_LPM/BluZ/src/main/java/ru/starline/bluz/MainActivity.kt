@@ -83,7 +83,7 @@ public var PI: Int = 0
  * **Ответственность:**
  *  - Инициализация и проверка разрешений (BLE, location, notifications)
  *  - Хостинг [androidx.viewpager2.widget.ViewPager2] с фрагментами через [NumberAdapter]
- *  - Подписка на [BluetoothInterface.deviceFrames] и [BluetoothInterface.status] —
+ *  - Подписка на [BluetoothInterface.frameApplied] и [BluetoothInterface.status] —
  *    рендеринг StatusStrip, dose-readouts, спектра, дозиметра, лога
  *  - Кастомная навигация (5 табов: Spectrum / Dose / Map / Settings / Exit) через
  *    [setupNavigation]
@@ -573,91 +573,14 @@ public class MainActivity : FragmentActivity() {
     // --- Device frame observer ---
 
     /**
-     * Подписывается на [BluetoothInterface.deviceFrames]. На каждый собранный фрейм:
-     *  1. [applyFrameToState] — копирует поля в [globalObj]
-     *  2. [applyFrameToUi] — обновляет UI (StatusStrip, hero, спектр, дозиметр, лог)
-     *
-     * suspend collect не пропускает фреймы — фреймы приходят примерно раз в секунду.
+    * Обновляет UI после применения кадра к [globalObj].
      */
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun observeDeviceFrames() {
         lifecycleScope.launch {
-            GO.BTT.deviceFrames.collect { frame ->
-                applyFrameToState(frame)
-                if (frame.initialConfiguration) {
-                    GO.readConfigFormDevice()
-                    GO.saveDeviceConfigToPreferences()
-                    GO.enrgCalc.init(GO.propCoef4096A, GO.propCoef4096B, GO.propCoef4096C, GO.propCoef4096D, GO.propCoef4096E, GO.spectrResolution)
-                    GO.loadIsotop()
-                    GO.updateSpecSubtitle()
-                    GO.deviceConfigUpdates.tryEmit(Unit)
-                }
-                applyFrameToUi(frame)
+            GO.BTT.frameApplied.collect {
+                applyFrameToUi()
             }
-        }
-    }
-
-    /** Copy data from frame into the global state object (GO). */
-    /**
-     * Раскладывает поля [DeviceFrame] в [globalObj] (`GO.*`).
-     *
-     * **Что копируется:**
-     *  - Базовые измерения: [GO.PCounter], [GO.pulsePerSec], [GO.cps], [GO.cpsAVG] (накапливается),
-     *    [GO.messTm], [GO.tempMC], [GO.battLevel], [GO.overloadFlag]
-     *  - `HardwareConfig` → все `GO.HW*` поля (LED/звук/вибро, пороги, коэффициенты полинома,
-     *    ВВ, компаратор, время спектрометра)
-     *  - Состояние спектрометра ([GO.specterRunning]) — бит «спектрометр запущен» из заголовка frame
-     *  - [GO.specterType] и [drawSpecter.ResolutionSpectr] / [drawHistory.ResolutionHistory]
-     *    подгоняются под [frame.frameType]
-     */
-    private fun applyFrameToState(frame: DeviceFrame) {
-        GO.PCounter      = frame.totalPulses
-        GO.pulsePerSec   = frame.pulsesPerSec
-        GO.cps           = frame.avgCps
-        GO.cpsAVG       += frame.pulsesPerSec.toFloat()
-        GO.cpsIntervalCount++
-        GO.messTm        = frame.measurementTime
-        GO.tempMC        = frame.temperature
-        GO.battLevel     = frame.batteryVoltage
-        GO.overloadFlag  = frame.overload
-
-        val hw = frame.hw
-        GO.HWpropLedKvant          = hw.ledKvant
-        GO.HWpropSoundKvant        = hw.soundKvant
-        GO.HWpropSoundLevel1       = hw.soundLevel1
-        GO.HWpropSoundLevel2       = hw.soundLevel2
-        GO.HWpropSoundLevel3       = hw.soundLevel3
-        GO.HWpropVibroLevel1       = hw.vibroLevel1
-        GO.HWpropVibroLevel2       = hw.vibroLevel2
-        GO.HWpropVibroLevel3       = hw.vibroLevel3
-        GO.HWpropAutoStartSpectrometr = hw.autoStartSpectrometer
-        GO.HWpropClick10           = hw.click10
-        GO.HWpropLed10             = hw.led10
-        GO.HWpropLevel1            = hw.level1
-        GO.HWpropLevel2            = hw.level2
-        GO.HWpropLevel3            = hw.level3
-        GO.HWpropCPS2UR            = hw.cps2ur
-        GO.HWpropHVoltage          = hw.hVoltage
-        GO.HWpropComparator        = hw.comparator
-        GO.HWpropHVTempCoef       = hw.hvTempCoef
-        GO.HWCoef4096A             = hw.coef4096A
-        GO.HWCoef4096B             = hw.coef4096B
-        GO.HWCoef4096C             = hw.coef4096C
-        GO.HWCoef4096D             = hw.coef4096D
-        GO.HWCoef4096E             = hw.coef4096E
-        GO.HWAqureValue            = hw.acquireValue
-        GO.HWSampleTime            = hw.sampleTime
-        GO.spectrometerTime        = hw.spectrometerTime
-        GO.spectrometerPulse       = hw.spectrometerPulse
-
-        /* Spectrum resolution metadata */
-        when (frame.frameType) {
-            1 -> { GO.specterType = 0; GO.drawSPECTER.ResolutionSpectr = 1024; GO.HWspectrResolution = 0 }
-            2 -> { GO.specterType = 1; GO.drawSPECTER.ResolutionSpectr = 2048; GO.HWspectrResolution = 1 }
-            3 -> { GO.specterType = 2; GO.drawSPECTER.ResolutionSpectr = 4096; GO.HWspectrResolution = 2 }
-            4 -> { GO.specterType = 0; GO.drawHISTORY.ResolutionHistory = 1024; GO.HWspectrResolution = 0 }
-            5 -> { GO.specterType = 1; GO.drawHISTORY.ResolutionHistory = 2048; GO.HWspectrResolution = 1 }
-            6 -> { GO.specterType = 2; GO.drawHISTORY.ResolutionHistory = 4096; GO.HWspectrResolution = 2 }
         }
     }
 
@@ -717,7 +640,7 @@ public class MainActivity : FragmentActivity() {
     }
 
     /**
-     * Обновляет UI на основе пришедшего [DeviceFrame]. **Должен вызываться на главном потоке.**
+    * Обновляет UI из [globalObj]. **Должен вызываться на главном потоке.**
      *
      * **Что делает:**
      *  1. Тинтит BT-индикатор зелёным (good data)
@@ -726,15 +649,13 @@ public class MainActivity : FragmentActivity() {
      *  4. [globalObj.showStatistics] — часы, общая статистика, RSSI
      *  5. History hero (integral + avg CPS)
      *  6. [applyDoseReadouts] — все dose-readouts с pill уровня
-     *  7. [recordTrackPoint] при активной записи трека
-     *  8. Передаёт `dosimeterData` в `drawDOZIMETER` и `historyData` в `drawHISTORY`
-     *  9. Передаёт `spectrumData` в `drawSPECTER` (если есть) + обновляет специтр-кнопку
-     * 10. Передаёт `logEntries` в `drawLOG`
+    *  7. Перерисовывает дозиметр, журнал и полученный спектр или историю
+    *  8. [recordTrackPoint] при активной записи трека
      *
-     * Вызывается из подписчика [BluetoothInterface.deviceFrames] в [observeDeviceFrames].
+    * Вызывается из подписчика [BluetoothInterface.frameApplied] в [observeDeviceFrames].
      */
     @RequiresApi(Build.VERSION_CODES.Q)
-    private suspend fun applyFrameToUi(frame: DeviceFrame) {
+    private suspend fun applyFrameToUi() {
         /* Mark indicator green on good data — new pill */
         val tint = ContextCompat.getColor(this, R.color.bz_bt_on)
         GO.bzBtDot.backgroundTintList = ColorStateList.valueOf(tint)
@@ -747,21 +668,21 @@ public class MainActivity : FragmentActivity() {
         applySystemBarsForTheme()
 
         /* StatusStrip discrete values */
-        GO.bzCpsValue.text = frame.pulsesPerSec.toString()
+        GO.bzCpsValue.text = GO.pulsePerSec.toString()
         GO.bzCpsValue.setTextColor(
             ContextCompat.getColor(
                 this,
-                if (frame.overload) R.color.bz_danger else R.color.bz_accent
+                if (GO.overloadFlag) R.color.bz_danger else R.color.bz_accent
             )
         )
         GO.bzStatusStrip.setBackgroundColor(
             ContextCompat.getColor(
                 this,
-                if (frame.overload) R.color.bz_danger_soft else R.color.bz_surface
+                if (GO.overloadFlag) R.color.bz_danger_soft else R.color.bz_surface
             )
         )
-        GO.bzTempValue.text = "%d°C".format(Math.round(frame.temperature))
-        applyBatteryDisplay(frame.batteryVoltage)
+        GO.bzTempValue.text = "%d°C".format(Math.round(GO.tempMC))
+        applyBatteryDisplay(GO.battLevel)
         applyBtRssi()
 
         GO.showStatistics()
@@ -770,15 +691,7 @@ public class MainActivity : FragmentActivity() {
 
         GO.applyDoseReadouts()
 
-        /* Track recording */
-        if (GO.trackIsRecordeed && GO.currentTrck > 0) {
-            recordTrackPoint(frame)
-        }
-
         /* Dosimeter */
-        for (i in frame.dosimeterData.indices) {
-            GO.drawDOZIMETER.dozimeterData[i] = frame.dosimeterData[i]
-        }
         if (GO.initDOZ) {
             GO.drawDOZIMETER.Init()
             if (GO.drawDOZIMETER.dozVSize > 0 && GO.drawDOZIMETER.dozHSize > 0) {
@@ -788,16 +701,10 @@ public class MainActivity : FragmentActivity() {
         }
 
         /* Logs */
-        frame.logEntries.forEachIndexed { i, entry ->
-            GO.drawLOG.logData[i].tm = entry.timestamp
-            GO.drawLOG.logData[i].act = entry.action
-        }
         if (GO.drawLOG.logsDrawIsInit) GO.drawLOG.updateLogs()
 
         /* History spectrum */
-        frame.historyData?.let { histData ->
-            GO.drawHISTORY.historyData.fill(0.0)
-            histData.copyInto(GO.drawHISTORY.historyData)
+        if (GO.lastFrameType in 4..6) {
             if (GO.bzHistIntegralValue != null) {
                 GO.drawHISTORY.init()
                 if (GO.drawHISTORY.VSize > 0 && GO.drawHISTORY.HSize > 0) {
@@ -808,19 +715,18 @@ public class MainActivity : FragmentActivity() {
         }
 
         /* Live spectrum */
-        GO.specterRunning = frame.spectrometerRunning
         applySpecterButton()
-        frame.spectrumData?.let { specData ->
-            if (frame.initialConfiguration) {
-                GO.drawSPECTER.resetSpecter()
-                GO.drawSPECTER.firstCompare = true
-            }
-            specData.copyInto(GO.drawSPECTER.spectrData)
+        if (GO.lastFrameType in 1..3) {
             GO.drawSPECTER.init()
             if (GO.drawSPECTER.VSize > 0 && GO.drawSPECTER.HSize > 0) {
                 GO.drawSPECTER.clearSpecter()
                 GO.drawSPECTER.redrawSpecter(GO.specterType)
             }
+        }
+
+        /* Track recording */
+        if (GO.trackIsRecordeed && GO.currentTrck > 0) {
+            recordTrackPoint()
         }
     }
 
@@ -872,13 +778,14 @@ public class MainActivity : FragmentActivity() {
      * Записывает одну точку трека в БД при активной записи (`GO.trackIsRecordeed == true`).
      *
      * Координаты берёт из `GO.lastPointLoc` (обновляется в [ContinuousLocationManager]).
-     * CPS — из текущего фрейма (`frame.pulsesPerSec`). Магнитное поле здесь не пишется
+    * CPS — из текущего состояния прибора. Магнитное поле здесь не пишется
      * (магнитометр живёт в [BleMonitoringService], если приложение в foreground —
      * пишется `0.0`).
      *
      * Вызывается из [applyFrameToUi].
      */
-    private suspend fun recordTrackPoint(frame: DeviceFrame) {
+    private suspend fun recordTrackPoint() {
+        val cps = GO.pulsePerSec.toFloat()
         val location = getLastKnownLocation() ?: getFreshLocation()
         val detail = TrackDetail(
             trackId   = GO.currentTrck,
@@ -887,14 +794,14 @@ public class MainActivity : FragmentActivity() {
             accuracy  = location?.accuracy  ?: 0f,
             altitude  = location?.altitude  ?: 0.0,
             speed     = location?.speed     ?: 0f,
-            cps       = frame.pulsesPerSec.toFloat(),
+            cps       = cps,
             magnitude = 0.0,
             timestamp = System.currentTimeMillis() / 1000
         )
         GO.dao.insertPoint(detail)
 
         if (location != null) {
-            val dose = GO.cpsToMicroR(frame.pulsesPerSec.toFloat())
+            val dose = GO.cpsToMicroR(cps)
             val imp = when {
                 dose < GO.propLevel1 -> GO.impArr[0]
                 dose < GO.propLevel2 -> GO.impArr[15]

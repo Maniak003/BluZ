@@ -47,6 +47,8 @@
     <string name="settings_toast_cfg_timeout">Не удалось прочитать настройки (таймаут)</string>
     <string name="settings_toast_cfg_loaded">Настройки загружены с прибора</string>
     <string name="settings_toast_cfg_error">Ошибка чтения настроек: %1$s</string>
+    <string name="settings_toast_write_response">Настройки сохранены в приборе</string>
+    <string name="settings_toast_write_timeout">Прибор не ответил на сохранение настроек</string>
     <string name="batt_title">Калибровка АКБ</string>
     <string name="batt_voltage">Напряжение: %1$.2f В</string>
     <string name="batt_hint">введите измеренное</string>
@@ -281,6 +283,7 @@
     <string name="ac_cancelled_by_user">Отменено пользователем</string>
     <string name="ac_cancelled">Отменено</string>
     <string name="ac_writing">Запись в прибор…</string>
+    <string name="ac_err_config_write">Не удалось подтвердить настройки прибора.</string>
     <string name="ac_done_calibrated">Готово. Прибор откалиброван.</string>
     <string name="ac_done_apply_comp">Готово. Нажмите «Применить», чтобы записать новый компаратор.</string>
     <string name="ac_done_apply">Готово. Нажмите «Применить», чтобы записать в прибор.</string>

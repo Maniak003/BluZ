@@ -3,9 +3,7 @@ package ru.starline.bluz
 /**
  * Завершённый и проверенный BLE-фрейм от прибора BluZ.
  *
- * Собирается из MTU-чанков в [BluetoothInterface.processIncomingPacket], эмитится
- * в [BluetoothInterface.deviceFrames]. Подписчик ([MainActivity]) копирует поля в [globalObj]
- * через `applyFrameToState` и обновляет UI через `applyFrameToUi`.
+ * Собирается из MTU-чанков в BluetoothInterface и применяется к [globalObj].
  *
  * **Размер фрейма** зависит от [frameType] и разрешения спектра. Header — 58 байт,
  * далее dosimeterData (512 байт), log (250 байт), spectrum/history (resolution × 2 байт), CRC (2 байта).
@@ -14,6 +12,8 @@ package ru.starline.bluz
  *  - 0 = только дозиметр + лог
  *  - 1..3 = + spectrum 1024/2048/4096
  *  - 4..6 = + history 1024/2048/4096
+ * @property headerReceivedAtMs Время приёма заголовка в мс по монотонным часам SystemClock.elapsedRealtime().
+ * @property completedAtMs Время завершения приёма кадра в мс по монотонным часам SystemClock.elapsedRealtime().
  * @property totalPulses Всего импульсов с начала измерения (uint32).
  * @property pulsesPerSec Импульсов в последнюю секунду (uint32) — то, что подписчик кладёт в `GO.pulsePerSec`.
  * @property avgCps Скользящее среднее CPS (float, считается прошивкой).
@@ -25,11 +25,13 @@ package ru.starline.bluz
  * @property spectrumData Спектр (1024/2048/4096 каналов) для [frameType] 1..3, иначе null.
  * @property historyData Историчный спектр для [frameType] 4..6, иначе null.
  * @property spectrometerRunning Спектрометр запущен (бит 1 байта флагов заголовка).
- * @property hw Распарсенная [HardwareConfig] из шапки фрейма.
+ * @property hardwareConfig Распарсенная конфигурация прибора из шапки фрейма.
  * @property overload Флаг перегрузки прибора (превышен макс. предел измерения).
  */
 data class DeviceFrame(
     val frameType: Int,
+    val headerReceivedAtMs: Long,
+    val completedAtMs: Long,
     val totalPulses: UInt,
     val pulsesPerSec: UInt,
     val avgCps: Float,
@@ -41,7 +43,8 @@ data class DeviceFrame(
     val spectrumData: DoubleArray?,
     val historyData: DoubleArray?,
     val spectrometerRunning: Boolean,
-    val hw: HardwareConfig,
+    val inhibitAlarm: Boolean,
+    val hardwareConfig: HardwareConfig,
     val overload: Boolean,
     val initialConfiguration: Boolean = false
 )
@@ -57,7 +60,7 @@ data class DeviceFrame(
 data class LogEntry(val timestamp: UInt, val action: UByte)
 
 /**
- * Аппаратная конфигурация прибора, распакованная из шапки [DeviceFrame].
+ * Настройки прибора и параметры спектрометра, распакованные из шапки [DeviceFrame].
  *
  * Подписчик копирует все поля в `GO.HW*` ([globalObj]) — это то, что прибор сейчас имеет.
  * Поля `GO.prop*` — то, что хочет иметь пользователь (UI настройки), записываются в прибор

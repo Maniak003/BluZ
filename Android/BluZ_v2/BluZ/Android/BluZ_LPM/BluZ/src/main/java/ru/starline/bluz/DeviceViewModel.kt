@@ -17,7 +17,6 @@ data class DeviceUiState(
     val batteryVoltage: Float = 0f,
     val overload: Boolean = false,
     val frameType: Int = 0,
-    val hw: HardwareConfig? = null,
     val dosimeterData: DoubleArray = DoubleArray(512),
     val logEntries: List<LogEntry> = emptyList(),
     val spectrumData: DoubleArray? = null,
@@ -37,7 +36,6 @@ data class DeviceUiState(
                 batteryVoltage == other.batteryVoltage &&
                 overload == other.overload &&
                 frameType == other.frameType &&
-                hw == other.hw &&
                 dosimeterData.contentEquals(other.dosimeterData) &&
                 logEntries == other.logEntries &&
                 (spectrumData == null) == (other.spectrumData == null) &&
@@ -60,22 +58,28 @@ class DeviceViewModel : ViewModel() {
             }
         }
         viewModelScope.launch {
-            btt.deviceFrames.collect { frame ->
+            btt.frameApplied.collect {
+                val frameType = GO.lastFrameType
+                val channels = when (frameType) {
+                    1, 4 -> 1024
+                    2, 5 -> 2048
+                    3, 6 -> 4096
+                    else -> 0
+                }
                 _state.value = DeviceUiState(
                     bleStatus     = _state.value.bleStatus,
-                    totalPulses   = frame.totalPulses,
-                    pulsesPerSec  = frame.pulsesPerSec,
-                    avgCps        = frame.avgCps,
-                    measurementTime = frame.measurementTime,
-                    temperature   = frame.temperature,
-                    batteryVoltage = frame.batteryVoltage,
-                    overload      = frame.overload,
-                    frameType     = frame.frameType,
-                    hw            = frame.hw,
-                    dosimeterData = frame.dosimeterData,
-                    logEntries    = frame.logEntries,
-                    spectrumData  = frame.spectrumData,
-                    historyData   = frame.historyData,
+                    totalPulses   = GO.PCounter,
+                    pulsesPerSec  = GO.pulsePerSec,
+                    avgCps        = GO.cps,
+                    measurementTime = GO.messTm,
+                    temperature   = GO.tempMC,
+                    batteryVoltage = GO.battLevel,
+                    overload      = GO.overloadFlag,
+                    frameType     = frameType,
+                    dosimeterData = GO.drawDOZIMETER.dozimeterData.copyOf(),
+                    logEntries    = GO.drawLOG.logData.map { LogEntry(it.tm, it.act) },
+                    spectrumData  = if (frameType in 1..3) GO.drawSPECTER.spectrData.copyOf(channels) else null,
+                    historyData   = if (frameType in 4..6) GO.drawHISTORY.historyData.copyOf(channels) else null,
                 )
             }
         }

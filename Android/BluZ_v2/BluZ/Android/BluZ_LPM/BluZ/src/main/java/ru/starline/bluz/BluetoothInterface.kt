@@ -15,6 +15,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.text.TextUtils
 import android.util.Log
@@ -52,7 +54,7 @@ import kotlin.system.exitProcess
  *  - TX (write, отправка команд): `0000fe82-8e22-4541-9d4c-21edae82ed19`
  *
  * **Реактивные потоки:**
- *  - [deviceFrames]: [SharedFlow] — горячий поток собранных и проверенных фреймов
+ *  - [frameApplied]: [SharedFlow] — уведомление о применении фрейма к GO
  *  - [status]: [StateFlow] — текущее состояние подключения ([BleStatus])
  *
  * **Жизненный цикл соединения** (см. [initLeDevice]):
@@ -92,10 +94,25 @@ class BluetoothInterface {
     private val payloadSize: Int = MAX_MTU - 3
     private val SUPPORTED_PROTOCOL_MAJOR: UInt = 1u
     private val HW_INFO_TIMEOUT_MS: Long = 6000L
+    private val CONFIG_WRITE_CONFIRM_TIMEOUT_MS: Long = 7_000L
     /** Интервал автонотификации прибора в секундах, задаётся после рукопожатия (0 - выключено) */
     private val NOTIFICATION_INTERVAL_S: Int = 5
     private var writePending = false
     var connected: Boolean = false
+    private val callbackHandler = Handler(Looper.getMainLooper())
+    private val configWriteLock = Any()
+    private var pendingConfigWrite: PendingConfigWrite? = null
+
+    private data class PendingConfigWrite(
+        val onResponse: () -> Unit,
+        val onFailure: () -> Unit,
+        val timeout: Runnable,
+        var sentAtElapsedRealtimeMs: Long = 0L
+    )
+
+    class ConfigWriteRequest internal constructor(private val cancelAction: () -> Unit) {
+        fun cancel() = cancelAction()
+    }
 
     private val BLUETOOTH_LE_CCCD = java.util.UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
     private val BLUETOOTH_BLUZ_SERVICE = java.util.UUID.fromString("0000fe80-cc7a-482a-984a-7f2ed5b3e58f")
@@ -107,9 +124,8 @@ class BluetoothInterface {
     @OptIn(ExperimentalUnsignedTypes::class)
     var sendBuffer = UByteArray(255)
 
-    /** Emits a fully assembled and checksum-verified device data frame. */
-    private val _deviceFrames = MutableSharedFlow<DeviceFrame>(extraBufferCapacity = 4)
-    val deviceFrames: SharedFlow<DeviceFrame> = _deviceFrames
+    private val _frameApplied = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+    val frameApplied: SharedFlow<Unit> = _frameApplied
 
     /** BLE connection state observable by the UI layer. */
     private val _status = MutableStateFlow<BleStatus>(BleStatus.Disconnected)
@@ -381,6 +397,7 @@ class BluetoothInterface {
         /* Accumulation state for multi-MTU frames */
         private var idxArray: Int = 0
         private var numberMTU: Int = 0
+        private var frameHeaderReceivedAtMs: Long = 0L
         private var dataType: Int = 0
         private var checkSum: UShort = 0u
         private var spectrumResolution: Int = 1024
@@ -395,6 +412,7 @@ class BluetoothInterface {
         private var temperature: Float = 0f
         private var batteryVoltage: Float = 0f
         private var spectrometerRunning: Boolean = false
+        private var inhibitAlarm: Boolean = false
 
         @SuppressLint("MissingPermission")
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
@@ -541,7 +559,7 @@ class BluetoothInterface {
         @SuppressLint("MissingPermission")
         /**
          * Собирает многопакетный BLE-фрейм из MTU-чанков, проверяет CRC, парсит поля и
-         * эмитит [DeviceFrame] в [_deviceFrames].
+         * применяет данные [DeviceFrame] к GO и публикует событие [frameApplied].
          *
          * **Алгоритм:**
          *  1. Первый байт каждого MTU-пакета — порядковый номер (0 = старт нового фрейма)
@@ -552,12 +570,13 @@ class BluetoothInterface {
          *  4. Парсится header (58 байт), dosimeterData (512 байт), log (50×5 байт),
          *     spectrum/history (формат по байту 96, см. [SpectrumCodec])
          *  5. [decodeHardwareConfig] извлекает [HardwareConfig] из header'а
-         *  6. `_deviceFrames.tryEmit(frame)` или suspend-emit — на главном потоке
+         *  6. Обработка состояния и публикация фрейма на главном потоке
          *
          * **Восстановление от сбоев.** Если порядковый номер не совпадает с ожидаемым —
          * текущая сборка отбрасывается, ждём следующего пакета с номером 0.
          */
         private fun processIncomingPacket(data: ByteArray, gatt: BluetoothGatt) {
+            val packetReceivedAtElapsedRealtimeMs = SystemClock.elapsedRealtime()
             GO.drawLOG.appendAppLogs("onCharacteristicChanged", 5)
             if (hwState == HwInfoState.REJECTED) return
             /* First packet of a new frame starts with <B> (60, 66, 62) */
@@ -565,6 +584,7 @@ class BluetoothInterface {
                 && data[1].toUByte() == 66.toUByte()
                 && data[2].toUByte() == 62.toUByte()
             ) {
+                frameHeaderReceivedAtMs = packetReceivedAtElapsedRealtimeMs
                 dataType = data[3].toInt()
                 idxArray = 0
                 checkSum = 0u
@@ -593,9 +613,9 @@ class BluetoothInterface {
                 batteryVoltage = round(java.lang.Float.intBitsToFloat(
                     ByteBuffer.wrap(data, 30, 4).order(ByteOrder.LITTLE_ENDIAN).int) * 100) / 100
                 /* Флаги: бит 0 - запрет тревоги, бит 1 - спектрометр запущен */
-                GO.inhibitAlarm = (data[4].toUInt() and 1u) == 1u
+                inhibitAlarm = (data[4].toUInt() and 1u) == 1u
                 spectrometerRunning = (data[4].toUInt() and 2u) != 0u
-                if (GO.inhibitAlarm) {
+                if (inhibitAlarm) {
                     Log.d("BluZ-BT", "Alarm disable")
                 } else {
                     Log.d("BluZ-BT", "Alarm enable")
@@ -603,7 +623,9 @@ class BluetoothInterface {
                 Log.d("BluZ-BT", "Frame start: type=$dataType mtu=$numberMTU pulses=$totalPulses voltage=$batteryVoltage")
             }
 
-            if (numberMTU <= 0) return   // no valid frame start (bad size in header)
+            if (numberMTU <= 0) {
+                return   // no valid frame start (bad size in header)
+            }
             numberMTU--
             /* Copy payload bytes (skip 5-byte footer; skip last 7 bytes on the final MTU for checksum) */
             val endOfData = if (numberMTU == 0) data.size - 7 else data.size - 5
@@ -615,6 +637,7 @@ class BluetoothInterface {
             }
 
             if (numberMTU > 0) return   // wait for remaining MTU packets
+            val frameCompletedAtMs = SystemClock.elapsedRealtime()
 
             /* Verify checksum */
             val receivedCS = (data[242].toUByte().toUInt() or (data[243].toUByte().toUInt() shl 8)).toUShort()
@@ -632,10 +655,12 @@ class BluetoothInterface {
                 Log.d("BluZ-BT", "Frame ignored: hardware info not received yet")
                 return
             }
-            if (!firstFrameSeen && dataType !in 1..3) return
+            if (!firstFrameSeen && dataType !in 1..3) {
+                return
+            }
             gatt.readRemoteRssi()
             /* Decode hardware config from receiveData */
-            val hw = decodeHardwareConfig(receiveData)
+            val hardwareConfig = decodeHardwareConfig(receiveData)
             //Log.i("BluZ-BT", "Accuracy: ${hw.acquireValue}")
 
             /* Decode dosimeter histogram (512 uint16 values, offset 100 bytes) */
@@ -674,6 +699,8 @@ class BluetoothInterface {
             val initialConfiguration = !firstFrameSeen
             val frame = DeviceFrame(
                 frameType = dataType,
+                headerReceivedAtMs = frameHeaderReceivedAtMs,
+                completedAtMs = frameCompletedAtMs,
                 totalPulses = totalPulses,
                 pulsesPerSec = pulsesPerSec,
                 avgCps = avgCps,
@@ -685,14 +712,15 @@ class BluetoothInterface {
                 spectrumData = spectrumData,
                 historyData = historyData,
                 spectrometerRunning = spectrometerRunning,
-                hw = hw,
+                inhibitAlarm = inhibitAlarm,
+                hardwareConfig = hardwareConfig,
                 overload = overload,
                 initialConfiguration = initialConfiguration
             )
 
             firstFrameSeen = true
             GO.deviceReady = true
-            _deviceFrames.tryEmit(frame)
+            processDeviceFrame(frame)
         }
 
         @OptIn(ExperimentalUnsignedTypes::class)
@@ -705,7 +733,7 @@ class BluetoothInterface {
          * время и счётчик спектрометра.
          *
          * @param d Уже собранный буфер фрейма как [UByteArray].
-         * @return [HardwareConfig] для подстановки в [DeviceFrame.hw].
+         * @return [HardwareConfig] для подстановки в [DeviceFrame.hardwareConfig].
          */
         private fun decodeHardwareConfig(d: UByteArray): HardwareConfig {
             val flags0 = d[60].toUInt()
@@ -783,9 +811,9 @@ class BluetoothInterface {
      */
     @SuppressLint("MissingPermission")
     private fun writeNext() {
-        val data: ByteArray?
+        val chunk: ByteArray?
         synchronized(writeBuffer!!) {
-            data = if (writeBuffer!!.isNotEmpty()) {
+            chunk = if (writeBuffer!!.isNotEmpty()) {
                 writePending = true
                 writeBuffer!!.removeAt(0)
             } else {
@@ -793,7 +821,7 @@ class BluetoothInterface {
                 null
             }
         }
-        data?.let { writeChunk(it) }
+        chunk?.let { writeChunk(it) }
     }
 
     /** Шлёт один чанк; gatt и характеристика читаются один раз, т.к. destroyDevice() может обнулить gatt из другого потока. */
@@ -907,7 +935,133 @@ class BluetoothInterface {
         buf[65] = (GO.propHVTempCoef and 255).toUByte()
         buf[66] = ((GO.propHVTempCoef shr 8) and 255).toUByte()
 
-        sendCommand(0u)
+        sendPacket(0u, buf)
+    }
+
+    /** Sends the full configuration and reports exactly one subsequent complete frame or a timeout. */
+    fun sendConfig(
+        timeoutMs: Long = CONFIG_WRITE_CONFIRM_TIMEOUT_MS,
+        onResponse: () -> Unit,
+        onFailure: () -> Unit
+    ): ConfigWriteRequest {
+        if (!connected) {
+            callbackHandler.post { onFailure() }
+            return ConfigWriteRequest {}
+        }
+
+        lateinit var pending: PendingConfigWrite
+        val timeout = Runnable { failConfigWrite(pending) }
+        pending = PendingConfigWrite(onResponse, onFailure, timeout)
+        val armed = synchronized(configWriteLock) {
+            if (pendingConfigWrite != null) {
+                false
+            } else {
+                pendingConfigWrite = pending
+                callbackHandler.postDelayed(timeout, timeoutMs)
+                true
+            }
+        }
+        if (!armed) {
+            callbackHandler.post { onFailure() }
+            return ConfigWriteRequest {}
+        }
+
+        try {
+            sendConfig()
+            // Очередь GATT может задержать отправку: чужой кадр после этой метки может быть принят за ответ.
+            markConfigWriteSent(pending, timeoutMs)
+        } catch (error: Exception) {
+            Log.e("BluZ-BT", "Failed to send device configuration", error)
+            GO.drawLOG.appendAppLogs("Failed to send device configuration: ${error.message}", 0)
+            failConfigWrite(pending)
+        }
+        return ConfigWriteRequest { cancelConfigWrite(pending) }
+    }
+
+    private fun processDeviceFrame(frame: DeviceFrame) {
+        val pending = synchronized(configWriteLock) {
+            val pending = pendingConfigWrite ?: return@synchronized null
+            val sentAt = pending.sentAtElapsedRealtimeMs
+            if (sentAt == 0L || frame.headerReceivedAtMs < sentAt) {
+                null
+            } else {
+                pendingConfigWrite = null
+                callbackHandler.removeCallbacks(pending.timeout)
+                pending
+            }
+        }
+        callbackHandler.post {
+            GO.PCounter = frame.totalPulses
+            GO.pulsePerSec = frame.pulsesPerSec
+            GO.cps = frame.avgCps
+            GO.cpsAVG += frame.pulsesPerSec.toFloat()
+            GO.cpsIntervalCount++
+            GO.messTm = frame.measurementTime
+            GO.tempMC = frame.temperature
+            GO.battLevel = frame.batteryVoltage
+            GO.overloadFlag = frame.overload
+            GO.specterRunning = frame.spectrometerRunning
+            GO.inhibitAlarm = frame.inhibitAlarm
+            GO.lastFrameType = frame.frameType
+            GO.updateHardwareConfigSnapshot(frame.hardwareConfig, frame.frameType)
+            if (frame.initialConfiguration || pending != null) {
+                GO.applyCurrentHardwareConfigSnapshot()
+            }
+            frame.dosimeterData.copyInto(GO.drawDOZIMETER.dozimeterData)
+            frame.logEntries.forEachIndexed { index, entry ->
+                GO.drawLOG.logData[index].tm = entry.timestamp
+                GO.drawLOG.logData[index].act = entry.action
+            }
+            frame.historyData?.let { historyData ->
+                GO.drawHISTORY.historyData.fill(0.0)
+                historyData.copyInto(GO.drawHISTORY.historyData)
+            }
+            frame.spectrumData?.let { spectrumData ->
+                if (frame.initialConfiguration) {
+                    GO.drawSPECTER.resetSpecter()
+                    GO.drawSPECTER.firstCompare = true
+                }
+                spectrumData.copyInto(GO.drawSPECTER.spectrData)
+            }
+            if (pending != null) {
+                try {
+                    pending.onResponse()
+                } catch (error: Exception) {
+                    Log.e("BluZ-BT", "Configuration response callback failed", error)
+                    GO.drawLOG.appendAppLogs("Configuration response callback failed: ${error.message}", 0)
+                }
+            }
+            _frameApplied.tryEmit(Unit)
+        }
+    }
+
+    private fun failConfigWrite(pending: PendingConfigWrite) {
+        if (clearConfigWrite(pending)) callbackHandler.post { pending.onFailure() }
+    }
+
+    private fun cancelConfigWrite(pending: PendingConfigWrite) {
+        clearConfigWrite(pending)
+    }
+
+    private fun clearConfigWrite(pending: PendingConfigWrite): Boolean {
+        return synchronized(configWriteLock) {
+            if (pendingConfigWrite !== pending) {
+                false
+            } else {
+                pendingConfigWrite = null
+                callbackHandler.removeCallbacks(pending.timeout)
+                true
+            }
+        }
+    }
+
+    private fun markConfigWriteSent(pending: PendingConfigWrite, timeoutMs: Long) {
+        synchronized(configWriteLock) {
+            if (pendingConfigWrite !== pending) return
+            pending.sentAtElapsedRealtimeMs = SystemClock.elapsedRealtime()
+            callbackHandler.removeCallbacks(pending.timeout)
+            callbackHandler.postDelayed(pending.timeout, timeoutMs)
+        }
     }
 
     /** Заполняет заголовок и контрольную сумму пакета [buffer] и отправляет его. */
@@ -945,15 +1099,15 @@ class BluetoothInterface {
     @Throws(IOException::class)
     fun write(data: ByteArray) {
         if (!connected || wrCharacteristic == null) return
-        var data0: ByteArray?
+        var firstChunkToWrite: ByteArray? = null
         synchronized(writeBuffer!!) {
-            data0 = if (data.size <= payloadSize) data else data.copyOfRange(0, payloadSize)
+            val firstChunk = if (data.size <= payloadSize) data else data.copyOfRange(0, payloadSize)
             if (!writePending && writeBuffer!!.isEmpty()) {
                 writePending = true
+                firstChunkToWrite = firstChunk
             } else {
-                writeBuffer!!.add(data0!!)
-                Log.d("BluZ-BT", "write queued, len=${data0!!.size}")
-                data0 = null
+                writeBuffer!!.add(firstChunk)
+                Log.d("BluZ-BT", "write queued, len=${firstChunk.size}")
             }
             if (data.size > payloadSize) {
                 var i = 1
@@ -965,7 +1119,7 @@ class BluetoothInterface {
                 }
             }
         }
-        data0?.let { writeChunk(it) }
+        firstChunkToWrite?.let { writeChunk(it) }
     }
 
     private val mGattUpdateReceiver: BroadcastReceiver = object : BroadcastReceiver() {

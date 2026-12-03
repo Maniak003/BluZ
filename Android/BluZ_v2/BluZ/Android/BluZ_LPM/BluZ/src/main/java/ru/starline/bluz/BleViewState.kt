@@ -23,7 +23,7 @@ internal fun Fragment.bindBleAvailability(controls: List<View>) {
         GO.BTT.status.collectLatest { status ->
             updateAvailability()
             if (status is BleStatus.Connected && !GO.deviceReady) {
-                GO.BTT.deviceFrames.first()
+                GO.BTT.frameApplied.first()
                 updateAvailability()
             }
         }

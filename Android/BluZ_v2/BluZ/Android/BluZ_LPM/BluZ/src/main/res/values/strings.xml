@@ -78,6 +78,8 @@
     <string name="settings_toast_cfg_timeout">Failed to read settings (timeout)</string>
     <string name="settings_toast_cfg_loaded">Settings loaded from device</string>
     <string name="settings_toast_cfg_error">Error reading settings: %1$s</string>
+    <string name="settings_toast_write_response">Settings saved to device</string>
+    <string name="settings_toast_write_timeout">No response from device after saving settings</string>
     <string name="batt_title">Battery calibration</string>
     <string name="batt_voltage">Voltage: %1$.2f V</string>
     <string name="batt_hint">enter measured value</string>
@@ -290,6 +292,7 @@
     <string name="ac_cancelled_by_user">Cancelled by user</string>
     <string name="ac_cancelled">Cancelled</string>
     <string name="ac_writing">Writing to device…</string>
+    <string name="ac_err_config_write">Could not confirm device settings.</string>
     <string name="ac_done_calibrated">Done. The device is calibrated.</string>
     <string name="ac_done_apply_comp">Done. Press “Apply” to write the new comparator.</string>
     <string name="ac_done_apply">Done. Press “Apply” to write to the device.</string>
