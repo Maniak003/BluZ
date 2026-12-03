@@ -393,6 +393,11 @@ class SettingsFragment : Fragment() {
 
         reloadConfigParameters()
 
+        rgUnit.setOnCheckedChangeListener { _, checkedId ->
+            if (checkedId != -1) {
+                switchLevelUnits(if (checkedId == rbuSvh.id) 1 else 0)
+            }
+        }
 
         GO.cbFullScrn.setOnCheckedChangeListener { _, isChecked ->
             GO.fullScrn = isChecked
