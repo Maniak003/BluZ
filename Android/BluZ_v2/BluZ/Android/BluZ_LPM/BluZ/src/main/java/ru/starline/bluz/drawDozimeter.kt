@@ -35,14 +35,38 @@ class drawDozimeter {
     public var dozimeterSMA: DoubleArray = DoubleArray(dozimeterSize)
     public lateinit var dozView : ImageView
     public var dozxSize: Double = 4.0
+    val isInitialized: Boolean
+        get() = this::dozBitmap.isInitialized
+
+    fun updateDosimeterSamples(samples: ImmutableDoubleSeries) {
+        if (samples.size != dozimeterData.size) return
+
+        var changed = false
+        for (index in dozimeterData.indices) {
+            if (dozimeterData[index] != samples[index]) {
+                changed = true
+                break
+            }
+        }
+        if (!changed) return
+
+        for (index in dozimeterData.indices) {
+            dozimeterData[index] = samples[index]
+        }
+
+        if (isInitialized && this::dozView.isInitialized) {
+            clearDozimeter()
+            redrawDozimeter()
+        }
+    }
 
     /** См. [drawSpecter.init]. Управляется флагом `GO.drawDozObjectInit`. */
-    fun Init() {
+    fun Init(forceRecreate: Boolean = false) {
         if (!this::dozView.isInitialized) {
             Log.w("BluZ-BT", "dozView not initialized, call init() first")
             return
         }
-        if (GO.drawDozObjectInit or !this::dozBitmap.isInitialized) {
+        if (forceRecreate || GO.drawDozObjectInit || !this::dozBitmap.isInitialized) {
             dozHSize = dozView.width
             dozVSize = dozView.height
             if ((dozHSize == 0) or (dozVSize == 0)) {
@@ -52,6 +76,7 @@ class drawDozimeter {
                 dozBitmap = createBitmap(dozHSize, dozVSize)
                 dozCanvas = Canvas(dozBitmap)
                 GO.drawDozObjectInit = false
+                GO.initDOZ = true
             }
         } else {
             dozView.setImageBitmap(dozBitmap)

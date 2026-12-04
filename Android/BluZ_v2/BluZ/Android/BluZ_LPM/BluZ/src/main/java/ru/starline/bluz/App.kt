@@ -46,6 +46,8 @@ class App : Application() {
         private set
     lateinit var historyCursorRenderer: drawHistoryCursor
         private set
+    lateinit var dosimeterRenderer: drawDozimeter
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -60,7 +62,8 @@ class App : Application() {
         GO.drawSPECTER = spectrumRenderer
         spectrogramRenderer = drawSGramm(spectrumRenderer)
         GO.drawSG = spectrogramRenderer
-        GO.drawDOZIMETER = drawDozimeter()
+        dosimeterRenderer = drawDozimeter()
+        GO.drawDOZIMETER = dosimeterRenderer
         historyRenderer = drawHistory()
         GO.drawHISTORY = historyRenderer
         GO.drawLOG = drawLogs()

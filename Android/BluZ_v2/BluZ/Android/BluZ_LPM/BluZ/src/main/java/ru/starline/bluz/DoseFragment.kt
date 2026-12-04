@@ -6,15 +6,22 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.ImageButton
+import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import ru.starline.bluz.utils.setControlsEnabled
+import kotlin.math.sqrt
 
 /**
  * Вкладка дозиметра.
  *
  * **Layout:** `dozimetr_layout.xml`.
  *
- * **Hero readouts** (привязываются здесь, обновляются [MainActivity.applyDoseReadouts]):
+ * **Hero readouts** привязываются и обновляются здесь из [AppViewModel.state]:
  *  - `bzDoseHeroValue` / `bzDoseHeroUnit` — крупная мощность дозы + единица
  *  - `bzDoseAvgLabel` — «Среднее: X.XX мкР/ч»
  *  - `bzDoseStatusPill` — индикатор уровня тревоги (NORMAL / L1 / L2 / L3 / OVERLOAD)
@@ -28,6 +35,20 @@ import androidx.fragment.app.Fragment
  *  - `bzDoseHeroValue/Unit`, `bzDoseAvgLabel` → [MainActivity.toggleDoseUnits]
  */
 class DoseFragment : Fragment() {
+    private val app: App
+        get() = requireActivity().application as App
+
+    private val appViewModel: AppViewModel by lazy(LazyThreadSafetyMode.NONE) {
+        ViewModelProvider(requireActivity())[AppViewModel::class.java]
+    }
+
+    private var doseValueView: TextView? = null
+    private var doseUnitView: TextView? = null
+    private var averageValueView: TextView? = null
+    private var averageUnitView: TextView? = null
+    private var statusPillView: TextView? = null
+    private var statusTitleView: TextView? = null
+
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -37,58 +58,117 @@ class DoseFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        GO.drawDOZIMETER.textMax = view.findViewById(R.id.txtMAXDoze)
-        GO.drawDOZIMETER.textMin = view.findViewById(R.id.txtMINDoze)
-        GO.drawDOZIMETER.dozView = view.findViewById(R.id.dozView)
+        doseValueView = view.findViewById(R.id.bzDoseHeroValue)
+        doseUnitView = view.findViewById(R.id.bzDoseHeroUnit)
+        averageValueView = view.findViewById(R.id.bzDoseAvgLabel)
+        averageUnitView = view.findViewById(R.id.bzDoseHeroUnit1)
+        statusPillView = view.findViewById(R.id.bzDoseStatusPill)
+        statusTitleView = view.findViewById(R.id.bzDoseStatusTitle)
 
-        // Phase D2: dose hero refs (nullable)
-        GO.bzDoseHeroValue = view.findViewById(R.id.bzDoseHeroValue)
-        GO.bzDoseHeroUnit = view.findViewById(R.id.bzDoseHeroUnit)
-        GO.bzDoseHeroUnit1 = view.findViewById(R.id.bzDoseHeroUnit1)
-        GO.bzDoseAvgLabel = view.findViewById(R.id.bzDoseAvgLabel)
-        GO.bzDoseStatusPill = view.findViewById(R.id.bzDoseStatusPill)
-        GO.bzDoseStatusTitle = view.findViewById(R.id.bzDoseStatusTitle)
+        val renderer = app.dosimeterRenderer
+        renderer.textMax = view.findViewById(R.id.txtMAXDoze)
+        renderer.textMin = view.findViewById(R.id.txtMINDoze)
+        renderer.dozView = view.findViewById(R.id.dozView)
 
         val toggleUnits = View.OnClickListener {
             (activity as? MainActivity)?.toggleDoseUnits()
         }
-        GO.bzDoseHeroValue?.setOnClickListener(toggleUnits)
-        GO.bzDoseHeroUnit?.setOnClickListener(toggleUnits)
-        GO.bzDoseHeroUnit1?.setOnClickListener(toggleUnits)
-        GO.bzDoseAvgLabel?.setOnClickListener(toggleUnits)
+        doseValueView?.setOnClickListener(toggleUnits)
+        doseUnitView?.setOnClickListener(toggleUnits)
+        averageUnitView?.setOnClickListener(toggleUnits)
+        averageValueView?.setOnClickListener(toggleUnits)
 
-        if (!GO.initDOZ) {
-            GO.initDOZ = true
-            GO.drawDOZIMETER.Init()
+        val btnClearDose: ImageButton = view.findViewById(R.id.buttonClearDoze)
+        viewLifecycleOwner.lifecycleScope.launch {
+            appViewModel.state.collect { state ->
+                renderDoseReadouts(state)
+                state.measurements.dosimeterSamples?.let(renderer::updateDosimeterSamples)
+                setControlsEnabled(listOf(btnClearDose), state.connection.deviceReady)
+            }
         }
 
-        GO.drawDOZIMETER.dozView.viewTreeObserver.addOnGlobalLayoutListener(
+        if (!renderer.isInitialized) renderer.Init()
+
+        renderer.dozView.viewTreeObserver.addOnGlobalLayoutListener(
             object : ViewTreeObserver.OnGlobalLayoutListener {
                 override fun onGlobalLayout() {
-                    GO.drawDOZIMETER.dozView.viewTreeObserver.removeOnGlobalLayoutListener(this)
-                    GO.drawDozObjectInit = true
-                    GO.drawDOZIMETER.Init()
-                    GO.drawDOZIMETER.redrawDozimeter()
+                    renderer.dozView.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    renderer.Init(forceRecreate = true)
+                    renderer.redrawDozimeter()
                 }
             }
         )
 
-        val btnClearDose: ImageButton = view.findViewById(R.id.buttonClearDoze)
-        bindBleAvailability(listOf(btnClearDose))
         btnClearDose.setOnClickListener {
-            if (GO.deviceReady) {
-                GO.BTT.sendCommand(3u)
-                Toast.makeText(GO.mainContext, R.string.resetDosimeter, Toast.LENGTH_LONG).show()
+            if (appViewModel.sendDeviceCommand(3u)) {
+                Toast.makeText(requireContext(), R.string.resetDosimeter, Toast.LENGTH_LONG).show()
             }
         }
     }
 
     override fun onDestroyView() {
-        GO.bzDoseHeroValue = null
-        GO.bzDoseHeroUnit = null
-        GO.bzDoseAvgLabel = null
-        GO.bzDoseStatusPill = null
-        GO.bzDoseStatusTitle = null
+        doseValueView = null
+        doseUnitView = null
+        averageValueView = null
+        averageUnitView = null
+        statusPillView = null
+        statusTitleView = null
         super.onDestroyView()
+    }
+
+    private fun renderDoseReadouts(state: AppUiState) {
+        val context = context ?: return
+        val useSievert = state.appSettings.doseUnitMode == DoseUnitMode.MICRO_SIEVERT
+        val config = state.hardwareConfig.activeConfig?.values
+            ?: state.hardwareConfig.latestObserved?.values
+        val hasCoefficient = config?.cpsToMicroRoentgenPerHour?.let { it > 0f && it.isFinite() } == true
+        val currentCps = state.measurements.cp1s
+        val currentDose = state.dose.currentRateMicroRoentgenPerHour
+        val baseUnit = getString(if (useSievert) R.string.setup_unit_usvh else R.string.setup_unit_urh)
+
+        if (hasCoefficient && currentDose != null) {
+            val (value, unit) = DoseDisplayFormatter.formatMicroRoentgenPerHour(context, currentDose, useSievert)
+            doseValueView?.text = value
+            doseUnitView?.text = unit
+        } else {
+            doseValueView?.text = currentCps?.toString() ?: "—"
+            doseUnitView?.text = if (currentCps == null) baseUnit else "cps"
+        }
+
+        val averageCps = state.measurements.totalAvgCps
+        val averageDose = state.dose.averageRateMicroRoentgenPerHour
+        val (averageText, averageUnit) = if (hasCoefficient && averageDose != null) {
+            DoseDisplayFormatter.formatMicroRoentgenPerHour(context, averageDose, useSievert)
+        } else {
+            (averageCps?.let { "%.2f".format(it) } ?: "0.00") to if (averageCps == null) baseUnit else "cps"
+        }
+        val totalPulses = state.measurements.totalPulses?.toDouble() ?: 0.0
+        val accuracy = if (totalPulses > 0.0) " (%.1f%%)".format(300.0 / sqrt(totalPulses)) else ""
+        averageValueView?.text = "$averageText$accuracy"
+        averageUnitView?.text = averageUnit
+
+        val doseColor = ContextCompat.getColor(
+            context,
+            if (state.measurements.overload == true) R.color.bz_danger else R.color.bz_accent,
+        )
+        doseValueView?.setTextColor(doseColor)
+
+        when (state.dose.alarmLevel) {
+            DoseAlarmLevel.OVERLOAD -> renderDoseAlarm("OVERLOAD", R.string.dose_status_overload, R.drawable.bg_bz_chip_danger, R.color.bz_on_danger)
+            DoseAlarmLevel.LEVEL_3 -> renderDoseAlarm("L3", R.string.dose_status_l3, R.drawable.bg_bz_chip_danger, R.color.bz_on_danger)
+            DoseAlarmLevel.LEVEL_2 -> renderDoseAlarm("L2", R.string.dose_status_l2, R.drawable.bg_bz_chip_accent, R.color.bz_alert_l2)
+            DoseAlarmLevel.LEVEL_1 -> renderDoseAlarm("L1", R.string.dose_status_l1, R.drawable.bg_bz_chip_accent, R.color.bz_warn)
+            DoseAlarmLevel.NORMAL -> renderDoseAlarm("NORMAL", R.string.dose_status_normal, R.drawable.bg_bz_chip_accent, R.color.bz_accent)
+        }
+    }
+
+    private fun renderDoseAlarm(pillText: String, titleResource: Int, backgroundResource: Int, colorResource: Int) {
+        val context = context ?: return
+        statusPillView?.apply {
+            text = pillText
+            setBackgroundResource(backgroundResource)
+            setTextColor(ContextCompat.getColor(context, colorResource))
+        }
+        statusTitleView?.setText(titleResource)
     }
 }
