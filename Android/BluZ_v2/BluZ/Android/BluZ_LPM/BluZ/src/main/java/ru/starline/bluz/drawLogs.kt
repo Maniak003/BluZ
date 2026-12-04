@@ -87,6 +87,14 @@ class drawLogs {
             updateAppLogs()
         }
     }
+
+    fun appLogHtml(): String = GO.appLogBuffer
+
+    fun clearAppLogs() {
+        GO.appLogBuffer = ""
+        updateAppLogs()
+    }
+
     /** Перерисовывает app-log TextView из [globalObj.appLogBuffer] (parse HTML).
      *  Автоскролл вниз через `post { fullScroll(FOCUS_DOWN) }`. */
     fun updateAppLogs() {

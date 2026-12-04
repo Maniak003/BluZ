@@ -48,6 +48,14 @@ class App : Application() {
         private set
     lateinit var dosimeterRenderer: drawDozimeter
         private set
+    lateinit var logRenderer: drawLogs
+        private set
+    var bluetoothInterface: BluetoothInterface? = null
+        private set
+
+    fun attachBluetoothInterface(bluetooth: BluetoothInterface) {
+        bluetoothInterface = bluetooth
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -66,7 +74,8 @@ class App : Application() {
         GO.drawDOZIMETER = dosimeterRenderer
         historyRenderer = drawHistory()
         GO.drawHISTORY = historyRenderer
-        GO.drawLOG = drawLogs()
+        logRenderer = drawLogs()
+        GO.drawLOG = logRenderer
         cursorRenderer = drawCursor()
         GO.drawCURSOR = cursorRenderer
         historyCursorRenderer = drawHistoryCursor(

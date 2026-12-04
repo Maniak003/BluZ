@@ -10,6 +10,7 @@ import android.view.ViewTreeObserver
 import android.widget.Button
 import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.ViewModelProvider
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -25,12 +26,20 @@ import java.util.Locale
  *
  * **Кнопки:**
  *  - Save App-log → экспорт в `/Documents/BluZ/applog_*.html`
- *  - Clear App-log → `GO.appLogBuffer = ""`
+ *  - Clear App-log — очистка накопленного журнала приложения
  *  - Clear HW-log → `sendCommand(4u)` — стереть лог в приборе
  *
  * Открывается из [SettingsFragment] через отдельную [LogActivity] (не в bottom-nav).
  */
 class LogFragment : Fragment() {
+
+    private val app: App
+        get() = requireActivity().application as App
+    private val logRenderer: drawLogs
+        get() = app.logRenderer
+    private val appViewModel: AppViewModel by lazy(LazyThreadSafetyMode.NONE) {
+        ViewModelProvider(requireActivity())[AppViewModel::class.java]
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -39,6 +48,7 @@ class LogFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        app.bluetoothInterface?.let(appViewModel::observeBle)
 
         val btnSaveAppLogs: Button = view.findViewById(R.id.buttonSaveAppLog)
         btnSaveAppLogs.setOnClickListener {
@@ -51,11 +61,11 @@ class LogFragment : Fragment() {
                 if (!direct.exists()) {
                     if (direct.mkdir()) {
                         Log.d("BluZ-BT", "SD Path: $SDPath/BluZ")
-                        GO.drawLOG.appendAppLogs("Create ok dir: ${direct.toString()}", 3)
+                        logRenderer.appendAppLogs("Create ok dir: ${direct}", 3)
                     } else {
                         Log.d("BluZ-BT", "Create dir error.")
                         Toast.makeText(context, getString(R.string.log_toast_dir_error), Toast.LENGTH_LONG).show()
-                        GO.drawLOG.appendAppLogs("Create error dir: ${direct.toString()}", 0)
+                        logRenderer.appendAppLogs("Create error dir: ${direct}", 0)
                         errFlag = true
                     }
                 }
@@ -63,9 +73,9 @@ class LogFragment : Fragment() {
                     val myFile = File("$SDPath/BluZ/$fileName.html")
                     if (myFile.createNewFile()) {
                         Log.d("BluZ-BT", "File create Ok.")
-                        GO.drawLOG.appendAppLogs("Create ok file: ${myFile.toString()}", 3)
+                        logRenderer.appendAppLogs("Create ok file: ${myFile}", 3)
                         val outputStream = FileOutputStream(myFile)
-                        outputStream.write(GO.appLogBuffer.toByteArray())
+                        outputStream.write(logRenderer.appLogHtml().toByteArray())
                         outputStream.close()
                         Toast.makeText(context, getString(R.string.log_toast_saved, myFile.toString()), Toast.LENGTH_LONG).show()
                     } else {
@@ -75,46 +85,47 @@ class LogFragment : Fragment() {
                 }
             } catch (e: Exception) {
                 Log.e("BluZ-BT", "Error: ${e.message}")
-                GO.drawLOG.appendAppLogs("Save: ${e.message}", 0)
+                logRenderer.appendAppLogs("Save: ${e.message}", 0)
             }
         }
 
         val buttonClearAppLog: Button = view.findViewById(R.id.buttonClearAppLog)
         buttonClearAppLog.setOnClickListener {
-            GO.appLogBuffer = ""
-            GO.drawLOG.updateAppLogs()
+            logRenderer.clearAppLogs()
         }
 
         /* Запрос аппаратного конфига */
         val btnGetHWInfo: Button = view.findViewById(R.id.btnGetHWInfo)
         btnGetHWInfo.setOnClickListener {
-            GO.BTT.sendCommand(10u)
-            Toast.makeText(GO.mainContext, getString(R.string.log_toast_hw_request), Toast.LENGTH_SHORT).show()
+            if (appViewModel.sendDeviceCommand(10u)) {
+                Toast.makeText(requireContext(), getString(R.string.log_toast_hw_request), Toast.LENGTH_SHORT).show()
+            }
         }
 
         val btnClearLog: Button = view.findViewById(R.id.buttonClearLog)
         btnClearLog.setOnClickListener {
-            GO.BTT.sendCommand(4u)
-            Toast.makeText(GO.mainContext, R.string.resetLogs, Toast.LENGTH_LONG).show()
+            if (appViewModel.sendDeviceCommand(4u)) {
+                Toast.makeText(requireContext(), R.string.resetLogs, Toast.LENGTH_LONG).show()
+            }
         }
 
-        GO.drawLOG.logView = view.findViewById(R.id.logScrolView)
-        GO.drawLOG.logsText = view.findViewById(R.id.logsText)
-        GO.drawLOG.appLogView = view.findViewById(R.id.appScrolView)
-        GO.drawLOG.appLogText = view.findViewById(R.id.appLogText)
+        logRenderer.logView = view.findViewById(R.id.logScrolView)
+        logRenderer.logsText = view.findViewById(R.id.logsText)
+        logRenderer.appLogView = view.findViewById(R.id.appScrolView)
+        logRenderer.appLogText = view.findViewById(R.id.appLogText)
 
-        if (!GO.drawLOG.logsDrawIsInit) {
-            GO.drawLOG.updateLogs()
-            GO.drawLOG.updateAppLogs()
-            GO.drawLOG.logsDrawIsInit = true
+        if (!logRenderer.logsDrawIsInit) {
+            logRenderer.updateLogs()
+            logRenderer.updateAppLogs()
+            logRenderer.logsDrawIsInit = true
         }
 
-        GO.drawLOG.appLogView.viewTreeObserver.addOnGlobalLayoutListener(
+        logRenderer.appLogView.viewTreeObserver.addOnGlobalLayoutListener(
             object : ViewTreeObserver.OnGlobalLayoutListener {
                 override fun onGlobalLayout() {
-                    GO.drawLOG.appLogView.viewTreeObserver.removeOnGlobalLayoutListener(this)
-                    GO.drawLOG.updateAppLogs()
-                    GO.drawLOG.updateLogs()
+                    logRenderer.appLogView.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    logRenderer.updateAppLogs()
+                    logRenderer.updateLogs()
                 }
             }
         )
