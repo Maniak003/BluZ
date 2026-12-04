@@ -1,12 +1,42 @@
 # План перехода GO на MVVM и инвентаризация данных
 
-Статус: рабочая инвентаризация, актуализирована по исходникам 2026-12-04. Описано 10 доменных срезов; во всех 7 Fragment-файлах модуля нет прямых `GO.` ссылок. Полнота state и миграция producers ещё не завершены.
+Статус: рабочая инвентаризация, актуализирована по исходникам 2026-12-04. Описано 10 доменных срезов; во всех 7 Fragment-файлах модуля нет прямых `GO.` ссылок. **Итоговая цель — полное удаление `GO`**: его данные уходят в ViewModel/state, UI-ссылки — во фрагменты, инфраструктура (BLE, таймер, контекст) — в `App`/владельцев. Оценка оставшейся работы — в разделе «Остаток работ по GO» ниже.
 
-Прогресс реализации (2026-12-04, продолжение):
+Прогресс реализации (2026-12-04):
 - Этап 1 частично: при старте грузятся `activeConfig` + `draft`, `initialization = READY`.
-- Этап 2 частично: `AppLogStore` → `AppUiState.appLog`; Room Flows → `TrackState`; `recordingTrackId` из `app_state` при живом service; `toggleDoseUnits` только через ViewModel/AppSettings (без записи `GO.unitsMess`); calibration state публикуется в `AppUiState.calibration` из Settings; bgService читает единицы из `device.properties`.
-- AutoCalibrationController больше не пишет `GO.prop*`: working config через `AutoCalibrationHost` → draft/BLE `sendConfig(config)`.
-- Не сделано: прочие GO writers в BLE (`legacyHardwareConfig`, deviceReady, MAC); visual cutover LogFragment/SaveBqMon/renderers.
+- Application log: process-scoped `AppLogStore` (`entries: StateFlow`, `levelThreshold`, `append`, `clear`, `toHtml`) — единственный источник; в `AppUiState` копии нет. `LogFragment` собирает `AppLogStore.entries` напрямую; `GO.appLogBuffer`/`appLogLevel` удалены.
+- Единицы дозы: `toggleDoseUnits` только через ViewModel/`AppSettings`, обёртка в `MainActivity` удалена; `bgService` читает единицы из `device.properties`.
+- Конфигурация прибора: подтверждение записи через `configWriteResults`/`writeHardwareConfigConfirmed`; `activeConfig` меняется только по initial handshake и подтверждённой записи; `AutoCalibrationController` не пишет `GO.prop*` (работает через `AutoCalibrationHost`), состояние публикуется в `AppUiState.calibration`.
+- Треки: возвращён подход с разовой загрузкой точек (`getPointsForTrack`) и добавлением новых в памяти; подписка на Room Flow и вычисление `recordingTrackId` из `app_state`/`getRunningServices` **откатаны** — поведение выбора трека не менялось.
+- Графики (коммит `c7d287c`): `drawHistory`, `drawDozimeter` и превью цветов `drawExmple` рисуют из `AppSettings.graph` (`GraphColors`, тип графика, окно SMA, отбрасываемые каналы, padding) и `HistoryDisplayState`; общие дефолты цветов — `GraphColorDefaults.kt`. Из `GO` удалены `Color*` (кроме курсорных), `specterGraphType`, `rejectChann`, `windowSMA`, `xZoom*`, `padding*`, флаги `drawDozObjectInit`/`drawObjectInitHistory`/`exampleObjectInit`/`initDOZ`, мёртвые `saveAppConfigToPreferences`/`saveAllConfigToPreferences` и связанные ключи.
+- Не сделано: см. «Остаток работ по GO» — рендерер курсора, флаги init остальных рендереров, вызовы `appendAppLogs`, hardware-конфиг/энергетическая калибровка в BLE и `SaveBqMon`, BLE-инфраструктура и таймер, `mainContext`, UI-ссылки Activity, детектор/DAO, мёртвые legacy-показания в `globalObj`.
+
+## Остаток работ по GO (срез 2026-12-04)
+
+**Масштаб.** В коде осталось около 490 обращений `GO.` (было около 600 до этапа с графиками): примерно 283 вне `globalObj.kt` и 206 внутри него. `globalObj.kt` — 1239 строк. Вне `globalObj`: `BluetoothInterface` 100, `MainActivity` 82, `drawCursor` 26, `SaveBqMon` 25, `App` 17, `intervalTimer` 11, `AutoCalibrator` 7, `BleViewState` 4, остальные файлы — по 1–2.
+
+Прямых `GO.` во фрагментах нет, поэтому оставшаяся работа лежит в Activity, BLE-слое, рендерерах и самом `globalObj`. Группы ниже упорядочены по предлагаемой очерёдности. Размер — ориентировочное число коммитов в стиле предыдущих; детальная раскладка по файлам не строилась.
+
+| № | Группа | Что осталось (обращения) | Чем заменить | Риск | Размер |
+|---|---|---|---|---|---|
+| 1 | Рендерер курсора и init-флаги | `drawCursor`: `enrgCalc` ×16, `drawSPECTER` (массивы спектра) ×11, `realResolution` ×6, `specterType`, `spectrometerTime`, `findIsotop`, `xPosition`, `ColorEraseCursor/ActiveCursor`; флаги `drawObjectInit`, `drawCursorObjectInit`, `drawSGinit`; регистрация `GO.draw*` в `App.onCreate` | Провайдеры/параметры, как уже сделано для `drawHistoryCursor`; явный `init(forceRecreate)` вместо флагов; рендереры доступны только через `App` | Средний: меняется расчёт изотопа/активности, нужна проверка на устройстве | 2 |
+| 2 | Вызовы application log | `GO.drawLOG.appendAppLogs` ~54 вызова (`BluetoothInterface` 47, `MainActivity` 6, `App` 1) | Прямой `AppLogStore.append`; у `drawLogs` остаётся только рендер hardware log | Низкий, механически | 1 |
+| 3 | Данные измерений в `GO` | `messTm`, `spectrometerTime`, `spectrometerPulse`, `PCounter`, `specterRunning`, `historyTime`, `compMED`, `specterType` (читатели: `SaveBqMon`, `drawLogs`, `drawCursor`, `calculateDose`, `AutoCalibrationController`, `MainActivity`, `App`) | `MeasurementState`/`SpectrumSnapshot`; `SaveBqMon` получает снимок параметром от ViewModel | Средний: экспорт спектра/истории | 1–2 |
+| 4 | Конфигурация прибора и энергетическая калибровка | `GO.prop*`, `aqureValue`, `sampleTime`, `spectrResolution`, `propCoef4096A..E` (`BluetoothInterface` собирает legacy-конфиг из `GO.prop*` в строках ~896–992; `MainActivity` инициализирует `enrgCalc`); `enrgCalc` читают `drawCursor`, `AutoCalibrator`, `App`, `globalObj`; `realResolution` | `activeConfig` из state как единственный источник; `energyCalculator` создаётся из него (владелец — ViewModel или `App`); `sendConfig` принимает конфиг параметром | Высокий: затрагивает запись настроек в прибор | 2 |
+| 5 | BLE-инфраструктура и таймер | `BTT` ×16, `tmFull` ×6, `needTerminate` ×5, `oneShotBLETimer`, `startBluetoothTimer`, `initBT`, `deviceReady` ×4, `LEMAC` ×6, `whVersInfo`, `propCfgBLEDeviceName`, `allPermissionAccept`, `intervalTimer` (11), `BleViewState` (4); `BluetoothInterface` ещё трогает `GO.scanButton` (View) | `BluetoothInterface` у `App`/координатора; MAC — `AppSettings.selectedDeviceAddress`; `deviceReady` — `state.connection`; кнопка скана обновляется из state во фрагменте; таймер не читает `GO` | Высокий: переподключение, жизненный цикл, разрешения | 2–3 |
+| 6 | Контекст и UI-ссылки | `mainContext` ×25 (`BluetoothInterface` 18, `AutoCalibrator` 5, `SaveBqMon` 2, `MainActivity` 5, `propControl` 1); `viewPager`, `adapter`, `btnSpecterSS`(+init), `indicatorBT`, `txtStat1..3`, `txtCompMED`, `radClrs/impArr/impBLACK` | `applicationContext`/`Context` параметром; `viewPager`/`adapter` — локально в `MainActivity`; цвета/иконки карты — рядом с картой | Низкий–средний | 1–2 |
+| 7 | Детектор, DAO, трек, изотопы | `dao` ×4, `currentDetector`, `curretnDetectorName` ×5, `loadIsotop`/`findIsotop`/`isotopList` | Detector/track state и репозиторий в ViewModel; изотопы — отдельный каталог (чистая логика, не state); `AppDatabase.dao` без `GO` | Средний | 1–2 |
+| 8 | Мёртвый код и удаление `GO` | Цепочка `showStatistics`/`applyDoseReadouts`/`updateHvActual`/`updateHistoryReadouts`/`updateSpecSubtitle`/`formatClock`/`formatDoseScaled`, поля `bz*`, `txt*`, `HW*`, `cb*/rb*/edit*`, `createRainbowColors`; остатки `readConfigParameters`/`saveHardwareConfigToPreferences`; сам объект `GO` | Удалить после проверки, что вызывающих нет (`showStatistics` вызывается из `MainActivity` в двух местах, `bz*` вне `globalObj` нигде не привязываются); обновить `ARCHITECTURE.md` | Низкий, но проверять перед удалением | 1–2 |
+
+**Итого:** ориентировочно 12–17 коммитов; группы 4 и 5 содержат больше половины риска, остальные в основном механические. Группы 2, 3, 6 и 8 можно делать независимо; 1 стоит делать вместе с 4, потому что `drawCursor` зависит от `enrgCalc`.
+
+**Что учесть при переносе:**
+- Ключи `device.properties` и `bz_ui_prefs` не менять и не терять: после удаления `GO` их читает/пишет только `AppPreferences`/`propControl`.
+- `GO.xPosition` нигде не записывается, поэтому курсор спектра сейчас считает канал с нулевым смещением; при переносе брать `spectrumDisplay.horizontalOffset` и проверить это поведение.
+- `BleMonitoringService` — отдельный BLE-сценарий; в коде он ссылается на `GO.currentTrck`/`GO.trackIsRecordeed` только в комментариях. Не связывать его с основным GATT-потоком.
+- `configWriteResults` не хранит повторные значения: пропущенное событие может повесить `writeHardwareConfigConfirmed`; кадр-подтверждение делает два `_state.update`. Проверить при переносе группы 4.
+
+**Проверки, не выполнявшиеся:** запуск на устройстве (смена спектра/истории, возврат из фонового сервиса на вкладку дозы, превью цветов в настройках, расчёт изотопа курсором, запись конфигурации и автокалибровка), unit-тестов для новых путей нет.
 
 ## Цель и правила
 
@@ -142,7 +172,7 @@
 | Интеграл/счётчик | `GO.PCounter` | Меняется кадром дозиметра; `GO.updateHistoryReadouts()` форматирует его в `HistoryFragment` | Общая телеметрия `totalPulses`, без второй копии в history state |
 | Средний CPS за период счётчика | `GO.cps`; firmware считает `pulseCounterAvg / currentTimeAvg` | Меняется кадром; `GO.updateHistoryReadouts()` выводит `%.2f`; период начинается при сбросе счётчиков | Общая телеметрия `totalAvgCps`; cumulative average, не скользящее среднее |
 | Длительность истории | Сейчас `GO.messTm` | `GO.showStatistics()` форматирует в `GO.bzHistDuration`; клик переключает `GO.clockShowSecondsHist` и повторно форматирует | Отображаемое поле из device time + явный display preference для формата |
-| Фильтры/разрешение | `drawHISTORY.flagDNL`, `flagSMA`, `flagMEDIAN`, `ResolutionHistory`; общие `GO.windowSMA`, `rejectChann`, graph colors/type | Настройки графика меняют `HistoryFragment`; `drawHistory.redrawSpecter()` читает данные и настройки для преобразования/рисования | Настройки отображения отделить от history snapshot; scratch arrays, DNL/SMA processing и bitmap остаются у renderer/calculator |
+| Фильтры/разрешение | `drawHISTORY.flagDNL`, `flagSMA`, `flagMEDIAN`, `ResolutionHistory`; цвета, тип графика, SMA и rejected channels из `AppSettings.graph` (выполнено, `c7d287c`) | `HistoryFragment` передаёт `HistoryDisplayState` и `GraphSettings` в `drawHistory`; рендерер больше не читает `GO` | Настройки отображения отделить от history snapshot; scratch arrays, DNL/SMA processing и bitmap остаются у renderer/calculator |
 | Запрос/очистка/сохранение | Request `sendCommand(5u)`, clear `sendCommand(8u)`, save через `SaveBqMon` | Кнопки в `HistoryFragment`; clear сейчас немедленно обнуляет локальный `GO.drawHISTORY.historyData` и перерисовывает, не ожидая подтверждённого кадра | ViewModel получает действия; явно определить clear как optimistic или ждать подтверждение/новый frame; save использует актуальный data snapshot |
 | Курсор/пик | Координата касания, канал/энергия и isotope info | `HistoryFragment` передаёт touch в `drawHistoryCursor`; UI держит курсор и popup в View | Текущий touch/cursor — UI transient state; отображаемые найденные значения при необходимости могут быть data-only cursor state |
 
@@ -167,7 +197,7 @@
 | Min/max | Автоматически находятся по 512 точкам | `drawDozimeter` напрямую записывает значения в `textMax`/`textMin` | Числовые min/max — производные данные (можно вычислять renderer/calculator); UI форматирует их, модель не хранит TextView |
 | Очистка прибора | `sendCommand(3u)` при `deviceReady` | `DoseFragment`; локальный ряд не очищается сразу, обновление ожидается в последующих данных прибора | ViewModel action на сброс; состояние меняется по принятому кадру/подтверждённому результату, без скрытой мутации renderer buffer из Fragment |
 
-**Фактический поток:** BLE декодирует 512 значений в `DeviceFrame`; `BluetoothInterface.processDeviceFrame()` копирует их в `GO.drawDOZIMETER.dozimeterData`; `DeviceViewModel` после `frameApplied` ещё раз копирует массив в `DeviceUiState`. `MainActivity.applyFrameToUi()` перерисовывает график, когда `GO.initDOZ` уже установлен. При создании/изменении размера View `DoseFragment` инициализирует process-scoped renderer и рисует кэшированный ряд.
+**Фактический поток:** BLE декодирует 512 значений в `DeviceFrame`; `BluetoothInterface.processDeviceFrame()` копирует их в `GO.drawDOZIMETER.dozimeterData`; `DeviceViewModel` после `frameApplied` ещё раз копирует массив в `DeviceUiState`. `MainActivity.applyFrameToUi()` перерисовывает график, когда renderer инициализирован (`isInitialized`; флаг `GO.initDOZ` удалён). При создании/изменении размера View `DoseFragment` инициализирует process-scoped renderer и рисует кэшированный ряд.
 
 **Граница данных и рендера:** `drawDozimeter` владеет `Bitmap`/`Canvas`, размерами, SMA-рабочим массивом и ссылками `dozView`, `textMax`, `textMin`; всё это не переносить в модель. В отличие от спектральных полей текущий `DeviceUiState.equals()` сравнивает `dosimeterData.contentEquals(...)`, поэтому изменение содержимого этого массива участвует в равенстве состояния. `DoseFragment.onDestroyView()` сейчас не очищает ссылки renderer-а на View; при переносе рендера нужно устранить риск удержания старого View.
 
@@ -198,6 +228,8 @@
 
 ### Срез 7. Application log
 
+**Статус (2026-12-04): владелец и экран выполнены.** `AppLogStore` — process-scoped владелец структурированных записей (`AppLogEntry`, лимит 2000, порог `levelThreshold` задаётся из `AppSettings.applicationLogLevel`); `LogFragment` собирает `entries` и строит HTML через `AppLogStore.toHtml` только при показе/экспорте; `GO.appLogBuffer`/`appLogLevel` удалены. Остаётся перенос ~54 вызовов `GO.drawLOG.appendAppLogs` на `AppLogStore.append` (группа 2 «Остатка работ»). Таблица ниже описывает исходное состояние до миграции.
+
 Проверены все найденные вызовы `appendAppLogs()` в `BluetoothInterface`, `MainActivity`, `globalObj` и `LogFragment`, фильтр `appLogLevel`, экспорт/очистка и рендер в `drawLogs`.
 
 | Данные/действие | Текущая реализация | Текущие писатели/читатели | Целевое представление |
@@ -227,7 +259,7 @@
 |---|---|---|---|
 | Выбор прибора | `LEMAC` / ключ `Address` | `readConfigParameters()` загружает; ручной/сканированный выбор MAC пишет через `PP.setPropStr()` немедленно | `selectedDeviceAddress` в AppSettings; изменение — действие владельца настроек, подключение — отдельное действие BLE owner |
 | Отображение дозы и StatusStrip | `unitsMess`, `showBatteryPercent` | Единицы сохраняются немедленно из `MainActivity.toggleDoseUnits()`; battery percent — немедленно из Settings; общий save-on-pause тоже пишет оба значения | `doseUnits`, `showBatteryPercent`; один источник state, сохранение через настройки |
-| Настройки графиков | Цвета спектра/дозиметра, `specterGraphType`, `windowSMA`, `rejectChann`, `xZoom`, padding, full-screen | Загружаются из `device.properties`; большинство полей изменяется в Settings и сохраняется пачкой в `SettingsFragment.onPause()`; Zoom меняется также жестом в Spectrum | Отдельная data-only группа display preferences внутри AppSettings; размеры/цветовые коды только как значения, не View/ресурсы |
+| Настройки графиков | Цвета спектра/дозиметра, `specterGraphType`, `windowSMA`, `rejectChann`, `xZoom`, padding, full-screen | Загружаются из `device.properties`; большинство полей изменяется в Settings и сохраняется пачкой в `SettingsFragment.onPause()`; Zoom меняется также жестом в Spectrum | Отдельная data-only группа display preferences внутри AppSettings; размеры/цветовые коды только как значения, не View/ресурсы. **Выполнено (`c7d287c`):** цвета, тип, SMA, rejected, padding, zoom читаются из `AppSettings.graph`; соответствующие поля `GO` удалены |
 | Форматы экспорта | `saveSpecterType`, `saveTrackType` | Загружаются при старте; UI меняет `GO`; запись обычно при уходе с Settings | Поля AppSettings; экспорт читает текущий snapshot |
 | Диагностика | `appLogLevel` | `SettingsFragment.onPause()` сохраняет в `device.properties`; `drawLogs.appendAppLogs()` применяет как порог к новым сообщениям | Поле AppSettings, читаемое владельцем журнала; текущая политика изменения уровня требует явного решения |
 | Выбранный детектор | `currentDetector` / ключ `DetectorType` | Загружается из `device.properties`; Settings меняет при выборе/создании/удалении; сохраняется общим save-on-pause; данные детектора в Room | В AppSettings хранить только выбранный ID; имя/chi-vector — состояние/данные detector repository, не смешивать с пользовательскими display preferences |
@@ -291,12 +323,12 @@
 
 | Fragment | Перенесённое чтение/действия | Что остаётся вне полного state-driven пути |
 |---|---|---|
-| `SpectrumFragment` | Собирает `AppViewModel.state` для спектра/истории, показаний, настроек отображения и калибровочных действий | Snapshot передаётся app-owned draw renderer-ам; смена единиц ещё вызывает `MainActivity.toggleDoseUnits()`, который меняет `GO.unitsMess` и вызывает `GO.applyDoseReadouts()` |
+| `SpectrumFragment` | Собирает `AppViewModel.state` для спектра/истории, показаний, настроек отображения и калибровочных действий | Snapshot передаётся app-owned draw renderer-ам; смена единиц идёт через `AppViewModel.toggleDoseUnits()`; курсор спектра (`drawCursor`) ещё читает `GO` |
 | `SpectrogrammaFragment` | Читает active/connection state и отправляет toggle в ViewModel | Рендер остаётся в app-owned renderer-е |
-| `DoseFragment` | Hero/readouts и device command используют ViewModel state/actions | График и min/max остаются в app-owned dosimeter renderer-е; смена единиц ещё маршрутизируется через `MainActivity.toggleDoseUnits()` и legacy GO readouts |
+| `DoseFragment` | Hero/readouts и device command используют ViewModel state/actions | График и min/max остаются в app-owned dosimeter renderer-е; цвета передаются из `AppSettings.graph`; смена единиц — через `AppViewModel.toggleDoseUnits()` |
 | `HistoryFragment` | Исторический snapshot, readouts, display controls и device commands идут через ViewModel | Рисование и курсор используют app-owned renderer-ы; сохранение проходит через legacy `SaveBqMon` и требует отдельной проверки источника данных |
-| `LogFragment` | Device commands отправляются через ViewModel | Hardware/app log display остаётся на `drawLogs`; очистка и экспорт application log тоже там, подключение log source к `AppUiState` не завершено |
-| `SettingsFragment` | App/hardware settings, detector state/CRUD и device commands используют ViewModel | BLE scan/connect/ping пока используют `App.bluetoothInterface`; preview остаётся renderer-ом |
+| `LogFragment` | Device commands отправляются через ViewModel | App log собирается из `AppLogStore.entries`, очистка и экспорт — через `AppLogStore`; hardware log по-прежнему рисует `drawLogs.updateLogs()` из `GO.messTm`-зависимого буфера |
+| `SettingsFragment` | App/hardware settings, detector state/CRUD и device commands используют ViewModel | BLE scan/connect/ping пока используют `App.bluetoothInterface`; превью цветов рисуется `drawExmple.exampRedraw(graph)` из черновика `AppSettings.graph` |
 | `BluZMapFragment` | Track CRUD/selection/recording/export и отображаемые точки используют `TrackState`; детали — в срезе 10 | Room/background service ещё не публикуют наблюдаемые изменения в TrackState |
 
 Поддерживающий `drawHistoryCursor.kt` также не содержит прямых `GO.` ссылок; bitmap/View и renderer state остаются UI-ресурсами. Прямые обращения к `GO` в других слоях (`MainActivity`, `BluetoothInterface`, `globalObj`, draw-классы и service) этим Fragment-аудитом не охвачены и остаются предметом этапов 2/3/5.
@@ -345,7 +377,6 @@ data class AppUiState(
   val detector: DetectorState,
   val track: TrackState,
   val hardwareLog: List<HardwareLogEntry>,
-  val appLog: List<AppLogEntry>,
   val calibration: CalibrationState,
 )
 ```
@@ -375,7 +406,7 @@ data class AppUiState(
 | Settings UI | Подтверждённое действие обновляет `AppSettings` и persistence; временный ввод до подтверждения не считается сохранённой настройкой |
 | Room/log/service sources | DAO flows обновляют detector/track state; process log owner обновляет appLog; никакой View не получает прямую запись |
 
-Для всего этого state нужен единый владелец мутаций (`AppViewModel` либо state owner за ним) и публичный `StateFlow<AppUiState>`. Источники могут оставаться в BLE/repository/Room/logger; они эмитят typed state/events, а ViewModel сводит их в один snapshot. Главный Activity ViewModel может проецировать state в legacy `GO` пока экраны не мигрировали. Отдельная `LogActivity` должна читать тот же app-log/state owner, а не создавать свою копию буфера.
+Для всего этого state нужен единый владелец мутаций (`AppViewModel` либо state owner за ним) и публичный `StateFlow<AppUiState>`. Источники могут оставаться в BLE/repository/Room/logger; они эмитят typed state/events, а ViewModel сводит их в один snapshot. Проекции state в `GO` нет (см. правило 4). Отдельная `LogActivity` должна читать тот же app-log/state owner, а не создавать свою копию буфера.
 
 ## Этапы работ
 
@@ -418,10 +449,10 @@ data class AppUiState(
 
 ### Этап 4. Перевести visual readers по одному
 
-- `DoseFragment`, `SpectrumFragment`, `HistoryFragment` и `SpectrogrammaFragment` читают ViewModel state; соответствующие draw/render объекты всё ещё существуют как App-owned UI infrastructure. Unit-toggle из Spectrum/Dose пока идёт через `MainActivity` и пишет в `GO`.
-- `SettingsFragment` переведён с прямых `GO` чтений на ViewModel settings/hardware/detector state; scan/connect/ping и preview renderer остаются соседними границами.
+- `DoseFragment`, `SpectrumFragment`, `HistoryFragment` и `SpectrogrammaFragment` читают ViewModel state; draw/render объекты остаются App-owned UI infrastructure. Unit-toggle идёт через `AppViewModel`; рендереры истории и дозиметра читают графические настройки из state, рендерер курсора ещё зависит от `GO` (группа 1 «Остатка работ»).
+- `SettingsFragment` переведён на ViewModel settings/hardware/detector state; превью цветов рисуется из state; scan/connect/ping остаются соседней границей (группа 5).
 - `BluZMapFragment` переведён на TrackState и локальные MapKit/GPS ресурсы; наблюдение за Room/background service ещё не подключено.
-- `LogFragment` отправляет device commands через ViewModel, но отображение hardware/app logs, очистка и экспорт application log остаются на `drawLogs`.
+- `LogFragment` собирает `AppLogStore.entries`, очистка и экспорт app log идут через `AppLogStore`; hardware log остаётся на `drawLogs` (читает `GO.messTm`, группа 3).
 - StatusStrip и оставшиеся Activity-level readers, включая аппаратные/глобальные рендереры, ещё требуют отдельной миграции.
 - Detector CRUD в Settings использует ViewModel, но полный инвентарь всех потребителей detector/chi state ещё не завершён.
 - Для каждого экрана заменить чтение `GO` на collection `AppUiState`, проверить lifecycle/повторный render. Экраны, ещё не мигрированные, временно остаются на замороженных значениях `GO`, а не получают проекцию из state.
@@ -452,7 +483,7 @@ data class AppUiState(
 - Сопоставить весь `DeviceFrame` с полями `GO` и экранными значениями, включая поля, не попавшие в `DeviceUiState`.
 - Инвентаризировать прямые записи SharedPreferences вне `globalObj`/`propControl`, включая настройки темы и `app_state` сервиса.
 - Инвентаризировать все обращения draw-классов/экранов к `GO`, отдельно решить, какие массивы являются state для UI, а какие — внутренними рабочими буферами рендерера.
-- Подключить Room track updates к `TrackState` и проверить обновление списка/точек после записей `BleMonitoringService` без повторной инициализации Fragment.
-- Подключить application-log source к state owner; сейчас `LogFragment` использует `drawLogs` для чтения, очистки и экспорта.
+- Room-наблюдение за треками (Flow) пробовалось и откатано: решено не менять поведение выбора/обновления трека; список/точки обновляются разовой загрузкой и добавлением в памяти, записи `BleMonitoringService` экран подхватывает только при повторной инициализации.
+- Application log подключён: владелец — `AppLogStore`, оставшиеся вызовы `GO.drawLOG.appendAppLogs` переносятся в группе 2 «Остатка работ».
 - Проверить оставшиеся зависимости migrated Fragment-ов от app-owned renderers и `BluetoothInterface`; ноль прямых `GO.` не подтверждает, что эти зависимости читают только ViewModel snapshots.
-- Проверить все точки, где Settings или AutoCalibrationController меняют `GO.prop*`/`GO.HW*` и отправляют BLE-конфигурацию.
+- `AutoCalibrationController` `GO.prop*` не пишет; оставшиеся точки чтения/записи `GO.prop*`/`GO.HW*` — `BluetoothInterface`, `globalObj`, `MainActivity` (группа 4).
