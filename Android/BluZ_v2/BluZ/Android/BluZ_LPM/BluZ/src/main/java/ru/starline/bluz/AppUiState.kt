@@ -310,6 +310,5 @@ data class AppUiState(
     val detector: DetectorState = DetectorState(),
     val track: TrackState = TrackState(),
     val hardwareLog: List<HardwareLogEntry> = emptyList(),
-    val appLog: List<AppLogEntry> = emptyList(),
     val calibration: CalibrationState = CalibrationState(),
 )

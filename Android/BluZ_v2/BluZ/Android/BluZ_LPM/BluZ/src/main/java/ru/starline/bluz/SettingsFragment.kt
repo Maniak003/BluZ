@@ -592,26 +592,13 @@ class SettingsFragment : Fragment() {
             appViewModel.updateHardwareConfigDraft(config, persist = true)
             val controls = deviceSettingViews + listOf(settingsViews.btnWriteToDevice) + deviceActionButtons
             setControlsEnabled(controls, enabled = false)
-            val writeStarted = appViewModel.writeHardwareConfig(
-                config = config,
-                onResponse = {
-                    context?.let {
-                        Toast.makeText(it, R.string.settings_toast_write_response, Toast.LENGTH_SHORT).show()
-                    }
-                    if (view != null) {
-                        setControlsEnabled(controls, enabled = appViewModel.state.value.connection.deviceReady)
-                    }
-                },
-                onFailure = {
-                    context?.let {
-                        Toast.makeText(it, R.string.settings_toast_write_timeout, Toast.LENGTH_SHORT).show()
-                    }
-                    if (view != null) {
-                        setControlsEnabled(controls, enabled = appViewModel.state.value.connection.deviceReady)
-                    }
+            viewLifecycleOwner.lifecycleScope.launch {
+                val confirmed = appViewModel.writeHardwareConfigConfirmed(config)
+                if (confirmed) {
+                    Toast.makeText(requireContext(), R.string.settings_toast_write_response, Toast.LENGTH_SHORT).show()
+                } else if (appViewModel.state.value.hardwareConfig.writePhase == HardwareConfigWritePhase.FAILED) {
+                    Toast.makeText(requireContext(), R.string.settings_toast_write_timeout, Toast.LENGTH_SHORT).show()
                 }
-            )
-            if (!writeStarted) {
                 setControlsEnabled(controls, enabled = appViewModel.state.value.connection.deviceReady)
             }
         }
@@ -1245,7 +1232,37 @@ class SettingsFragment : Fragment() {
         startAction: (AutoCalibrationController) -> Unit,
     ) {
         val ctx = requireContext()
-        val controller = AutoCalibrationController(viewLifecycleOwner.lifecycleScope)
+        val controller = AutoCalibrationController(
+            scope = viewLifecycleOwner.lifecycleScope,
+            host = object : AutoCalibrationHost {
+                override fun activeConfig(): HardwareConfigValues =
+                    appViewModel.activeHardwareConfigValues()
+
+                override suspend fun writeConfig(config: HardwareConfigValues): Boolean =
+                    appViewModel.writeHardwareConfigConfirmed(config)
+
+                override fun sendCommand(command: UByte): Boolean =
+                    appViewModel.sendDeviceCommand(command)
+
+                override fun spectrumCopy(channels: Int): DoubleArray {
+                    val live = appViewModel.state.value.liveSpectrum
+                    if (live != null && live.channels >= channels) {
+                        return live.counts.toDoubleArray().copyOf(channels)
+                    }
+                    return app.spectrumRenderer.spectrData.copyOf(channels)
+                }
+
+                override fun isSpectrometerRunning(): Boolean =
+                    appViewModel.state.value.measurements.spectrometerRunning == true
+
+                override fun getString(resId: Int, vararg formatArgs: Any): String =
+                    if (formatArgs.isEmpty()) {
+                        ctx.getString(resId)
+                    } else {
+                        ctx.getString(resId, *formatArgs)
+                    }
+            },
+        )
 
         // Не даём экрану гаснуть на время процедуры.
         requireActivity().window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -1263,6 +1280,7 @@ class SettingsFragment : Fragment() {
         val paramsTv = progView.findViewById<TextView>(R.id.bzCalibProgParams)
         progView.findViewById<Button>(R.id.bzCalibProgCancel).setOnClickListener {
             controller.cancel()
+            appViewModel.clearCalibration()
             progressDialog.dismiss()
             releaseKeepScreenOn()
         }
@@ -1274,6 +1292,7 @@ class SettingsFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             controller.state.collect { st ->
                 if (!isAdded) return@collect
+                appViewModel.publishCalibration(st)
 
                 phaseTv.text = phaseTitle(st.phase)
                 msgTv.text = st.message
@@ -1397,6 +1416,7 @@ class SettingsFragment : Fragment() {
             controller.applyPending()
         }
         view.findViewById<Button>(R.id.bzCalibResultCancel).setOnClickListener {
+            appViewModel.clearCalibration()
             dialog.dismiss()
             releaseKeepScreenOn()
         }
@@ -1463,7 +1483,9 @@ class SettingsFragment : Fragment() {
     }
 
     private fun reloadDeviceConfigParameters() {
-        val config = appViewModel.state.value.hardwareConfig.draft ?: return
+        val config = appViewModel.state.value.hardwareConfig.activeConfig?.values
+            ?: appViewModel.state.value.hardwareConfig.draft
+            ?: return
         val isSievert = appViewModel.state.value.appSettings.doseUnitMode == DoseUnitMode.MICRO_SIEVERT
         when {
             !config.soundFeedbackEnabled -> settingsViews.rbClickNone.isChecked = true

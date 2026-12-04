@@ -122,7 +122,6 @@ class globalObj {
     public val propNightMode: String = "NightMapMode"
     public val propSaveTrackType: String = "SaveTrackType"
     public val propSampleTime: String = "SampleTime"
-    public val propLogLevel: String = "applicationLogLevel"
     public val propPaddingLeft: String = "PaddingLeft"
     public val propPaddingRight: String = "PaddingRight"
     public val propXZoom: String = "XZoom"
@@ -144,8 +143,6 @@ class globalObj {
     public lateinit var drawCURSOR: drawCursor
     public lateinit var drawHistoryCURSOR:drawHistoryCursor
     public lateinit var drawLOG: drawLogs
-    public var appLogBuffer: String = ""
-    public var appLogLevel: Int = 0
     public var whVersInfo: UInt = 0u
     public var paddingLeft: Int = 0
     public var paddingRight: Int = 0
@@ -1172,7 +1169,6 @@ class globalObj {
             .putInt(propCfgSpectrGraphType, GO.specterGraphType) // Тип графика спектра
             .putBoolean(propFullScrn, GO.fullScrn) // Полноэкранный режим
             .putInt(propSaveTrackType, GO.saveTrackType) // Формат сохранения трека
-            .putInt(propLogLevel, GO.appLogLevel) // Уровень логирования приложения
             .putFloat(propXZoom, GO.xZoom) // Масштаб спектра
             .putInt(propPaddingLeft, GO.paddingLeft) // Левый отступ
             .putInt(propPaddingRight, GO.paddingRight) // Правый отступ
@@ -1273,7 +1269,6 @@ class globalObj {
         }
         GO.fullScrn = GO.PP.getPropBoolean(propFullScrn)
         GO.saveTrackType = GO.PP.getPropInt(propSaveTrackType)
-        GO.appLogLevel = GO.PP.getPropInt(propLogLevel)
         GO.paddingLeft = GO.PP.getPropInt(propPaddingLeft)
         GO.paddingRight = GO.PP.getPropInt(propPaddingRight)
         GO.xZoom = GO.PP.getPropFloat(propXZoom)

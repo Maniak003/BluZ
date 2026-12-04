@@ -615,18 +615,21 @@ class BleMonitoringService : Service() {
     private fun updateNotification(cps: Float, rssi: Int): Notification {
         val hasCoef = cps2doze > 0f
         val magnitudeLine = if (currentMagnitude > 0) "\nMagnitude: %.2f uT".format(currentMagnitude) else ""
+        val useSievert = getSharedPreferences("device.properties", Context.MODE_PRIVATE)
+            .getInt("UnitsMess", 0) == 1
 
         val formattedCps: String = if (!hasFirstPacket) {
             // До первого пакета — прочерки, чтобы не показывать ложные нули.
-            val unit = if (hasCoef) (if (GO.isSievert) "uSv/h" else "uR/h") else "cps"
+            val unit = if (hasCoef) (if (useSievert) "uSv/h" else "uR/h") else "cps"
             val dosePart = if (hasCoef) " / — $unit" else ""
             "CPS: —$dosePart$magnitudeLine\nRSSI: — dBm\n${getString(R.string.svc_waiting_data)}"
         } else if (!hasCoef) {
             // Коэффициент CPS→μR/h не настроен — показываем только CPS.
             "CPS: %.0f$magnitudeLine\nRSSI: %d dBm".format(cps, rssi)
-        } else when (GO.unitsMess) {
-            1 -> "CPS: %.0f / %.3f uSv/h$magnitudeLine\nRSSI: %d dBm".format(cps, cps * cps2doze * 0.01, rssi)
-            else -> "CPS: %.0f / %.2f uR/h$magnitudeLine\nRSSI: %d dBm".format(cps, cps * cps2doze, rssi)
+        } else if (useSievert) {
+            "CPS: %.0f / %.3f uSv/h$magnitudeLine\nRSSI: %d dBm".format(cps, cps * cps2doze * 0.01, rssi)
+        } else {
+            "CPS: %.0f / %.2f uR/h$magnitudeLine\nRSSI: %d dBm".format(cps, cps * cps2doze, rssi)
         }
 
         val stopIntent = createStopServiceIntent()

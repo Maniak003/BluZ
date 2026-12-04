@@ -1,19 +1,9 @@
 package ru.starline.bluz
 
-import android.graphics.Color
-import android.icu.util.TimeZone
 import android.text.Html
-import android.util.Log
 import android.widget.ScrollView
 import android.widget.TextView
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 
@@ -24,16 +14,8 @@ import java.util.Locale
  * Управление логами приложения и прибора. **Не рисует на Canvas** — работает с TextView
  * через HTML-форматирование.
  *
- * **Application log** ([appendAppLogs]) — буфер строк со временем и цветовой кодировкой
- * в [globalObj.appLogBuffer]:
- *  - 0 — ошибка (красный)
- *  - 1 — info (синий)
- *  - 2 — warning (жёлтый)
- *  - 3 — success (зелёный)
- *  - 4 — debug (серый)
- *  - 5 — trace (пурпурный)
- *
- * Фильтрация — уровень показа задаётся [globalObj.appLogLevel] (0..5).
+ * **Application log** ([appendAppLogs]) — пишет в [AppLogStore]; HTML строится при рендере.
+ * Уровень фильтрации задаётся [AppLogStore.levelThreshold] (0..5).
  *
  * **Hardware log** ([updateLogs]) — 50 последних событий прибора (массив [logData]).
  * Заполняется BluetoothInterface из [DeviceFrame.logEntries]. Время
@@ -65,53 +47,19 @@ class drawLogs {
     * 5 - Отдадка 2
     *
     */
-    /**
-     * Добавляет строку в [globalObj.appLogBuffer] со временем и цветом по уровню `lev`.
-     * Игнорирует если `lev > GO.appLogLevel` (фильтрация по настройке).
-     *
-     * Сразу вызывает [updateAppLogs] — TextView обновляется немедленно.
-     */
+    /** Добавляет запись в [AppLogStore]. */
     fun appendAppLogs(evtText: String, lev: Int) {
-        if (GO.appLogLevel >= lev) {
-            val colorEvt: String = when (lev) {
-                0 -> " <font color=#FF0000>"
-                1 -> " <font color=#0000FF>"
-                2 -> " <font color=#FFFF00>"
-                3 -> " <font color=#00FF00>"
-                4 -> " <font color=#3F3F3F>"
-                5 -> " <font color=#FF00FF>"
-                else -> " <font color=#7F7F7F>"
-            }
-            val s = sdf.format(Date().time) + colorEvt + evtText + "</font><br>"
-            GO.appLogBuffer = GO.appLogBuffer + s
-            updateAppLogs()
-        }
+        AppLogStore.append(evtText, lev)
     }
 
-    fun appLogHtml(): String = GO.appLogBuffer
-
-    fun clearAppLogs() {
-        GO.appLogBuffer = ""
-        updateAppLogs()
-    }
-
-    /** Перерисовывает app-log TextView из [globalObj.appLogBuffer] (parse HTML).
-     *  Автоскролл вниз через `post { fullScroll(FOCUS_DOWN) }`. */
-    fun updateAppLogs() {
-        if (!this::appLogText.isInitialized) {
+    /** Рисует app-log TextView из [entries] (parse HTML), автоскролл вниз. */
+    fun renderAppLogs(entries: List<AppLogEntry>) {
+        if (!this::appLogText.isInitialized || !this::appLogView.isInitialized) {
             return
         }
-        if (!this::appLogView.isInitialized) {
-            return
-        }
-        MainScope().launch {                    // Конструкция необходима для модификации чужого контекста
-            //withContext(Dispatchers.Main) {     // Иначе перестает переключаться ViewPage2
-                appLogText.text = Html.fromHtml(GO.appLogBuffer, Html.FROM_HTML_MODE_COMPACT)
-            // Прокрутка вниз после отрисовки
-            appLogView.post {
-                appLogView.fullScroll(ScrollView.FOCUS_DOWN)
-                //appLogView.smoothScrollTo(0, appLogView.getChildAt(0)?.height ?: 0)
-            }
+        appLogText.text = Html.fromHtml(AppLogStore.toHtml(entries), Html.FROM_HTML_MODE_COMPACT)
+        appLogView.post {
+            appLogView.fullScroll(ScrollView.FOCUS_DOWN)
         }
     }
     /*
@@ -184,4 +132,4 @@ class drawLogs {
         }
         logsText.text = Html.fromHtml(s, Html.FROM_HTML_MODE_COMPACT)
     }
-}
+}

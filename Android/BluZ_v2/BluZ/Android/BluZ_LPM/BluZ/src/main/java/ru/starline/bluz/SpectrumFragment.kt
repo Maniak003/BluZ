@@ -368,7 +368,7 @@ class SpectrumFragment : Fragment() {
         spectrumAverageUnit = view.findViewById(R.id.bzSpecAvgUnit)
         spectrumPulseCount = view.findViewById(R.id.textTotalCounter)
         val toggleUnits = View.OnClickListener {
-            (activity as? MainActivity)?.toggleDoseUnits()
+            appViewModel.toggleDoseUnits()
         }
         spectrumDoseValue?.setOnClickListener(toggleUnits)
         spectrumAverageValue?.setOnClickListener(toggleUnits)

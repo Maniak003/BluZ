@@ -2,6 +2,12 @@
 
 Статус: рабочая инвентаризация, актуализирована по исходникам 2026-12-04. Описано 10 доменных срезов; во всех 7 Fragment-файлах модуля нет прямых `GO.` ссылок. Полнота state и миграция producers ещё не завершены.
 
+Прогресс реализации (2026-12-04, продолжение):
+- Этап 1 частично: при старте грузятся `activeConfig` + `draft`, `initialization = READY`.
+- Этап 2 частично: `AppLogStore` → `AppUiState.appLog`; Room Flows → `TrackState`; `recordingTrackId` из `app_state` при живом service; `toggleDoseUnits` только через ViewModel/AppSettings (без записи `GO.unitsMess`); calibration state публикуется в `AppUiState.calibration` из Settings; bgService читает единицы из `device.properties`.
+- AutoCalibrationController больше не пишет `GO.prop*`: working config через `AutoCalibrationHost` → draft/BLE `sendConfig(config)`.
+- Не сделано: прочие GO writers в BLE (`legacyHardwareConfig`, deviceReady, MAC); visual cutover LogFragment/SaveBqMon/renderers.
+
 ## Цель и правила
 
 Цель миграции: все данные, которые отображает приложение, доступны UI из состояния ViewModel. UI не читает отображаемые значения из `GO`, BLE-классов, DAO или графических объектов и не обновляет отображение по отдельному сигналу `frameApplied`.

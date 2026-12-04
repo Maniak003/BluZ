@@ -10,7 +10,11 @@ import android.view.ViewTreeObserver
 import android.widget.Button
 import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -18,8 +22,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Просмотр логов: application log (накопленный в [globalObj.appLogBuffer] через
- * [drawLogs.appendAppLogs]) и hardware log с прибора ([drawLogs.updateLogs]).
+ * Просмотр логов: application log ([AppLogStore]) и hardware log с прибора ([drawLogs.updateLogs]).
  *
  * **Layout:** `log_layout.xml`. Два ScrollView: верхний для app-лога с HTML-форматированием,
  * нижний — для hardware-лога (50 последних событий прибора).
@@ -75,7 +78,7 @@ class LogFragment : Fragment() {
                         Log.d("BluZ-BT", "File create Ok.")
                         logRenderer.appendAppLogs("Create ok file: ${myFile}", 3)
                         val outputStream = FileOutputStream(myFile)
-                        outputStream.write(logRenderer.appLogHtml().toByteArray())
+                        outputStream.write(AppLogStore.toHtml(AppLogStore.entries.value).toByteArray())
                         outputStream.close()
                         Toast.makeText(context, getString(R.string.log_toast_saved, myFile.toString()), Toast.LENGTH_LONG).show()
                     } else {
@@ -91,7 +94,7 @@ class LogFragment : Fragment() {
 
         val buttonClearAppLog: Button = view.findViewById(R.id.buttonClearAppLog)
         buttonClearAppLog.setOnClickListener {
-            logRenderer.clearAppLogs()
+            AppLogStore.clear()
         }
 
         /* Запрос аппаратного конфига */
@@ -114,9 +117,16 @@ class LogFragment : Fragment() {
         logRenderer.appLogView = view.findViewById(R.id.appScrolView)
         logRenderer.appLogText = view.findViewById(R.id.appLogText)
 
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                AppLogStore.entries.collect { entries ->
+                    logRenderer.renderAppLogs(entries)
+                }
+            }
+        }
+
         if (!logRenderer.logsDrawIsInit) {
             logRenderer.updateLogs()
-            logRenderer.updateAppLogs()
             logRenderer.logsDrawIsInit = true
         }
 
@@ -124,7 +134,6 @@ class LogFragment : Fragment() {
             object : ViewTreeObserver.OnGlobalLayoutListener {
                 override fun onGlobalLayout() {
                     logRenderer.appLogView.viewTreeObserver.removeOnGlobalLayoutListener(this)
-                    logRenderer.updateAppLogs()
                     logRenderer.updateLogs()
                 }
             }

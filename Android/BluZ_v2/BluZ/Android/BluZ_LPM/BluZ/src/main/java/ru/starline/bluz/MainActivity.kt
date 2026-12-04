@@ -565,23 +565,6 @@ public class MainActivity : FragmentActivity() {
     }
 
     /**
-     * Переключает единицы измерения дозы (мкР/ч ↔ мкЗв/ч), сохраняет выбор в SharedPreferences
-     * (ключ `propUnits`) и сразу перерисовывает dose-readouts через [applyDoseReadouts].
-     *
-     * Вызывается из click-listener-ов на dose-readout TextView в [SpectrumFragment] и
-     * [DoseFragment]. Не зависит от того, какой фрагмент активен.
-     */
-    fun toggleDoseUnits() {
-        GO.unitsMess = if (GO.isSievert) 0 else 1
-        appViewModel.updateAppSettings(
-            appViewModel.state.value.appSettings.copy(
-                doseUnitMode = if (GO.unitsMess == 1) DoseUnitMode.MICRO_SIEVERT else DoseUnitMode.MICRO_ROENTGEN
-            )
-        )
-        GO.applyDoseReadouts()
-    }
-
-    /**
      * Рендерит иконку и фон кнопки Start/Stop записи спектра ([GO.btnSpecterSS]) на основе
      * флага [GO.specterRunning]:
      *  - `true` → иконка `ic_bz_stop` + фон `bg_bz_circle_danger` (красный)

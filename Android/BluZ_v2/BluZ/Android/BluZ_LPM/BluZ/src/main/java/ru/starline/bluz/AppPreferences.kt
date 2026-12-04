@@ -88,7 +88,7 @@ class AppPreferences(context: Context) {
         ThemePrefs.setDayTheme(appContext, settings.themeMode == ThemeMode.DAY)
     }
 
-    fun loadHardwareConfigDraft(): HardwareConfigValues {
+    fun loadActiveHardwareConfig(): HardwareConfigValues {
         val soundFeedback = preferences.getInt(KEY_SOUND_FEEDBACK, 0)
         val ledFeedback = preferences.getInt(KEY_LED_FEEDBACK, 0)
         return HardwareConfigValues(

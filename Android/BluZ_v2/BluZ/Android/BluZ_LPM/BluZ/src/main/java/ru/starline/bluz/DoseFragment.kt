@@ -32,7 +32,7 @@ import kotlin.math.sqrt
  *
  * **Click handlers:**
  *  - `buttonClearDoze` → `sendCommand(3u)` — сброс дозиметра в приборе
- *  - `bzDoseHeroValue/Unit`, `bzDoseAvgLabel` → [MainActivity.toggleDoseUnits]
+ *  - `bzDoseHeroValue/Unit`, `bzDoseAvgLabel` → [AppViewModel.toggleDoseUnits]
  */
 class DoseFragment : Fragment() {
     private val app: App
@@ -71,7 +71,7 @@ class DoseFragment : Fragment() {
         renderer.dozView = view.findViewById(R.id.dozView)
 
         val toggleUnits = View.OnClickListener {
-            (activity as? MainActivity)?.toggleDoseUnits()
+            appViewModel.toggleDoseUnits()
         }
         doseValueView?.setOnClickListener(toggleUnits)
         doseUnitView?.setOnClickListener(toggleUnits)

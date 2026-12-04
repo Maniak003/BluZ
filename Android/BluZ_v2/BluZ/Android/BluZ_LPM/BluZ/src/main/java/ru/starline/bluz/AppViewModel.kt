@@ -3,10 +3,17 @@ package ru.starline.bluz
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -15,20 +22,38 @@ import ru.starline.bluz.data.entity.DetectorType
 import ru.starline.bluz.data.entity.Track
 import ru.starline.bluz.data.entity.TrackDetail
 
-@OptIn(ExperimentalUnsignedTypes::class)
+@OptIn(ExperimentalUnsignedTypes::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appPreferences = AppPreferences(application)
+    private val persistedHardwareConfig = appPreferences.loadActiveHardwareConfig()
+    private val initialAppSettings = appPreferences.loadAppSettings()
     private val _state = MutableStateFlow(
         AppUiState(
-            appSettings = appPreferences.loadAppSettings(),
-            hardwareConfig = HardwareConfigState(draft = appPreferences.loadHardwareConfigDraft()),
+            initialization = AppInitializationState(status = AppLoadStatus.READY),
+            appSettings = initialAppSettings,
+            hardwareConfig = HardwareConfigState(
+                activeConfig = ActiveHardwareConfig(persistedHardwareConfig),
+                draft = persistedHardwareConfig,
+            ),
+            dose = DoseRateCalculator.calculate(
+                MeasurementState(),
+                ActiveHardwareConfig(persistedHardwareConfig),
+            ),
         )
     )
     val state: StateFlow<AppUiState> = _state.asStateFlow()
+    private val _configWriteResults = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
+
+    /** Итог последней записи конфигурации; `true` приходит после применения подтверждающего кадра к [state]. */
+    val configWriteResults: SharedFlow<Boolean> = _configWriteResults
     private var observedBluetooth: BluetoothInterface? = null
     private var dosimeterDao: DosimeterDao? = null
     private val spectrumCalibration = energyCalculator()
+
+    init {
+        AppLogStore.levelThreshold = initialAppSettings.applicationLogLevel
+    }
 
     fun observeDetectorDao(dao: DosimeterDao) {
         if (dosimeterDao === dao) return
@@ -410,6 +435,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun activeHardwareConfigValues(): HardwareConfigValues =
+        _state.value.hardwareConfig.activeConfig?.values
+            ?: appPreferences.loadActiveHardwareConfig()
+
+
     fun updateHardwareConfigDraft(config: HardwareConfigValues, persist: Boolean = false) {
         if (persist) appPreferences.saveActiveHardwareConfig(config)
         _state.update { current ->
@@ -417,11 +447,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun writeHardwareConfig(
-        config: HardwareConfigValues,
-        onResponse: () -> Unit,
-        onFailure: () -> Unit,
-    ): Boolean {
+    /** Запускает запись; итог (`true` - подтверждена, `false` - отказ или таймаут) приходит в [configWriteResults]. */
+    fun writeHardwareConfig(config: HardwareConfigValues): Boolean {
         val bluetooth = observedBluetooth ?: return false
         if (!_state.value.connection.deviceReady) return false
 
@@ -434,17 +461,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         bluetooth.sendConfig(
-            onResponse = {
-                _state.update { current ->
-                    current.copy(
-                        hardwareConfig = current.hardwareConfig.copy(
-                            writePhase = HardwareConfigWritePhase.IDLE,
-                            writeError = null,
-                        )
-                    )
-                }
-                onResponse()
-            },
             onFailure = {
                 _state.update { current ->
                     current.copy(
@@ -454,16 +470,48 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     )
                 }
-                onFailure()
+                _configWriteResults.tryEmit(false)
             },
             config = config,
         )
         return true
     }
 
+    /**
+     * [writeHardwareConfig] с ожиданием: подтверждение приходит после применения кадра
+     * к `activeConfig`. `false` — нет связи или запись не подтверждена (таймаут в BLE-слое).
+     */
+    suspend fun writeHardwareConfigConfirmed(config: HardwareConfigValues): Boolean = coroutineScope {
+        val result = async(start = CoroutineStart.UNDISPATCHED) { configWriteResults.first() }
+        if (!writeHardwareConfig(config)) {
+            result.cancel()
+            return@coroutineScope false
+        }
+        result.await()
+    }
+
     fun updateAppSettings(settings: AppSettings, persist: Boolean = true) {
         if (persist) appPreferences.saveAppSettings(settings)
+        AppLogStore.levelThreshold = settings.applicationLogLevel
         _state.update { current -> current.copy(appSettings = settings) }
+    }
+
+    fun toggleDoseUnits() {
+        val current = _state.value.appSettings
+        val nextMode = if (current.doseUnitMode == DoseUnitMode.MICRO_SIEVERT) {
+            DoseUnitMode.MICRO_ROENTGEN
+        } else {
+            DoseUnitMode.MICRO_SIEVERT
+        }
+        updateAppSettings(current.copy(doseUnitMode = nextMode))
+    }
+
+    fun publishCalibration(state: CalibrationState) {
+        _state.update { current -> current.copy(calibration = state) }
+    }
+
+    fun clearCalibration() {
+        _state.update { current -> current.copy(calibration = CalibrationState()) }
     }
 
     fun updateSpectrumDisplay(display: SpectrumDisplayState) {
@@ -554,6 +602,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             btt.deviceFrameUpdates.collect { update ->
                 val frame = update.frame
+                val updatesActiveConfig = frame.initialConfiguration || update.confirmsConfigWrite
                 val current = _state.value
                 val configValues = frame.hardwareConfig.toStateValues(
                     frameType = frame.frameType,
@@ -561,7 +610,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         ?: current.hardwareConfig.activeConfig?.values?.resolution
                         ?: SpectrumResolution.CHANNELS_1024,
                 )
-                if (update.shouldUpdateActiveConfig) {
+                if (updatesActiveConfig) {
                     appPreferences.saveActiveHardwareConfig(configValues)
                 }
                 _state.update { current ->
@@ -587,12 +636,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             frameType = frame.frameType,
                             receivedAtElapsedRealtimeMs = frame.completedAtMs,
                         ),
-                        activeConfig = if (update.shouldUpdateActiveConfig) {
+                        activeConfig = if (updatesActiveConfig) {
                             ActiveHardwareConfig(configValues)
                         } else {
                             current.hardwareConfig.activeConfig
                         },
-                        draft = if (update.shouldUpdateActiveConfig) {
+                        draft = if (updatesActiveConfig) {
                             configValues
                         } else {
                             current.hardwareConfig.draft
@@ -628,6 +677,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         hardwareConfig = hardwareConfig,
                         hardwareLog = frame.logEntries.toList(),
                     )
+                }
+                if (update.confirmsConfigWrite) {
+                    _state.update { current ->
+                        current.copy(
+                            hardwareConfig = current.hardwareConfig.copy(
+                                writePhase = HardwareConfigWritePhase.IDLE,
+                                writeError = null,
+                            )
+                        )
+                    }
+                    _configWriteResults.tryEmit(true)
                 }
             }
         }

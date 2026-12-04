@@ -51,7 +51,8 @@ data class DeviceFrame(
 
 data class DeviceFrameUpdate(
     val frame: DeviceFrame,
-    val shouldUpdateActiveConfig: Boolean,
+    /** Кадр является ответом на запись конфигурации. */
+    val confirmsConfigWrite: Boolean = false,
 )
 
 /**

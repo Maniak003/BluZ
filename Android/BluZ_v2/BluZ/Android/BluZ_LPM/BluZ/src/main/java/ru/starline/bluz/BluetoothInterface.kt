@@ -105,7 +105,6 @@ class BluetoothInterface {
     private var pendingConfigWrite: PendingConfigWrite? = null
 
     private data class PendingConfigWrite(
-        val onResponse: () -> Unit,
         val onFailure: () -> Unit,
         val timeout: Runnable,
         var sentAtElapsedRealtimeMs: Long = 0L
@@ -993,11 +992,10 @@ class BluetoothInterface {
         sampleTime = GO.sampleTime,
     )
 
-    /** Sends the full configuration and reports exactly one subsequent complete frame or a timeout. */
+    /** Sends the full configuration; the next complete frame is flagged [DeviceFrameUpdate.confirmsConfigWrite], a timeout calls [onFailure]. */
     @OptIn(ExperimentalUnsignedTypes::class)
     fun sendConfig(
         timeoutMs: Long = CONFIG_WRITE_CONFIRM_TIMEOUT_MS,
-        onResponse: () -> Unit,
         onFailure: () -> Unit,
         config: HardwareConfigValues? = null,
     ): ConfigWriteRequest {
@@ -1008,7 +1006,7 @@ class BluetoothInterface {
 
         lateinit var pending: PendingConfigWrite
         val timeout = Runnable { failConfigWrite(pending) }
-        pending = PendingConfigWrite(onResponse, onFailure, timeout)
+        pending = PendingConfigWrite(onFailure, timeout)
         val armed = synchronized(configWriteLock) {
             if (pendingConfigWrite != null) {
                 false
@@ -1048,17 +1046,10 @@ class BluetoothInterface {
             }
         }
         callbackHandler.post {
-            if (pending != null) {
-                try {
-                    pending.onResponse()
-                } catch (error: Exception) {
-                    Log.e("BluZ-BT", "Configuration response callback failed", error)
-                }
-            }
             _deviceFrameUpdates.tryEmit(
                 DeviceFrameUpdate(
                     frame = frame,
-                    shouldUpdateActiveConfig = frame.initialConfiguration || pending != null,
+                    confirmsConfigWrite = pending != null,
                 )
             )
         }

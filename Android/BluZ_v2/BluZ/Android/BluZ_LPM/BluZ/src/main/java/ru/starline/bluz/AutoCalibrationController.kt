@@ -2,7 +2,6 @@ package ru.starline.bluz
 
 import android.util.Log
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -10,7 +9,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import ru.starline.bluz.GO
 import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlin.math.max
@@ -105,7 +103,22 @@ import kotlin.math.roundToInt
  */
 class AutoCalibrationController(
     private val scope: CoroutineScope,
+    private val host: AutoCalibrationHost,
 ) {
+    private var spectrometerAssumedRunning: Boolean = false
+
+    /** Последний подтверждённый прибором слепок настроек. */
+    private fun active(): HardwareConfigValues = host.activeConfig()
+
+    /**
+     * Записывает в прибор слепок `transform(active())` и ждёт подтверждения.
+     * Следующие шаги читают уже подтверждённое состояние через [active].
+     */
+    private suspend fun writeConfig(transform: (HardwareConfigValues) -> HardwareConfigValues) {
+        if (!host.writeConfig(transform(active()))) {
+            throw IllegalStateException(host.getString(R.string.ac_err_config_write))
+        }
+    }
 
     /** Режим автокалибровки, выбирается пользователем в диалоге. */
     enum class Mode {
@@ -293,12 +306,32 @@ class AutoCalibrationController(
         else -> 60
     }
 
-    /** Текущее количество каналов спектра по `GO.spectrResolution` (0=1024, 1=2048, 2=4096). */
-    private fun currentChannels(): Int = when (GO.spectrResolution) {
-        1 -> 2048
-        2 -> 4096
-        else -> 1024
+    private fun currentChannels(): Int = active().resolution.channels
+
+    private fun energyAtLastChannel(channels: Int): Float {
+        val scale = when (active().resolution) {
+            SpectrumResolution.CHANNELS_2048 -> 2.0
+            SpectrumResolution.CHANNELS_4096 -> 1.0
+            SpectrumResolution.CHANNELS_1024 -> 4.0
+        }
+        val x = channels * scale - 1.0
+        return (
+            active().calCoefficientA * x.pow(4.0) +
+                active().calCoefficientB * x.pow(3.0) +
+                active().calCoefficientC * x.pow(2.0) +
+                active().calCoefficientD * x +
+                active().calCoefficientE
+            ).toFloat()
     }
+
+    private fun ensureSpectrometerRunning() {
+        if (host.isSpectrometerRunning() || spectrometerAssumedRunning) return
+        Log.i("BluZ-AutoCalib", "Spectrometer not running, sending cmd_startup_spectrometer (2u)")
+        host.sendCommand(2u)
+        spectrometerAssumedRunning = true
+    }
+
+    private fun spectrumSum(channels: Int): Double = host.spectrumCopy(channels).sum()
 
     // ───────────────────────────── Public API ─────────────────────────────
 
@@ -319,19 +352,24 @@ class AutoCalibrationController(
      */
     fun start(mode: Mode) {
         if (job?.isActive == true) return
-        _state.value = State(phase = Phase.IDLE, mode = mode,
-            currentHv = GO.propHVoltage.toInt(), currentComparator = GO.propComparator.toInt())
+        spectrometerAssumedRunning = false
+        _state.value = State(
+            phase = Phase.IDLE,
+            mode = mode,
+            currentHv = active().highVoltage,
+            currentComparator = active().comparator,
+        )
         job = scope.launch {
             try {
                 runProcedure(mode)
             } catch (ce: CancellationException) {
                 _state.value = _state.value.copy(phase = Phase.IDLE,
-                    message = GO.mainContext.getString(R.string.ac_cancelled_by_user), failure = null)
+                    message = host.getString(R.string.ac_cancelled_by_user), failure = null)
                 throw ce
             } catch (t: Throwable) {
                 Log.e("BluZ-AutoCalib", "Procedure failed", t)
                 _state.value = _state.value.copy(phase = Phase.IDLE,
-                    failure = GO.mainContext.getString(R.string.msg_error_fmt, t.message ?: t.javaClass.simpleName))
+                    failure = host.getString(R.string.msg_error_fmt, t.message ?: t.javaClass.simpleName))
             }
         }
     }
@@ -354,28 +392,29 @@ class AutoCalibrationController(
      * фактическая запись делается в `scope.launch`.
      *
      * Side effects:
-     *  - Перезаписывает `GO.propHVoltage` / `GO.propComparator` / `GO.propCoef{1024|2048|4096}*`
-     *    (в зависимости от текущего разрешения)
-    *  - Отправляет `cmd_setup` и ждёт фрейм состояния прибора
-    *  - Сохраняет фактическую конфигурацию из ответа в SharedPreferences
-    *  - Обновляет `_state` на `Phase.APPLYING` → `Phase.DONE` или сообщает об ошибке
+     *  - Обновляет working/draft hardware config (HV, comparator, polynomial)
+     *  - Отправляет `cmd_setup` и ждёт фрейм состояния прибора
+     *  - Подтверждённый ответ обновляет `activeConfig` через BLE→ViewModel
+     *  - Обновляет `_state` на `Phase.APPLYING` → `Phase.DONE` или сообщает об ошибке
      *
      * Если pendingResult == null (фаза AWAITING_APPLY не достигнута) — функция выходит молча.
      */
     fun applyPending() {
         val pending = _state.value.pendingResult ?: return
         scope.launch {
-            _state.value = _state.value.copy(phase = Phase.APPLYING, message = GO.mainContext.getString(R.string.ac_writing))
-            GO.propHVoltage = pending.newHv.toUShort()
-            GO.propComparator = pending.newComparator.toUShort()
-            //writeCurrentResolutionCoefs(pending.cA, pending.cB, pending.cC)
-            GO.propCoef4096A = pending.cA
-            GO.propCoef4096B = pending.cB
-            GO.propCoef4096C = pending.cC
-            GO.propCoef4096D = pending.cD
-            GO.propCoef4096E = pending.cE
+            _state.value = _state.value.copy(phase = Phase.APPLYING, message = host.getString(R.string.ac_writing))
             try {
-                sendConfigAndAwaitResponse()
+                writeConfig {
+                    it.copy(
+                        highVoltage = pending.newHv,
+                        comparator = pending.newComparator,
+                        calCoefficientA = pending.cA,
+                        calCoefficientB = pending.cB,
+                        calCoefficientC = pending.cC,
+                        calCoefficientD = pending.cD,
+                        calCoefficientE = pending.cE,
+                    )
+                }
             } catch (error: IllegalStateException) {
                 _state.value = _state.value.copy(
                     phase = Phase.IDLE,
@@ -384,7 +423,7 @@ class AutoCalibrationController(
                 return@launch
             }
             _state.value = _state.value.copy(phase = Phase.DONE,
-                message = GO.mainContext.getString(R.string.ac_done_calibrated), progressPercent = 100)
+                message = host.getString(R.string.ac_done_calibrated), progressPercent = 100)
         }
     }
 
@@ -396,7 +435,7 @@ class AutoCalibrationController(
      * простое `job?.cancel()` без эффекта.
      *
      * Применяется состояние прибора в момент отмены **не откатывается** — что было записано
-    * через `sendConfigAndAwaitResponse()` до отмены, в приборе и останется. Пользователь может
+    * через `writeConfig()` до отмены, в приборе и останется. Пользователь может
      * восстановить старые настройки через ручной ввод или повторный запуск.
      */
     fun cancel() {
@@ -417,54 +456,47 @@ class AutoCalibrationController(
      */
     fun startComparatorOnly() {
         if (job?.isActive == true) return
-        val initialHv = GO.propHVoltage.toInt()
-        val initialComp = GO.propComparator.toInt()
+        spectrometerAssumedRunning = false
+        val initialHv = active().highVoltage
+        val initialComp = active().comparator
         _state.value = State(phase = Phase.IDLE, mode = Mode.PRIMARY,
             currentHv = initialHv, currentComparator = initialComp)
         job = scope.launch {
             try {
                 val channels = currentChannels()
-                if (!GO.specterRunning) {
-                    GO.BTT.sendCommand(2u)
-                    GO.specterRunning = true
-                    delay(1_500L)
-                }
+                ensureSpectrometerRunning()
+                if (spectrometerAssumedRunning) delay(1_500L)
                 // Без UserPrompt + cmd_find_device — пользователь уже подтвердил отсутствие
                 // источника в стартовом диалоге standalone-подбора. Сразу начинаем подбор.
                 val newComp = tuneComparatorAtCurrentHv(channels)
                 // pendingResult с теми же значениями HV и полинома — applyPending запишет
                 // только новый компаратор, остальное останется как было.
-                val powVal = when (GO.spectrResolution) {
-                    1 -> 2.0    // 2048
-                    2 -> 1.0    // 4096
-                    else -> 4.0 // 1024
-                }
-                val eLast = (GO.propCoef4096A * (channels * powVal - 1).toDouble().pow(4.0)
-                    + GO.propCoef4096B * (channels * powVal - 1).toDouble().pow(3.0)
-                    + GO.propCoef4096C *(channels * powVal - 1).toDouble().pow(2.0)
-                    + GO.propCoef4096D *(channels * powVal - 1).toDouble()
-                    + GO.propCoef4096E).toFloat()
+                val eLast = energyAtLastChannel(channels)
                 _state.value = _state.value.copy(
                     phase = Phase.AWAITING_APPLY,
-                    message = GO.mainContext.getString(R.string.ac_done_apply_comp),
+                    message = host.getString(R.string.ac_done_apply_comp),
                     progressPercent = 100,
                     currentHv = initialHv, currentComparator = newComp,
                     pendingResult = PendingResult(
                         oldHv = initialHv, newHv = initialHv,
                         oldComparator = initialComp, newComparator = newComp,
-                        cA = GO.propCoef4096A, cB = GO.propCoef4096B, cC = GO.propCoef4096C, cD = GO.propCoef4096D, cE =GO.propCoef4096E,
+                        cA = active().calCoefficientA,
+                        cB = active().calCoefficientB,
+                        cC = active().calCoefficientC,
+                        cD = active().calCoefficientD,
+                        cE = active().calCoefficientE,
                         peaks = emptyList(), residualKev = 0f,
                         eAtLastChannel = eLast,
                     ),
                 )
             } catch (ce: CancellationException) {
                 _state.value = _state.value.copy(phase = Phase.IDLE,
-                    message = GO.mainContext.getString(R.string.ac_cancelled), failure = null)
+                    message = host.getString(R.string.ac_cancelled), failure = null)
                 throw ce
             } catch (t: Throwable) {
                 Log.e("BluZ-AutoCalib", "Comparator-only failed", t)
                 _state.value = _state.value.copy(phase = Phase.IDLE,
-                    failure = GO.mainContext.getString(R.string.msg_error_fmt, t.message ?: t.javaClass.simpleName))
+                    failure = host.getString(R.string.msg_error_fmt, t.message ?: t.javaClass.simpleName))
             }
         }
     }
@@ -511,39 +543,38 @@ class AutoCalibrationController(
      */
     private suspend fun runProcedure(mode: Mode) {
         val channels = currentChannels()
-        val initialHv = GO.propHVoltage.toInt()
-        val initialComp = GO.propComparator.toInt()
+        val initialHv = active().highVoltage
+        val initialComp = active().comparator
         // Сохраняем исходные коэффициенты полинома — пригодятся для HV_AND_COMPARATOR
         // (там полином не перезаписывается, итоговый pendingResult должен вернуть
         // именно исходные коэффициенты).
-        //val (initCA, initCB, initCC) = currentResolutionCoefs()
-        val initCA = GO.propCoef4096A
-        val initCB = GO.propCoef4096B
-        val initCC = GO.propCoef4096C
-        val initCD = GO.propCoef4096D
-        val initCE = GO.propCoef4096E
+        val initCA = active().calCoefficientA
+        val initCB = active().calCoefficientB
+        val initCC = active().calCoefficientC
+        val initCD = active().calCoefficientD
+        val initCE = active().calCoefficientE
         Log.i("BluZ-AutoCalib", "=== START procedure mode=$mode channels=$channels initialHv=$initialHv initialComp=$initialComp ===")
 
         // Убедиться что спектрометр запущен. cmd_startup_spectrometer (2u) — toggle,
         // поэтому шлём только если флаг говорит «не запущен». Без активного спектрометра
         // буфер spectrData будет нулевой, фаза 1 ВВ не найдёт ни одного пика и упадёт.
-        if (!GO.specterRunning) {
-            Log.i("BluZ-AutoCalib", "Spectrometer not running, sending cmd_startup_spectrometer (2u)")
-            GO.BTT.sendCommand(2u)
-            GO.specterRunning = true
+        ensureSpectrometerRunning()
+        if (spectrometerAssumedRunning) {
             delay(1_500L)  // дать прибору применить старт и начать заполнять буфер
         }
 
         // Сброс полинома к 1:1 — только для режимов где мы его пересчитываем.
         // В HV_AND_COMPARATOR полином остаётся как был.
         if (mode != Mode.HV_AND_COMPARATOR) {
-            //writeCurrentResolutionCoefs(0.0f, 1.0f, 0.0f)
-            GO.propCoef4096A = 0.0f
-            GO.propCoef4096B = 0.0f
-            GO.propCoef4096C = 0.0f
-            GO.propCoef4096D = 1.0f
-            GO.propCoef4096E = 0.0f
-
+            writeConfig {
+                it.copy(
+                    calCoefficientA = 0.0f,
+                    calCoefficientB = 0.0f,
+                    calCoefficientC = 0.0f,
+                    calCoefficientD = 1.0f,
+                    calCoefficientE = 0.0f,
+                )
+            }
             Log.i("BluZ-AutoCalib", "Polynom reset to 1:1 (A=0 B=1 C=0)")
         }
 
@@ -555,12 +586,12 @@ class AutoCalibrationController(
         if (mode != Mode.POLYNOMIAL_ONLY) {
             // ─── ФАЗА 1: подбор компаратора БЕЗ источника при V=100 ───
             requestUserAction(UserPrompt.RemoveSourceForCompTuning,
-                GO.mainContext.getString(R.string.ac_prompt_remove_comp))
+                host.getString(R.string.ac_prompt_remove_comp))
             finalComp = tuneComparatorByIteration(channels)
 
             // ─── ФАЗА 2: bracket scan ВВ при HV=500 и HV=100 ───
             requestUserAction(UserPrompt.PlaceSourceForCalibration,
-                GO.mainContext.getString(R.string.ac_prompt_place_hv))
+                host.getString(R.string.ac_prompt_place_hv))
             val bracketRes = tuneHvByBracket500and100(channels)
             finalHv = bracketRes.tunedV
             // Используем ближайшую bracket-точку как «prev» для refine 1 — даёт локальную
@@ -574,7 +605,7 @@ class AutoCalibrationController(
         // (отдельный prompt, чтобы заголовок был «Поднесите источник», а не «Верните»).
         if (mode == Mode.POLYNOMIAL_ONLY) {
             requestUserAction(UserPrompt.PlaceSourceForPolynomOnly,
-                GO.mainContext.getString(R.string.ac_prompt_place_poly))
+                host.getString(R.string.ac_prompt_place_poly))
         }
 
         // ─── ФАЗА 3 (×N): накопление ACC_REFINE_IMPULSES → полином → корректировка V ───
@@ -590,28 +621,30 @@ class AutoCalibrationController(
         for (i in 1..refineIters) {
             _state.value = _state.value.copy(
                 phase = Phase.ACCUMULATING,
-                message = GO.mainContext.getString(R.string.ac_iter_accumulating, i, REFINE_ITERATIONS, ACC_REFINE_IMPULSES),
+                message = host.getString(R.string.ac_iter_accumulating, i, REFINE_ITERATIONS, ACC_REFINE_IMPULSES),
                 iteration = i, progressPercent = 0, currentHv = finalHv,
             )
             applyHvAndClearSpectrum(finalHv)
             val spec = accumulateByCounts(ACC_REFINE_IMPULSES, channels) { pct, counts ->
                 _state.value = _state.value.copy(progressPercent = pct,
-                    message = GO.mainContext.getString(R.string.ac_iter_progress, i, counts, ACC_REFINE_IMPULSES))
+                    message = host.getString(R.string.ac_iter_progress, i, counts, ACC_REFINE_IMPULSES))
             }
             _state.value = _state.value.copy(phase = Phase.ANALYZING,
-                message = GO.mainContext.getString(R.string.ac_iter_analyzing, i), progressPercent = null)
+                message = host.getString(R.string.ac_iter_analyzing, i), progressPercent = null)
             val result = AutoCalibrator.analyze(spec, channels)
             when (result) {
                 is AutoCalibrator.Result.Ok -> {
                     analysis = result
-                    //writeCurrentResolutionCoefs(result.cA, result.cB, result.cC)
-                    GO.propCoef4096A = result.cA
-                    GO.propCoef4096B = result.cB
-                    GO.propCoef4096C = result.cC
-                    GO.propCoef4096D = result.cD
-                    GO.propCoef4096E = result.cE
-
-                    val eLast = GO.enrgCalc.channelToEnergy(channels - 1, GO.spectrResolution)
+                    writeConfig {
+                        it.copy(
+                            calCoefficientA = result.cA,
+                            calCoefficientB = result.cB,
+                            calCoefficientC = result.cC,
+                            calCoefficientD = result.cD,
+                            calCoefficientE = result.cE,
+                        )
+                    }
+                    val eLast = energyAtLastChannel(channels)
                     /*val eLast = result.cA * (channels - 1) * (channels - 1) +
                                 result.cB * (channels - 1) + result.cC*/
                     Log.i("BluZ-AutoCalib",
@@ -679,18 +712,18 @@ class AutoCalibrationController(
                     finalHv = newV
                 }
                 AutoCalibrator.Result.WeakSignal ->
-                    throw IllegalStateException(GO.mainContext.getString(R.string.ac_err_weak_signal, i))
+                    throw IllegalStateException(host.getString(R.string.ac_err_weak_signal, i))
                 AutoCalibrator.Result.NoRa226Pattern ->
-                    throw IllegalStateException(GO.mainContext.getString(R.string.ac_err_no_peaks, i))
+                    throw IllegalStateException(host.getString(R.string.ac_err_no_peaks, i))
                 is AutoCalibrator.Result.UnreasonableFit ->
-                    throw IllegalStateException(GO.mainContext.getString(R.string.ac_err_bad_peaks, i, result.reason))
+                    throw IllegalStateException(host.getString(R.string.ac_err_bad_peaks, i, result.reason))
             }
         }
 
         // В HV_AND_COMPARATOR и POLYNOMIAL_ONLY analysis может быть null/из 1 итерации.
         // В PRIMARY обязательно должен быть.
         if (mode == Mode.PRIMARY && analysis == null) {
-            throw IllegalStateException(GO.mainContext.getString(R.string.ac_err_not_converged, REFINE_ITERATIONS))
+            throw IllegalStateException(host.getString(R.string.ac_err_not_converged, REFINE_ITERATIONS))
         }
 
         // ─── ФИНАЛЬНАЯ ПОДГОНКА КОМПАРАТОРА при готовом V ───
@@ -699,7 +732,7 @@ class AutoCalibrationController(
         // обрезать полезные первые каналы спектра. Пересматриваем компаратор на финальном V.
         if (mode != Mode.POLYNOMIAL_ONLY) {
             requestUserAction(UserPrompt.RemoveSourceForCompTuning,
-                GO.mainContext.getString(R.string.ac_prompt_remove_comp_final, finalHv))
+                host.getString(R.string.ac_prompt_remove_comp_final, finalHv))
             // НЕ применяем V=100 — оставляем finalHv. Подбираем comp при нём.
             val refinedComp = tuneComparatorAtCurrentHv(channels)
             Log.i("BluZ-AutoCalib", "Final comparator at V=$finalHv: $finalComp → $refinedComp")
@@ -722,7 +755,7 @@ class AutoCalibrationController(
         val finalELast = finalCA * (channels - 1) * (channels - 1) + finalCB * (channels - 1) + finalCC
         _state.value = _state.value.copy(
             phase = Phase.AWAITING_APPLY,
-            message = GO.mainContext.getString(R.string.ac_done_apply),
+            message = host.getString(R.string.ac_done_apply),
             progressPercent = 100,
             currentHv = finalHv, currentComparator = finalComp,
             pendingResult = PendingResult(
@@ -779,12 +812,11 @@ class AutoCalibrationController(
         for (iter in 1..MAX_COMP_ITERATIONS) {
             _state.value = _state.value.copy(
                 phase = Phase.COMPARATOR_TUNING,
-                message = GO.mainContext.getString(R.string.ac_comp_tuning, iter, comp),
+                message = host.getString(R.string.ac_comp_tuning, iter, comp),
                 currentComparator = comp, iteration = iter,
                 progressPercent = (iter - 1) * 100 / MAX_COMP_ITERATIONS,
             )
-            GO.propComparator = comp.toUShort()
-            sendConfigAndAwaitResponse()
+            writeConfig { it.copy(comparator = comp) }
             // Накопление по времени С АКТИВНЫМ ожиданием очистки буфера до старта.
             // Без источника естественный фон даёт единицы счётов/сек — по времени
             // надёжнее чем по импульсам (которых может не набраться за разумное время).
@@ -844,8 +876,7 @@ class AutoCalibrationController(
     ): Int {
         val withSafety = (converged + baseStep).coerceAtMost(1023)
         Log.i("BluZ-AutoCalib", "Comp converged at $converged ($reason), +1 step → $withSafety")
-        GO.propComparator = withSafety.toUShort()
-        sendConfigAndAwaitResponse()
+        writeConfig { it.copy(comparator = withSafety) }
         return withSafety
     }
 
@@ -868,33 +899,33 @@ class AutoCalibrationController(
 
         _state.value = _state.value.copy(
             phase = Phase.HV_TUNING,
-            message = GO.mainContext.getString(R.string.ac_bracket_accumulating, 1, HV_BRACKET_HIGH),
+            message = host.getString(R.string.ac_bracket_accumulating, 1, HV_BRACKET_HIGH),
             currentHv = HV_BRACKET_HIGH, iteration = 1, progressPercent = 0)
         applyHvAndClearSpectrum(HV_BRACKET_HIGH)
         val spec500 = accumulateByCounts(ACC_REFINE_IMPULSES, channels) { pct, counts ->
             _state.value = _state.value.copy(progressPercent = pct / 2,
-                message = GO.mainContext.getString(R.string.ac_bracket_progress, 1, HV_BRACKET_HIGH, counts, ACC_REFINE_IMPULSES))
+                message = host.getString(R.string.ac_bracket_progress, 1, HV_BRACKET_HIGH, counts, ACC_REFINE_IMPULSES))
         }
         val ch500 = findBrightestPeakCh(spec500, channels)
-            ?: throw IllegalStateException(GO.mainContext.getString(R.string.ac_err_no_609, HV_BRACKET_HIGH))
+            ?: throw IllegalStateException(host.getString(R.string.ac_err_no_609, HV_BRACKET_HIGH))
         Log.i("BluZ-AutoCalib", "Bracket point 1: V=$HV_BRACKET_HIGH → ch_609=$ch500")
 
         _state.value = _state.value.copy(
-            message = GO.mainContext.getString(R.string.ac_bracket_accumulating, 2, HV_BRACKET_LOW),
+            message = host.getString(R.string.ac_bracket_accumulating, 2, HV_BRACKET_LOW),
             currentHv = HV_BRACKET_LOW, iteration = 2, progressPercent = 50)
         applyHvAndClearSpectrum(HV_BRACKET_LOW)
         val spec100 = accumulateByCounts(ACC_REFINE_IMPULSES, channels) { pct, counts ->
             _state.value = _state.value.copy(progressPercent = 50 + pct / 2,
-                message = GO.mainContext.getString(R.string.ac_bracket_progress, 2, HV_BRACKET_LOW, counts, ACC_REFINE_IMPULSES))
+                message = host.getString(R.string.ac_bracket_progress, 2, HV_BRACKET_LOW, counts, ACC_REFINE_IMPULSES))
         }
         val ch100 = findBrightestPeakCh(spec100, channels)
-            ?: throw IllegalStateException(GO.mainContext.getString(R.string.ac_err_no_609, HV_BRACKET_LOW))
+            ?: throw IllegalStateException(host.getString(R.string.ac_err_no_609, HV_BRACKET_LOW))
         Log.i("BluZ-AutoCalib", "Bracket point 2: V=$HV_BRACKET_LOW → ch_609=$ch100")
 
         val deltaCh = (ch100 - ch500).toFloat()
         val deltaV = (HV_BRACKET_LOW - HV_BRACKET_HIGH).toFloat()  // = -400
         if (abs(deltaCh) < 5f) {
-            throw IllegalStateException(GO.mainContext.getString(R.string.ac_err_hv_no_effect, ch500, ch100))
+            throw IllegalStateException(host.getString(R.string.ac_err_hv_no_effect, ch500, ch100))
         }
         val sensitivity = deltaCh / deltaV  // ch/V
         hvSensitivity = sensitivity
@@ -934,14 +965,14 @@ class AutoCalibrationController(
      * @param message текст для пользователя (передаётся в state.message и отображается в диалоге).
      */
     private suspend fun requestUserAction(prompt: UserPrompt, message: String) {
-        GO.BTT.sendCommand(6u)  // cmd_find_device
+        host.sendCommand(6u)  // cmd_find_device
         userPromptResolved = false
         _state.value = _state.value.copy(message = message, userPrompt = prompt, progressPercent = null)
         while (!userPromptResolved && scope.isActive) delay(200L)
         _state.value = _state.value.copy(userPrompt = null,
-            message = GO.mainContext.getString(R.string.ac_wait_3s))
+            message = host.getString(R.string.ac_wait_3s))
         delay(3_000L)
-        GO.BTT.sendCommand(1u)
+        host.sendCommand(1u)
         delay(500L)
     }
 
@@ -949,7 +980,7 @@ class AutoCalibrationController(
      * Применяет новое значение ВВ в прибор и подготавливает буфер для следующего измерения.
      *
      * Шаги:
-     *  1. Обновляет `GO.propHVoltage`.
+     *  1. Обновляет working HV.
      *  2. Отправляет конфигурацию и ждёт фрейм; при отсутствии ответа процедура завершается с ошибкой.
      *  3. Пауза [HV_STABILIZE_MS] на стабилизацию SiPM.
      *  4. `cmd_clear_specter` + 500 мс — очистка буфера для чистого следующего накопления.
@@ -958,27 +989,10 @@ class AutoCalibrationController(
      */
     private suspend fun applyHvAndClearSpectrum(newHv: Int) {
         Log.i("BluZ-AutoCalib", "applyHvAndClearSpectrum: writing HV=$newHv")
-        GO.propHVoltage = newHv.toUShort()
-        sendConfigAndAwaitResponse()
+        writeConfig { it.copy(highVoltage = newHv) }
         delay(HV_STABILIZE_MS)
-        GO.BTT.sendCommand(1u)
+        host.sendCommand(1u)
         delay(500L)
-    }
-
-    /** Sends once and fails if no response is received. */
-    private suspend fun sendConfigAndAwaitResponse() {
-        val result = CompletableDeferred<Boolean>()
-        val request = GO.BTT.sendConfig(
-            onResponse = { result.complete(true) },
-            onFailure = { result.complete(false) }
-        )
-        try {
-            if (!result.await()) {
-                throw IllegalStateException(GO.mainContext.getString(R.string.ac_err_config_write))
-            }
-        } finally {
-            request.cancel()
-        }
     }
 
     /**
@@ -1045,21 +1059,21 @@ class AutoCalibrationController(
      * не наберётся за разумное время.
      */
     private suspend fun clearAndAccumulateByTime(durationMs: Long, channels: Int): DoubleArray {
-        GO.BTT.sendCommand(1u)  // cmd_clear_specter
+        host.sendCommand(1u)  // cmd_clear_specter
         // Ждём пока буфер реально очистится — до 5 сек или пока sum < 100.
         val clearStart = System.currentTimeMillis()
         while (System.currentTimeMillis() - clearStart < 5_000L && scope.isActive) {
-            if (GO.drawSPECTER.spectrData.sum() < 100.0) break
+            if (spectrumSum(channels) < 100.0) break
             delay(200L)
         }
-        val clearedSum = GO.drawSPECTER.spectrData.sum().toInt()
+        val clearedSum = spectrumSum(channels).toInt()
         Log.i("BluZ-AutoCalib", "clearAndAccumulateByTime: cleared in ${System.currentTimeMillis() - clearStart}ms, sum=$clearedSum")
         // Теперь накапливаем по времени.
         val started = System.currentTimeMillis()
         while (scope.isActive && System.currentTimeMillis() - started < durationMs) {
             delay(250L)
         }
-        return GO.drawSPECTER.spectrData.copyOf(channels)
+        return host.spectrumCopy(channels)
     }
 
     /**
@@ -1084,7 +1098,7 @@ class AutoCalibrationController(
             onProgress(elapsed)
             delay(250L)
         }
-        return GO.drawSPECTER.spectrData.copyOf(channels)
+        return host.spectrumCopy(channels)
     }
 
     /**
@@ -1109,21 +1123,21 @@ class AutoCalibrationController(
     private suspend fun accumulateByCounts(
         targetCounts: Int, channels: Int, onProgress: (percent: Int, counts: Int) -> Unit
     ): DoubleArray {
-        GO.BTT.sendCommand(1u)  // cmd_clear_specter
+        host.sendCommand(1u)  // cmd_clear_specter
         // Активное ожидание реальной очистки буфера прибора.
         val clearStart = System.currentTimeMillis()
         val clearThreshold = (targetCounts * 0.05).toInt().coerceAtLeast(100)
         while (scope.isActive && System.currentTimeMillis() - clearStart < 5_000L) {
-            if (GO.drawSPECTER.spectrData.sum().toInt() < clearThreshold) break
+            if (spectrumSum(channels).toInt() < clearThreshold) break
             delay(200L)
         }
-        val clearedCounts = GO.drawSPECTER.spectrData.sum().toInt()
+        val clearedCounts = spectrumSum(channels).toInt()
         Log.i("BluZ-AutoCalib", "accumulateByCounts: cleared in ${System.currentTimeMillis() - clearStart}ms, sum=$clearedCounts")
 
         val started = System.currentTimeMillis()
         var lastCounts = 0
         while (scope.isActive) {
-            val counts = GO.drawSPECTER.spectrData.sum().toInt()
+            val counts = spectrumSum(channels).toInt()
             val pct = (counts * 100 / targetCounts).coerceIn(0, 100)
             if (counts != lastCounts) {
                 onProgress(pct, counts)
@@ -1136,7 +1150,7 @@ class AutoCalibrationController(
             }
             delay(500L)
         }
-        return GO.drawSPECTER.spectrData.copyOf(channels)
+        return host.spectrumCopy(channels)
     }
 
 }
