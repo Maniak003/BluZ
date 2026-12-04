@@ -205,7 +205,6 @@ public class MainActivity : FragmentActivity() {
         /* Проверяем запущен севис или нет */
         if (checkSerice()) {
             GO.drawObjectInit = true
-            GO.drawDozObjectInit = true
             Log.d("BluZ-BT", "Service is real running")
             GO.drawLOG.appendAppLogs("Service running.", 4)
             stopService(Intent(this, BleMonitoringService::class.java))
@@ -420,36 +419,6 @@ public class MainActivity : FragmentActivity() {
         GO.readConfigParameters()
         GO.initializeBluetoothInterface()
         (application as App).attachBluetoothInterface(GO.BTT)
-        if (GO.ColorDosimeter == 0) {
-            GO.ColorDosimeter = resources.getColor(R.color.ColorDosimeter, theme)
-        }
-        if (GO.ColorDosimeterSMA == 0) {
-            GO.ColorDosimeterSMA = resources.getColor(R.color.ColorDosimeterSMA, theme)
-        }
-        if (GO.ColorLin == 0) {
-            GO.ColorLin = resources.getColor(R.color.specterColorLin, theme)
-        }
-        if (GO.ColorLog == 0) {
-            GO.ColorLog = resources.getColor(R.color.specterColorLog, theme)
-        }
-        if (GO.ColorFone == 0) {
-            GO.ColorFone = resources.getColor(R.color.specterColorFone, theme)
-        }
-        if (GO.ColorFoneLg == 0) {
-            GO.ColorFoneLg = resources.getColor(R.color.specterColorFoneLg, theme)
-        }
-        if (GO.ColorLinGisto == 0) {
-            GO.ColorLinGisto = resources.getColor(R.color.specterColorLinGisto, theme)
-        }
-        if (GO.ColorLogGisto == 0) {
-            GO.ColorLogGisto = resources.getColor(R.color.specterColorLogGisto, theme)
-        }
-        if (GO.ColorFoneGisto == 0) {
-            GO.ColorFoneGisto = resources.getColor(R.color.specterColorFoneGisto, theme)
-        }
-        if (GO.ColorFoneLgGisto == 0) {
-            GO.ColorFoneLgGisto = resources.getColor(R.color.specterColorFoneLgGisto, theme)
-        }
         if (GO.fullScrn) {
             enableEdgeToEdge()
         }
@@ -478,7 +447,8 @@ public class MainActivity : FragmentActivity() {
         }
 
         //val activity = requireActivity()
-        mainLayout.setPadding(GO.paddingLeft, mainLayout.paddingTop, GO.paddingRight, mainLayout.paddingBottom)
+        val graphSettings = appViewModel.state.value.appSettings.graph
+        mainLayout.setPadding(graphSettings.paddingLeft, mainLayout.paddingTop, graphSettings.paddingRight, mainLayout.paddingBottom)
         /* Загрузка справочника изотопов */
         GO.loadIsotop()
         GO.startBluetoothTimer()
@@ -810,7 +780,7 @@ public class MainActivity : FragmentActivity() {
         fun applyStatVisibility(page: Int) {
             when (page) {
                 1 -> {  // Доза
-                    if (GO.initDOZ) {
+                    if (GO.drawDOZIMETER.isInitialized) {
                         GO.drawDOZIMETER.Init()
                         if (GO.drawDOZIMETER.dozVSize > 0 && GO.drawDOZIMETER.dozHSize > 0) {
                             GO.drawDOZIMETER.clearDozimeter()

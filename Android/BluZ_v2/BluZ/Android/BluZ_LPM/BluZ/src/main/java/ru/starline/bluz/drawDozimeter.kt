@@ -8,6 +8,7 @@ import android.util.Log
 import android.widget.ImageView
 import android.widget.TextView
 import java.lang.Math.log
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.createBitmap
 
 /**
@@ -35,6 +36,7 @@ class drawDozimeter {
     public var dozimeterSMA: DoubleArray = DoubleArray(dozimeterSize)
     public lateinit var dozView : ImageView
     public var dozxSize: Double = 4.0
+    var graphColors: GraphColors = GraphColors()
     val isInitialized: Boolean
         get() = this::dozBitmap.isInitialized
 
@@ -60,13 +62,13 @@ class drawDozimeter {
         }
     }
 
-    /** См. [drawSpecter.init]. Управляется флагом `GO.drawDozObjectInit`. */
+    /** См. [drawSpecter.init]. Bitmap пересоздаётся при `forceRecreate` или при первом вызове. */
     fun Init(forceRecreate: Boolean = false) {
         if (!this::dozView.isInitialized) {
             Log.w("BluZ-BT", "dozView not initialized, call init() first")
             return
         }
-        if (forceRecreate || GO.drawDozObjectInit || !this::dozBitmap.isInitialized) {
+        if (forceRecreate || !this::dozBitmap.isInitialized) {
             dozHSize = dozView.width
             dozVSize = dozView.height
             if ((dozHSize == 0) or (dozVSize == 0)) {
@@ -75,8 +77,6 @@ class drawDozimeter {
                 /* Подготавливаем bitmap для рисования */
                 dozBitmap = createBitmap(dozHSize, dozVSize)
                 dozCanvas = Canvas(dozBitmap)
-                GO.drawDozObjectInit = false
-                GO.initDOZ = true
             }
         } else {
             dozView.setImageBitmap(dozBitmap)
@@ -113,10 +113,10 @@ class drawDozimeter {
         var dozKoef: Double
         var SMAWindow: Int = 20
         var dozPaint: Paint = Paint()
-        dozPaint.color = GO.ColorDosimeter              // Цвет для отображения статистики дозиметра
+        dozPaint.color = graphColors.dosimeter ?: ContextCompat.getColor(dozView.context, R.color.ColorDosimeter)
         dozPaint.strokeWidth = 2.0f
         var dozPaintSMA: Paint = Paint()
-        dozPaintSMA.color = GO.ColorDosimeterSMA        // Цвет для отображения статистики дозиметра
+        dozPaintSMA.color = graphColors.dosimeterSma ?: ContextCompat.getColor(dozView.context, R.color.ColorDosimeterSMA)
         dozPaintSMA.strokeWidth = 4.0f
         var mIdx: Int = 0
         for (iii: Int in 0 until dozimeterSize) {

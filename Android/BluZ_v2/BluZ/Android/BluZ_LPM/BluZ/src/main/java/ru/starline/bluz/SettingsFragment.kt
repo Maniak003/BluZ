@@ -308,9 +308,8 @@ class SettingsFragment : Fragment() {
         return updatedColor
     }
 
-    private fun applySelectedGraphColorToLegacyPreview(color: Int) {
-        val isHistogram = appViewModel.state.value.appSettings.graph.spectrumType == SpectrumGraphType.HISTOGRAM
-        app.applySettingsPreviewColor(selectedGraphColorLayer(), isHistogram, color)
+    private fun redrawGraphPreview() {
+        app.settingsPreviewRenderer.exampRedraw(appViewModel.state.value.appSettings.graph)
     }
 
     private val chiFileLauncher = registerForActivityResult(
@@ -629,7 +628,7 @@ class SettingsFragment : Fragment() {
                     selG.setProgress(Color.green(color), false)
                     selB.setProgress(Color.blue(color), false)
                 }
-                app.settingsPreviewRenderer.exampRedraw()
+                redrawGraphPreview()
                 noChange = true
             }
         }
@@ -647,7 +646,8 @@ class SettingsFragment : Fragment() {
         selA.setOnSeekBarChangeListener(object : OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                 if (noChange) {
-                    updateSelectedGraphColorChannel(0, progress)?.let(::applySelectedGraphColorToLegacyPreview)
+                    updateSelectedGraphColorChannel(0, progress)
+                    redrawGraphPreview()
                 }
             }
             override fun onStartTrackingTouch(seekBar: SeekBar) {}
@@ -659,7 +659,8 @@ class SettingsFragment : Fragment() {
         selR.setOnSeekBarChangeListener(object : OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                 if (noChange) {
-                    updateSelectedGraphColorChannel(1, progress)?.let(::applySelectedGraphColorToLegacyPreview)
+                    updateSelectedGraphColorChannel(1, progress)
+                    redrawGraphPreview()
                 }
             }
             override fun onStartTrackingTouch(seekBar: SeekBar) {}
@@ -671,7 +672,8 @@ class SettingsFragment : Fragment() {
         selG.setOnSeekBarChangeListener(object : OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                 if (noChange) {
-                    updateSelectedGraphColorChannel(2, progress)?.let(::applySelectedGraphColorToLegacyPreview)
+                    updateSelectedGraphColorChannel(2, progress)
+                    redrawGraphPreview()
                 }
             }
             override fun onStartTrackingTouch(seekBar: SeekBar) {}
@@ -683,7 +685,8 @@ class SettingsFragment : Fragment() {
         selB.setOnSeekBarChangeListener(object : OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                 if (noChange) {
-                    updateSelectedGraphColorChannel(3, progress)?.let(::applySelectedGraphColorToLegacyPreview)
+                    updateSelectedGraphColorChannel(3, progress)
+                    redrawGraphPreview()
                 }
             }
             override fun onStartTrackingTouch(seekBar: SeekBar) {}
@@ -696,7 +699,7 @@ class SettingsFragment : Fragment() {
                 override fun onGlobalLayout() {
                     app.settingsPreviewRenderer.exampleImgView.viewTreeObserver.removeOnGlobalLayoutListener(this)
                     app.settingsPreviewRenderer.init()
-                    app.settingsPreviewRenderer.exampRedraw()
+                    redrawGraphPreview()
                 }
             }
         )
@@ -1438,7 +1441,7 @@ class SettingsFragment : Fragment() {
             selG.setProgress(Color.green(color), false)
             selB.setProgress(Color.blue(color), false)
         }
-        app.settingsPreviewRenderer.exampRedraw()
+        redrawGraphPreview()
         noChange = true
     }
 

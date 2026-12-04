@@ -142,6 +142,7 @@ class HistoryFragment : Fragment() {
         var syncingControls = false
         var lastHistoryRevision: Long? = null
         var lastHistoryDisplay: HistoryDisplayState? = null
+        var lastGraphSettings: GraphSettings? = null
         viewLifecycleOwner.lifecycleScope.launch {
             appViewModel.state.collect { state ->
                 renderHistoryReadouts(state)
@@ -169,9 +170,10 @@ class HistoryFragment : Fragment() {
                     shouldSyncControls = true
                 }
 
-                if (state.historyDisplay != lastHistoryDisplay) {
-                    renderer.applyDisplayState(state.historyDisplay)
+                if (state.historyDisplay != lastHistoryDisplay || state.appSettings.graph != lastGraphSettings) {
+                    renderer.applyDisplayState(state.historyDisplay, state.appSettings.graph)
                     lastHistoryDisplay = state.historyDisplay
+                    lastGraphSettings = state.appSettings.graph
                     shouldRedraw = true
                     shouldSyncControls = true
                 }

@@ -39,6 +39,9 @@ class drawHistory {
     private var MF: DoubleArray = DoubleArray(3)
     private var indexMF: Int = 0
     public var cbDnl: CheckBox? = null
+    private var graphSettings: GraphSettings = GraphSettings()
+    private var zoom: Float = 1f
+    private var horizontalOffset: Float = 0f
     val isInitialized: Boolean
         get() = this::histCanvas.isInitialized
 
@@ -56,11 +59,12 @@ class drawHistory {
         tmpHistoryData.fill(0.0)
     }
 
-    fun applyDisplayState(state: HistoryDisplayState) {
+    fun applyDisplayState(state: HistoryDisplayState, graph: GraphSettings) {
         flagDNL = state.dnlEnabled
         flagSMA = state.smaEnabled
-        GO.xZoomHistory = state.zoom
-        GO.xPositionHistory = state.horizontalOffset
+        zoom = state.zoom
+        horizontalOffset = state.horizontalOffset
+        graphSettings = graph
     }
 
     /** DNL определён только для 4096 каналов: при 1024/2048 прибор суммирует соседние каналы. */
@@ -72,9 +76,9 @@ class drawHistory {
         TooltipCompat.setTooltipText(box, box.context.getString(R.string.hintDnl4096))
     }
 
-    /** См. [drawSpecter.init] — аналогично, но управляется флагом `GO.drawObjectInitHistory`. */
+    /** См. [drawSpecter.init] — аналогично: bitmap пересоздаётся при `forceRecreate` или при первом вызове. */
     fun init(forceRecreate: Boolean = false) {
-        if (forceRecreate || GO.drawObjectInitHistory || !this::histBitmap.isInitialized) {
+        if (forceRecreate || !this::histBitmap.isInitialized) {
             HSize = imgView.width
             VSize = imgView.height
             if ((HSize == 0) or (VSize == 0)) {
@@ -83,7 +87,6 @@ class drawHistory {
                 /* Подготавливаем bitmap для рисования */
                 histBitmap = createBitmap(HSize, VSize)
                 histCanvas = Canvas(histBitmap)
-                GO.drawObjectInitHistory = false
             }
         } else {
             imgView.setImageBitmap(histBitmap)
@@ -108,6 +111,10 @@ class drawHistory {
          */
 
         var tmpSM: Double
+        val smoothingWindow = graphSettings.smoothingWindow.coerceIn(1, ResolutionHistory)
+        val rejectedChannels = graphSettings.rejectedChannels.coerceAtLeast(0)
+        val (spectrumLinear, spectrumLog) = graphSettings.colors.spectrum(graphSettings.spectrumType, imgView.context)
+        val (backgroundLinear, backgroundLog) = graphSettings.colors.background(graphSettings.spectrumType, imgView.context)
         for (idx: Int in 0 until 3) {
             MF[idx] = 0.0
         }
@@ -115,16 +122,16 @@ class drawHistory {
         applyDnlEnabled()
         /* Спектр событий приходит целиком, поэтому коррекция без накопления между вызовами */
         val source = if (flagDNL && ResolutionHistory == 4096) DnlCorrector().apply(historyData) else historyData
-        for (ttt: Int in 0 until ResolutionHistory - GO.windowSMA) {
-            if (ttt > GO.rejectChann) {
+        for (ttt: Int in 0 until ResolutionHistory - smoothingWindow) {
+            if (ttt > rejectedChannels) {
                 /* SMA фильтр */
                 if (flagSMA) {
                     /* SMA */
                     tmpSM = 0.0
-                    for (k in 0 until GO.windowSMA) {
+                    for (k in 0 until smoothingWindow) {
                         tmpSM += source[ttt + k]
                     }
-                    tmpHistoryData[ttt] = tmpSM / GO.windowSMA
+                    tmpHistoryData[ttt] = tmpSM / smoothingWindow
                 } else {
                     /* Без преобразования */
                     tmpHistoryData[ttt] = source[ttt]
@@ -143,27 +150,26 @@ class drawHistory {
         }
 
         //xSize = HSize.toDouble() / ResolutionHistory
-        val isLineGraph = GO.specterGraphType == 0
         val plotScale = SpectrumPlotRenderer.render(
             histCanvas,
             SpectrumPlotRequest(
                 spectrum = SpectrumPlotSeries(
                     tmpHistoryData,
-                    if (isLineGraph) GO.ColorLin else GO.ColorLinGisto,
-                    if (isLineGraph) GO.ColorLog else GO.ColorLogGisto
+                    spectrumLinear,
+                    spectrumLog
                 ),
                 background = SpectrumPlotSeries(
                     SpectrumPlotRenderer.emptyBackgroundData,
-                    if (isLineGraph) GO.ColorFone else GO.ColorFoneGisto,
-                    if (isLineGraph) GO.ColorFoneLg else GO.ColorFoneLgGisto
+                    backgroundLinear,
+                    backgroundLog
                 ),
                 resolution = ResolutionHistory,
                 canvasWidth = HSize,
                 canvasHeight = VSize,
-                zoom = GO.xZoomHistory,
-                xPosition = GO.xPositionHistory,
-                rejectChannels = GO.rejectChann,
-                graphType = GO.specterGraphType
+                zoom = zoom,
+                xPosition = horizontalOffset,
+                rejectChannels = rejectedChannels,
+                graphType = if (graphSettings.spectrumType == SpectrumGraphType.LINE) 0 else 1
             )
         )
         xSize = plotScale.xSize

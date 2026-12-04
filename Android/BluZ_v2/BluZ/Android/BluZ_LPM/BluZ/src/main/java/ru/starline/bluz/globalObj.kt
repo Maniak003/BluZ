@@ -79,17 +79,6 @@ class globalObj {
     val deviceConfigUpdates = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     public val propCfgADDRESS: String = "Address"
     public val propCfgBLEDeviceName: String = "BluZ"
-    public val propCfgSpectrGraphType: String = "SpecterGraphType"
-    public val propCfgColorDozimeter: String = "ColorDozimeter"
-    public val propCfgColorDozimeterSMA: String = "ColorDozimeterSMA"
-    public val propCfgColorSpecterLin: String = "ColorLin"
-    public val propCfgColorSpecterLog: String = "ColorLog"
-    public val propCfgColorSpecterFone: String = "ColorFone"
-    public val propCfgColorSpecterFoneLg: String = "ColorFoneLg"
-    public val propCfgColorSpecterLinGisto: String = "ColorLinGisto"
-    public val propCfgColorSpecterLogGisto: String = "ColorLogGisto"
-    public val propCfgColorSpecterFoneGisto: String = "ColorFoneGisto"
-    public val propCfgColorSpecterFoneLgGisto: String = "ColorFoneLgGisto"
     public val propCfgLevel1: String = "Level1"
     public val propCfgLevel2: String = "Level2"
     public val propCfgLevel3: String = "Level3"
@@ -112,8 +101,6 @@ class globalObj {
     public val propCfgLedKvant: String = "LedKvantN"
     public val propCfgResolution: String = "Resolution"
     public val propCfgStartSpectrometr: String = "AutoStartSpectrometr"
-    public val propCfgSMAWindow: String = "SMAWindow"
-    public val propCfgRejectCann: String = "RejectConn"
     public val propCfgSaveSpecterType: String = "saveSpecterType"
                                           //0.013870353993599009
     public val acuricyPatern : String = "###0.##################"
@@ -122,9 +109,6 @@ class globalObj {
     public val propNightMode: String = "NightMapMode"
     public val propSaveTrackType: String = "SaveTrackType"
     public val propSampleTime: String = "SampleTime"
-    public val propPaddingLeft: String = "PaddingLeft"
-    public val propPaddingRight: String = "PaddingRight"
-    public val propXZoom: String = "XZoom"
     public val propUnits: String = "UnitsMess"
     public val propDetector: String = "DetectorType"
     public val propShowBatteryPercent: String = "ShowBatteryPercent"
@@ -144,25 +128,16 @@ class globalObj {
     public lateinit var drawHistoryCURSOR:drawHistoryCursor
     public lateinit var drawLOG: drawLogs
     public var whVersInfo: UInt = 0u
-    public var paddingLeft: Int = 0
-    public var paddingRight: Int = 0
-    public var xZoom: Float = 1.0f
-    public var xZoomHistory: Float = 1.0f
     public var xPosition: Float = 0.0f
-    public var xPositionHistory: Float = 0.0f
     public var unitsMess: Int = 0
     public val isSievert: Boolean get() = unitsMess == 1    // true → мкЗв/ч, false → мкР/ч
     public lateinit var drawExamp: drawExmple
     public var drawObjectInit: Boolean = true
-    public var drawObjectInitHistory: Boolean = true
-    public var drawDozObjectInit: Boolean = true
     public var drawCursorObjectInit: Boolean = true
     public var drawHistoryCursorObjectInit: Boolean = true
-    public var exampleObjectInit: Boolean = true
     public var pagerFrame: Int = 1
     public lateinit var BTT:  BluetoothInterface
     public var initBT: Boolean = false
-    public var initDOZ: Boolean = false
     public lateinit var adapter: NumberAdapter
     public lateinit var textMACADR: EditText
     public val bColor: buttonColor = buttonColor()
@@ -375,28 +350,7 @@ class globalObj {
     public var ColorEraseCursor: Int = 0
     public var ColorActiveCursor: Int = 0
 
-    /*
-    *   Цвета для графика дозиметра
-    */
-    public var ColorDosimeter: Int = 0              // Цвет графика дозиметра
-    public var ColorDosimeterSMA: Int = 0           // Цвет графика SMA дозиметра
-    /*
-     *  Цвета для графика спектра типа линия
-     */
-    public var ColorLin: Int = 0                    // Цвет линейного графика
-    public var ColorLog: Int = 0                    // Цвет логарифмического графика
-    public var ColorFone: Int = 0                   // Цвет линейного графика фона
-    public var ColorFoneLg: Int = 0                 // Цвет логарифмического графика фона
-    /*
-     *  Цвета для графика типа гистограмма
-     */
-    public var ColorLinGisto: Int = 0
-    public var ColorLogGisto: Int = 0
-    public var ColorFoneGisto: Int = 0
-    public var ColorFoneLgGisto: Int = 0
-
     public var specterType: Int = 0                 // Разрешение спектра полученное из прибора
-    public var specterGraphType: Int = 0            // Тип отображаемого спектра 0 - Линия, 1 - Гистограмма
     public var spectrResolution: Int = 0            // Разрешение спектра из настроек
     public var needCalibrate: Boolean = false       // Флаг для инициализации закладки настроек под текущее разрешение прибора
     public var PCounter: UInt = 0u                  // Всего принято частиц
@@ -412,7 +366,6 @@ class globalObj {
     public var compMED: Float = 0.0f                // Компенсированный МЭД
     public var tempMC: Float = 0.0f                 // Температура МК
     public var pulsePerSec: UInt = 0u               // CPS за короткий интервал.
-    public var rejectChann: Int = 10                // Количество каналов от начала, не отображаемых на гистограмме
     public var realResolution: Int = 30             // Разрешение на линии 662 кЭв в каналах
 
     /* Параметры для хранения в приборе */
@@ -437,7 +390,6 @@ class globalObj {
     public var propComparator: UShort = 0u          // Уровень компаратора
     public var propHVoltage: UShort = 0u            // Уровень высокого напряжения
     public var propHVTempCoef: Int = 0             // Температурная коррекция высокого напряжения, 0.001 кода DAC на °C
-    public var windowSMA: Int = 5
     public var sampleTime: Int = 0
 
     public lateinit var btnSaveBQ: ImageButton
@@ -1149,41 +1101,6 @@ class globalObj {
             .apply()
     }
 
-    /** Сохраняет настройки приложения из `GO` в `device.properties`, не записывая настройки прибора. */
-    fun saveAppConfigToPreferences() {
-        GO.PP.prop.edit()
-            .putInt(propCfgRejectCann, GO.rejectChann) // Пропуск начальных каналов
-            .putString(propCfgADDRESS, GO.LEMAC) // MAC выбранного прибора
-            .putInt(propCfgColorSpecterLin, GO.ColorLin) // Цвет линейного спектра
-            .putInt(propCfgColorSpecterLog, GO.ColorLog) // Цвет логарифмического спектра
-            .putInt(propCfgColorSpecterFone, GO.ColorFone) // Цвет фона спектра
-            .putInt(propCfgColorSpecterFoneLg, GO.ColorFoneLg) // Цвет фона логарифмического спектра
-            .putInt(propCfgColorSpecterLinGisto, GO.ColorLinGisto) // Цвет линейной гистограммы
-            .putInt(propCfgColorSpecterLogGisto, GO.ColorLogGisto) // Цвет логарифмической гистограммы
-            .putInt(propCfgColorSpecterFoneGisto, GO.ColorFoneGisto) // Цвет фона гистограммы
-            .putInt(propCfgColorSpecterFoneLgGisto, GO.ColorFoneLgGisto) // Цвет фона логарифмической гистограммы
-            .putInt(propCfgColorDozimeter, GO.ColorDosimeter) // Цвет дозиметра
-            .putInt(propCfgColorDozimeterSMA, GO.ColorDosimeterSMA) // Цвет сглаженного графика дозиметра
-            .putInt(propCfgSaveSpecterType, GO.saveSpecterType) // Формат сохранения спектра
-            .putInt(propCfgSMAWindow, GO.windowSMA) // Ширина SMA-сглаживания
-            .putInt(propCfgSpectrGraphType, GO.specterGraphType) // Тип графика спектра
-            .putBoolean(propFullScrn, GO.fullScrn) // Полноэкранный режим
-            .putInt(propSaveTrackType, GO.saveTrackType) // Формат сохранения трека
-            .putFloat(propXZoom, GO.xZoom) // Масштаб спектра
-            .putInt(propPaddingLeft, GO.paddingLeft) // Левый отступ
-            .putInt(propPaddingRight, GO.paddingRight) // Правый отступ
-            .putInt(propUnits, GO.unitsMess) // Единицы мощности дозы
-            .putBoolean(propShowBatteryPercent, GO.showBatteryPercent) // Заряд батареи в процентах
-            .putInt(propDetector, GO.currentDetector.toInt()) // Выбранный детектор
-            .apply()
-    }
-
-    /** Сохраняет настройки приложения и прибора; UI должен заранее перенести ввод в `GO`. */
-    fun saveAllConfigToPreferences() {
-        saveAppConfigToPreferences()
-        saveHardwareConfigToPreferences()
-    }
-
     fun initializeBluetoothInterface() {
         if (!::BTT.isInitialized) {
             BTT = BluetoothInterface()
@@ -1201,31 +1118,6 @@ class globalObj {
      */
     fun readConfigParameters() {
         GO.LEMAC = GO.PP.getPropStr(propCfgADDRESS)
-        /* Цвета для дозиметра */
-        GO.ColorDosimeter = GO.PP.getPropInt(propCfgColorDozimeter)
-        if (GO.ColorDosimeter == 0) {
-            GO.ColorDosimeter = mainContext.resources.getColor(R.color.ColorDosimeter, GO.mainContext.theme)
-        }
-        GO.ColorDosimeterSMA = GO.PP.getPropInt(propCfgColorDozimeterSMA)
-        if (GO.ColorDosimeterSMA == 0) {
-            GO.ColorDosimeterSMA = mainContext.resources.getColor(R.color.ColorDosimeterSMA, GO.mainContext.theme)
-        }
-
-        /* Цвета для линейного графика */
-        GO.ColorLin = GO.PP.getPropInt(propCfgColorSpecterLin)
-        GO.ColorLog = GO.PP.getPropInt(propCfgColorSpecterLog)
-        GO.ColorFone = GO.PP.getPropInt(propCfgColorSpecterFone)
-        GO.ColorFoneLg = GO.PP.getPropInt(propCfgColorSpecterFoneLg)
-        /* Цвета для гистограммы */
-        GO.ColorLinGisto = GO.PP.getPropInt(propCfgColorSpecterLinGisto)
-        GO.ColorLogGisto = GO.PP.getPropInt(propCfgColorSpecterLogGisto)
-        GO.ColorFoneGisto = GO.PP.getPropInt(propCfgColorSpecterFoneGisto)
-        GO.ColorFoneLgGisto = GO.PP.getPropInt(propCfgColorSpecterFoneLgGisto)
-
-        /* Тип графика спектра: линейный, гистограмма */
-        GO.specterGraphType = GO.PP.getPropInt(propCfgSpectrGraphType)
-        GO.rejectChann = GO.PP.getPropInt(propCfgRejectCann)
-        //Log.d("BluZ-BT", "Reject chann: " +GO.rejectCann )
         /*
         *       Параметры прибора
         */
@@ -1251,10 +1143,6 @@ class globalObj {
         GO.propHVTempCoef = GO.PP.getPropInt(propCfgHVTempCoef)
         GO.propComparator = GO.PP.getPropInt(propCfgComparator).toUShort()
         GO.spectrResolution = GO.PP.getPropInt(propCfgResolution)
-        GO.windowSMA = GO.PP.getPropInt(propCfgSMAWindow)
-        if (GO.windowSMA < 3) {
-            GO.windowSMA = 3
-        }
 
         /*
         *   Формат для сохранения спектра
@@ -1269,13 +1157,6 @@ class globalObj {
         }
         GO.fullScrn = GO.PP.getPropBoolean(propFullScrn)
         GO.saveTrackType = GO.PP.getPropInt(propSaveTrackType)
-        GO.paddingLeft = GO.PP.getPropInt(propPaddingLeft)
-        GO.paddingRight = GO.PP.getPropInt(propPaddingRight)
-        GO.xZoom = GO.PP.getPropFloat(propXZoom)
-        if (GO.xZoom <= 0.0f) {
-            GO.xZoom = 1.0f
-        }
-        GO.xZoomHistory = GO.xZoom
         GO.unitsMess = GO.PP.getPropInt(propUnits)
         GO.showBatteryPercent = GO.PP.getPropBoolean(propShowBatteryPercent)
         GO.currentDetector = GO.PP.getPropInt(propDetector).toLong()

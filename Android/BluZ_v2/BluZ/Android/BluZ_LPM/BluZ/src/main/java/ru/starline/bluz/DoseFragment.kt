@@ -82,6 +82,7 @@ class DoseFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             appViewModel.state.collect { state ->
                 renderDoseReadouts(state)
+                renderer.graphColors = state.appSettings.graph.colors
                 state.measurements.dosimeterSamples?.let(renderer::updateDosimeterSamples)
                 setControlsEnabled(listOf(btnClearDose), state.connection.deviceReady)
             }

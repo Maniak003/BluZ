@@ -38,7 +38,6 @@ class drawExmple {
             Log.e("BluZ-BT", "Example img view not init.")
             return
         }
-        //if (GO.exampleObjectInit) {
         if (!this::exampleBitmap.isInitialized) {
             HSize = exampleImgView.width
             VSize = exampleImgView.height
@@ -48,7 +47,6 @@ class drawExmple {
                 /* Подготавливаем bitmap для рисования */
                 exampleBitmap = createBitmap(HSize, VSize)
                 exampleCanvas = Canvas(exampleBitmap)
-                GO.exampleObjectInit = false
             }
         } else {
             exampleImgView.setImageBitmap(exampleBitmap)
@@ -62,30 +60,32 @@ class drawExmple {
     }
 
     /* Прорисовка примера */
-    fun exampRedraw() {
-        if ( GO.exampleObjectInit) {
+    fun exampRedraw(graph: GraphSettings) {
+        if (!this::exampleBitmap.isInitialized) {
             init()
         }
         if (!this::exampleBitmap.isInitialized) {
-            GO.exampleObjectInit = true
             return
         }
         clearExample()
+        val isLine = graph.spectrumType == SpectrumGraphType.LINE
+        val (spectrumLinear, spectrumLog) = graph.colors.spectrum(graph.spectrumType, exampleImgView.context)
+        val (backgroundLinear, backgroundLog) = graph.colors.background(graph.spectrumType, exampleImgView.context)
         /* Выбор цветов для графиков */
         paintLin.strokeWidth = 3.0f
         paintLog.strokeWidth = 3.0f
         paintFoneLin.strokeWidth = 3.0f
         paintFoneLog.strokeWidth = 3.0f
-        if (GO.specterGraphType == 0) {         // Стиль графика - линия
-            paintLin.color = GO.ColorLin
-            paintLog.color = GO.ColorLog
-            paintFoneLin.color = GO.ColorFone
-            paintFoneLog.color = GO.ColorFoneLg
+        if (isLine) {         // Стиль графика - линия
+            paintLin.color = spectrumLinear
+            paintLog.color = spectrumLog
+            paintFoneLin.color = backgroundLinear
+            paintFoneLog.color = backgroundLog
         } else {                                // Стиль графика - гистограмма
-            paintLin.color = GO.ColorLinGisto
-            paintLog.color = GO.ColorLogGisto
-            paintFoneLin.color = GO.ColorFoneGisto
-            paintFoneLog.color = GO.ColorFoneLgGisto
+            paintLin.color = spectrumLinear
+            paintLog.color = spectrumLog
+            paintFoneLin.color = backgroundLinear
+            paintFoneLog.color = backgroundLog
         }
         scaleCoefX = HSize / exampleData.size.toDouble()
         scaleCoefLinY = VSize / exampleData.size.toDouble()
@@ -112,7 +112,7 @@ class drawExmple {
             } else {
                 YlogFone = VSize.toFloat()
             }
-            if (GO.specterGraphType == 0) {         // Стиль графика - линия
+            if (isLine) {         // Стиль графика - линия
                 /* Прорисовка линейного графика */
                 if ( ! (oldYlin == VSize.toDouble() && exampleData[idx] == 0.0)) {
                     exampleCanvas.drawLine(
