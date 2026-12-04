@@ -23,6 +23,7 @@ import android.view.KeyEvent
 import android.view.OrientationEventListener
 import android.view.View
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -131,6 +132,15 @@ public class MainActivity : FragmentActivity() {
 
 
     val appViewModel: AppViewModel by viewModels()
+    private lateinit var statusStripView: View
+    private lateinit var statusCpsValue: TextView
+    private lateinit var statusClockValue: TextView
+    private lateinit var statusTemperatureValue: TextView
+    private lateinit var statusBatteryValue: TextView
+    private lateinit var statusBtDot: View
+    private lateinit var statusBtIcon: ImageView
+    private lateinit var statusBtRssi: TextView
+    private lateinit var statusAlarmIcon: ImageView
     private lateinit var orientationListener: OrientationEventListener
     private var isReversed = false
 
@@ -281,16 +291,15 @@ public class MainActivity : FragmentActivity() {
         GO.txtCompMED = findViewById(R.id.textCOMPMED)
 
         // Phase B StatusStrip — discrete value views
-        GO.bzStatusStrip = findViewById(R.id.statusStrip)
-        GO.bzCpsValue = findViewById(R.id.bzCpsValue)
-        GO.bzClockValue = findViewById(R.id.bzClockValue)
-        GO.bzTempValue = findViewById(R.id.bzTempValue)
-        GO.bzBattValue = findViewById(R.id.bzBattValue)
-        GO.bzBtDot = findViewById(R.id.bzBtDot)
-        GO.bzBtIcon = findViewById(R.id.bzBtIcon)
-        GO.bzBtRssi = findViewById(R.id.bzBtRssi)
-        GO.imageAlarmActive = findViewById(R.id.ivAlarmActive)
-
+        statusStripView = findViewById(R.id.statusStrip)
+        statusCpsValue = findViewById(R.id.bzCpsValue)
+        statusClockValue = findViewById(R.id.bzClockValue)
+        statusTemperatureValue = findViewById(R.id.bzTempValue)
+        statusBatteryValue = findViewById(R.id.bzBattValue)
+        statusBtDot = findViewById(R.id.bzBtDot)
+        statusBtIcon = findViewById(R.id.bzBtIcon)
+        statusBtRssi = findViewById(R.id.bzBtRssi)
+        statusAlarmIcon = findViewById(R.id.ivAlarmActive)
         /* Обработка сенсора ориентации */
         orientationListener = object : OrientationEventListener(this, SensorManager.SENSOR_DELAY_UI) {
             override fun onOrientationChanged(orientation: Int) {
@@ -315,7 +324,6 @@ public class MainActivity : FragmentActivity() {
         GO.txtStat2 = findViewById(R.id.textStatistic2)
         GO.txtStat3 = findViewById(R.id.textStatistic3)
         // textIsotopInfo биндится в SpectrumFragment (живёт внутри chart card)
-        restoreStatusStripFromState()
         GO.drawLOG.appendAppLogs("Start app pid=${android.os.Process.myPid()} uid=${android.os.Process.myUid()}", 1)
         lifecycleScope.launch {
             val dao = GO.dao
@@ -478,95 +486,72 @@ public class MainActivity : FragmentActivity() {
         GO.loadIsotop()
         GO.startBluetoothTimer()
         appViewModel.observeBle(GO.BTT)
+        appViewModel.setStatusClockPage(GO.viewPager.currentItem)
 
-        /* Subscribe to BLE status and device data streams */
-        observeBleStatus()
+        observeStatusStrip()
         observeFrameSideEffects()
     }
 
-    // --- BLE status observer ---
-
-    /**
-     * Подписывается на [BluetoothInterface.status] и обновляет цвет BT-индикатора
-     * в StatusStrip:
-     *  - Connected → зелёный (`bz_bt_on`)
-     *  - Connecting → оранжевый (`bz_bt_warn`)
-     *  - Disconnected / Error → красный (`bz_bt_off`)
-     *
-     * Корутина живёт пока живёт [lifecycleScope] Activity.
-     */
-    private fun observeBleStatus() {
+    private fun observeStatusStrip() {
         lifecycleScope.launch {
-            GO.BTT.status.collect { status ->
-                val tintRes = when (status) {
-                    is BleStatus.Connected    -> R.color.bz_bt_on
-                    is BleStatus.Connecting   -> R.color.bz_bt_warn
-                    is BleStatus.Disconnected -> R.color.bz_bt_off
-                    is BleStatus.InitBLE      -> R.color.bz_bt_init
-                    is BleStatus.Error        -> R.color.bz_bt_off
-                }
-                val tint = ContextCompat.getColor(GO.mainContext, tintRes)
-                GO.bzBtDot.backgroundTintList = ColorStateList.valueOf(tint)
-                ImageViewCompat.setImageTintList(GO.bzBtIcon, ColorStateList.valueOf(tint))
-                if (status !is BleStatus.Connected) {
-                    // При отключении сбрасываем индикатор — иначе на экране висят старые «-78» с зелёным цветом.
-                    GO.Current_RSSI = -400
-                    applyBtRssi()
-                }
-            }
+            appViewModel.state.collect(::renderStatusStrip)
         }
     }
 
-    /**
-     * Обновляет TextView мощности сигнала [globalObj.bzBtRssi] в StatusStrip.
-     *
-     * Источник — [globalObj.Current_RSSI], который пополняется в `onReadRemoteRssi` (вызывается
-     * на каждом успешно собранном BLE-фрейме). Значение `-400` — sentinel «нет данных»
-     * (нет связи или RSSI ещё не прочитан), отображается прочерком.
-     *
-     * Цвет по уровню сигнала: меньше -95 dBm → красный, [-95..-75) → жёлтый,
-     * ≥-75 → зелёный. Прочерк (нет данных) — приглушённым `bz_text_dim`.
-     */
-    fun applyBtRssi() {
-        // bzBtRssi инициализируется в onCreate до подписки на BLE-status и до прихода фреймов,
-        // поэтому к моменту любого вызова уже не null. Если поменяется порядок инициализации —
-        // надо будет обернуть в isInitialized-проверку через сам globalObj (lateinit-property
-        // reference недоступен извне класса).
-        val rssi = GO.Current_RSSI
-        val colorRes: Int
-        val text: String
-        if (rssi <= -400) {
-            text = "—"
-            colorRes = R.color.bz_text_dim
-        } else {
-            text = rssi.toString()
-            colorRes = when {
-                rssi < -95 -> R.color.bz_bt_off    // красный
-                rssi < -75 -> R.color.bz_bt_warn   // жёлтый/оранжевый
-                else       -> R.color.bz_bt_on     // зелёный
-            }
+    private fun renderStatusStrip(state: AppUiState) {
+        val connection = state.connection
+        val tintResource = when (connection.status) {
+            is BleStatus.Connected -> R.color.bz_bt_on
+            is BleStatus.Connecting -> R.color.bz_bt_warn
+            is BleStatus.Disconnected, is BleStatus.Error -> R.color.bz_bt_off
+            is BleStatus.InitBLE -> R.color.bz_bt_init
         }
-        GO.bzBtRssi.text = text
-        GO.bzBtRssi.setTextColor(ContextCompat.getColor(this, colorRes))
-    }
+        val tint = ContextCompat.getColor(this, tintResource)
+        statusBtDot.backgroundTintList = ColorStateList.valueOf(tint)
+        ImageViewCompat.setImageTintList(statusBtIcon, ColorStateList.valueOf(tint))
 
-    /**
-     * Выставляет текст и цвет [globalObj.bzBattValue] в StatusStrip.
-     *
-     * Текст определяется флагом [globalObj.showBatteryPercent] через [globalObj.formatBattery].
-     * Цвет по уровню напряжения (тот же диапазон что и у RSSI): ≥3.3 В → зелёный,
-     * 3.0..3.3 В → жёлтый, <3.0 В → красный. До прихода первого фрейма (`battLevel <= 0`)
-     * остаётся placeholder из layout.
-     */
-    fun applyBatteryDisplay(voltage: Float) {
-        if (voltage <= 0f) return
-        GO.bzBattValue.text = GO.formatBattery(voltage)
-        val colorRes = when {
-            voltage < 3.0f -> R.color.bz_bt_off    // красный
-            voltage < 3.3f -> R.color.bz_bt_warn   // жёлтый
-            else           -> R.color.bz_bt_on     // зелёный
+        val measurements = state.measurements
+        measurements.cp1s?.let { cps ->
+            statusCpsValue.text = cps.toString()
+            val overloaded = measurements.overload == true
+            statusCpsValue.setTextColor(
+                ContextCompat.getColor(this, if (overloaded) R.color.bz_danger else R.color.bz_accent)
+            )
+            statusStripView.setBackgroundColor(
+                ContextCompat.getColor(this, if (overloaded) R.color.bz_danger_soft else R.color.bz_surface)
+            )
         }
-        GO.bzBattValue.setTextColor(ContextCompat.getColor(this, colorRes))
+        measurements.temperatureCelsius?.let { temperature ->
+            statusTemperatureValue.text = "%d°C".format(Math.round(temperature))
+        }
+        measurements.batteryVoltage?.takeIf { it > 0f }?.let { voltage ->
+            statusBatteryValue.text = BatteryDisplayFormatter.format(voltage, state.appSettings.showBatteryPercent)
+            val batteryColor = when {
+                voltage < 3.0f -> R.color.bz_bt_off
+                voltage < 3.3f -> R.color.bz_bt_warn
+                else -> R.color.bz_bt_on
+            }
+            statusBatteryValue.setTextColor(ContextCompat.getColor(this, batteryColor))
+        }
+
+        val rssi = connection.rssiDbm
+        statusBtRssi.text = rssi?.toString() ?: "—"
+        val rssiColor = when {
+            rssi == null -> R.color.bz_text_dim
+            rssi < -95 -> R.color.bz_bt_off
+            rssi < -75 -> R.color.bz_bt_warn
+            else -> R.color.bz_bt_on
+        }
+        statusBtRssi.setTextColor(ContextCompat.getColor(this, rssiColor))
+        statusAlarmIcon.isVisible = measurements.alarmInhibited == true
+
+        val clockSeconds = when (state.statusClock.source) {
+            StatusClockSource.DEVICE -> measurements.totalTimeSeconds
+            StatusClockSource.SPECTROMETER -> measurements.spectrometerTimeSeconds
+        }
+        clockSeconds?.let { seconds ->
+            statusClockValue.text = ClockDisplayFormatter.format(this, seconds, state.statusClock.showSeconds)
+        }
     }
 
     // --- Device frame side effects ---
@@ -580,48 +565,6 @@ public class MainActivity : FragmentActivity() {
             }
         }
     }
-
-    /** Restore StatusStrip values from cached GO state. Used after Activity recreate (rotation). */
-    /**
-     * Восстанавливает значения StatusStrip из кэшированного состояния [globalObj] после
-     * пересоздания Activity (поворот, recreate из-за смены темы).
-     *
-     * Без этого вызова после поворота `bzCpsValue`, `bzTempValue`, `bzBattValue` показали
-     * бы placeholder из layout (нули), пока не придёт следующий BLE-фрейм — ~1 секунда
-     * визуального мигания.
-     *
-     * Защита от первого запуска: если `GO.battLevel <= 0f` — фрейм ещё не приходил,
-     * placeholder остаётся.
-     */
-    private fun restoreStatusStripFromState() {
-        Log.i("BluZ-BT", "Update ststus.")
-        if (GO.battLevel <= 0f) return  // No frame received yet — leave placeholders
-
-        GO.bzCpsValue.text = GO.pulsePerSec.toString()
-        GO.bzCpsValue.setTextColor(
-            ContextCompat.getColor(
-                this,
-                if (GO.overloadFlag) R.color.bz_danger else R.color.bz_accent
-            )
-        )
-        GO.bzStatusStrip.setBackgroundColor(
-            ContextCompat.getColor(
-                this,
-                if (GO.overloadFlag) R.color.bz_danger_soft else R.color.bz_surface
-            )
-        )
-        GO.bzTempValue.text = "%d°C".format(Math.round(GO.tempMC))
-        GO.updateHvActual()
-        applyBatteryDisplay(GO.battLevel)
-        applyBtRssi()
-
-        GO.showStatistics()  // updates bzClockValue
-
-        /* Индикация активности Аларма */
-        GO.imageAlarmActive.isVisible = GO.inhibitAlarm
-    }
-
-
 
     /**
      * Переключает единицы измерения дозы (мкР/ч ↔ мкЗв/ч), сохраняет выбор в SharedPreferences
@@ -919,6 +862,7 @@ public class MainActivity : FragmentActivity() {
 
         GO.viewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
+                appViewModel.setStatusClockPage(position)
                 bottomNav?.let { syncTabSelection(position, tabSpecs, it, showTopIndicator = true) }
                 sideRail?.let { syncTabSelection(position, railSpecs, it, showTopIndicator = false) }
                 applyStatVisibility(position)

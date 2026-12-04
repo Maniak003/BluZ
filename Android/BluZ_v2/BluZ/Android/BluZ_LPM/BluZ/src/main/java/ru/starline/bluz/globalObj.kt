@@ -64,7 +64,7 @@ import kotlin.math.round
  * **Соглашения:**
  *  - View-ссылки внутри фрагмента (Spectrum hero, Dose hero, History numbers) — `TextView?`,
  *    привязываются в `onViewCreated`, обнуляются в `onDestroyView`
- *  - View-ссылки в Activity (`txtStat1`, `bzCpsValue`) — `lateinit var TextView`, не сбрасываются
+ *  - View-ссылки для legacy-статистики и фрагментов
  *  - Числовые поля (`cps`, `tempMC`, etc) — обычные, не сбрасываются между фрагментами
  *  - `prop*` ↔ `HW*` синхронизируются через [copyHardwareConfigToAppSettings] (HW→prop) и
  *    [SettingsFragment] Save+Write (prop → прибор)
@@ -192,17 +192,6 @@ class globalObj {
     public var focusSetVw: Int = 0                      // Выбор элемента в закладке настроек.
     public var inhibitAlarm : Boolean = false           // Флаг состояния запрета тревоги
 
-    // Phase B StatusStrip — discrete values with icons
-    public lateinit var bzCpsValue: TextView
-    public lateinit var bzClockValue: TextView
-    public lateinit var bzTempValue: TextView
-    public lateinit var bzBattValue: TextView
-    public lateinit var bzBtDot: View
-    public lateinit var bzBtIcon: android.widget.ImageView
-    public lateinit var bzBtRssi: TextView
-    public lateinit var bzStatusStrip: View
-    public lateinit var imageAlarmActive: android.widget.ImageView
-
     // Phase C Spectrum hero — set by SpectrumFragment, nullable
     public var bzSpecDoseValue: TextView? = null
     public var bzSpecAvgValue: TextView? = null
@@ -215,7 +204,6 @@ class globalObj {
     public var bzTotalSpectrPulses: TextView? = null
 
     // Phase D History hero — nullable
-    public var bzHistDuration: TextView? = null
     public var bzHistIntegralValue: TextView? = null
     public var bzHistAvgCpsValue: TextView? = null
 
@@ -251,7 +239,6 @@ class globalObj {
     public var curretnTrcName: String = ""
     public var currentTrack4Show: Long = 0L
     public var clockShowSecondsSpec: Boolean = false   // Режим таймера спектра: false=hh:mm:ss(/dd), true=секунды
-    public var clockShowSecondsHist: Boolean = false   // Режим таймера дозиметра/истории
     public var currentDetector: Long = 0L
     public var curretnDetectorName: String = ""
     public lateinit var recordTrc: Button
@@ -261,7 +248,6 @@ class globalObj {
     public lateinit var rbKMLType: RadioButton
     public lateinit var rbGPXType: RadioButton
     public lateinit var buttonSaveTrack: Button
-    public var Current_RSSI: Int = -400
     val isButtonSaveTrackInitialized
         get() = ::buttonSaveTrack.isInitialized
 
@@ -828,10 +814,8 @@ class globalObj {
     /**
      * Центральный метод обновления статистических TextView приложения.
      *
-     * **Что обновляет:**
-     *  - `bzClockValue` (часы в StatusStrip сверху) — всегда общий аптайм прибора (`messTm`)
-     *    через [formatClock] с флагом `clockShowSecondsHist`
-     *  - `bzRecClock` (нижний таймер на странице Spectrum) — время работы спектрометра
+    * **Что обновляет:**
+    *  - `bzRecClock` (нижний таймер на странице Spectrum) — время работы спектрометра
      *    (`spectrometerTime`) с флагом `clockShowSecondsSpec`
      *  - `txtStat1` (legacy скрытый) — температура, RSSI, заряд АКБ (цвет по уровню)
      *  - `txtStat2` (legacy) — Total impulse + accuracy (3 sigma) + Avg
@@ -854,44 +838,10 @@ class globalObj {
         //var mmS: Int = GO.spectrometerTime.toInt() / 60 % 60
         //var ssS: Int = GO.spectrometerTime.toInt() / 1 % 60
 
-        // Статусбар сверху — показания времени в зависимости от режима.
-        //
-        //val tmpStr: String = if (GO.viewPager.currentItem == 0) {
-        //    String.format("Time:%02d:%02d:%02d:%02d", ddS, hhS, mmS, ssS)
-        //} else {
-        //    String.format("Time:%02d:%02d:%02d:%02d", dd, hh, mm, ss)
-        //}
-        if (::bzClockValue.isInitialized) {
-            when (GO.viewPager.currentItem) {
-                /* Закладка спектрометра */
-                0 -> {
-                    bzClockValue.text = formatClock(GO.spectrometerTime.toInt(), GO.clockShowSecondsHist)
-                }
-                /* Закладка исторического спектра */
-                1 -> {
-
-                }
-                /* Закладка дозиметра */
-                2 -> {
-                    bzClockValue.text = formatClock(GO.messTm.toInt(), GO.clockShowSecondsHist)
-                }
-                /* Закладка настроек */
-                else -> {
-                    bzClockValue.text = formatClock(GO.messTm.toInt(), GO.clockShowSecondsHist)
-                }
-            }
-        }
         bzRecClock?.text = formatClock(GO.spectrometerTime.toInt(), GO.clockShowSecondsSpec)
-        bzHistDuration?.text = formatClock(GO.messTm.toInt(), GO.clockShowSecondsHist)
         /*
         *   Вывод первой строки статистики
         */
-        /* Уровень сигнала */
-        //var str_rssi = ""
-        //if (GO.Current_RSSI > -400) {
-        //    str_rssi = String.format(" %sdBm ", GO.Current_RSSI.toString())
-        //}
-
         /* Напряжение батареи */
         //if (GO.battLevel < 3.0f) {  // Уровень батареи низкий
         //    GO.txtStat1.setText(Html.fromHtml("${GO.tempMC.toInt()}&#176C ${str_rssi}<font color=#C80000> ${GO.battLevel} v </font>$tmpStr", HtmlCompat.FROM_HTML_MODE_LEGACY))
@@ -1335,51 +1285,6 @@ class globalObj {
         GO.showBatteryPercent = GO.PP.getPropBoolean(propShowBatteryPercent)
         GO.currentDetector = GO.PP.getPropInt(propDetector).toLong()
     }
-
-    /**
-     * Преобразует напряжение Li-ion (LiCoO2 / LiPo) в проценты заряда по
-     * табличной кусочно-линейной аппроксимации разрядной кривой.
-     *
-     * Между узлами — линейная интерполяция. Ниже последнего узла = 0%, выше первого = 100%.
-     * Точность ~±5% — реальная кривая зависит от тока разряда, температуры и износа аккумулятора.
-     * Этого достаточно для UI-индикатора; полином или формула SOC с гистерезисом избыточны.
-     *
-     * @return целое 0..100.
-     */
-    public fun batteryPercent(voltage: Float): Int {
-        // Таблица «напряжение → процент», от высокого к низкому. Стандарт для LiCoO2/LiPo (cut-off 2.9 В).
-        val table: List<Pair<Float, Int>> = listOf(
-            4.20f to 100,
-            4.10f to  90,
-            4.00f to  80,
-            3.90f to  70,
-            3.80f to  50,
-            3.70f to  30,
-            3.60f to  15,
-            3.50f to  10,
-            3.30f to   5,
-            3.00f to   1,
-            2.90f to   0,
-        )
-        if (voltage >= table.first().first) return 100
-        if (voltage <= table.last().first) return 0
-        for (i in 0 until table.size - 1) {
-            val (vHi, pHi) = table[i]
-            val (vLo, pLo) = table[i + 1]
-            if (voltage in vLo..vHi) {
-                val ratio = (voltage - vLo) / (vHi - vLo)
-                return (pLo + ratio * (pHi - pLo)).toInt().coerceIn(0, 100)
-            }
-        }
-        return 0
-    }
-
-    /**
-     * Возвращает текст для отображения заряда АКБ в StatusStrip.
-     * Учитывает флаг [showBatteryPercent]: если выключен — «X.XXV», если включён — «XX%».
-     */
-    public fun formatBattery(voltage: Float): String =
-        if (GO.showBatteryPercent) "${batteryPercent(voltage)}%" else "%.2fV".format(voltage)
 
     /* Запуск таймера для автоматического подключения */
     /**

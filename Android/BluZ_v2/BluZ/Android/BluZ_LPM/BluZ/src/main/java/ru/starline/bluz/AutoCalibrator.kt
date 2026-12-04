@@ -45,8 +45,7 @@ import kotlin.math.sqrt
  *
  * - [Mtrx] — решение системы 3×3 методом Крамера, используется для финального полинома.
  * - [AutoCalibrationController] — внешний оркестратор фаз (ВВ, компаратор, накопление).
- * - [globalObj.batteryPercent] / [globalObj.formatBattery] — пример той же дисциплины:
- *   чистая расчётная логика выносится в `globalObj`, UI остаётся в Activity/Fragment.
+ * - [BatteryDisplayFormatter] — чистое форматирование индикатора заряда вне `globalObj`.
  */
 object AutoCalibrator {
 

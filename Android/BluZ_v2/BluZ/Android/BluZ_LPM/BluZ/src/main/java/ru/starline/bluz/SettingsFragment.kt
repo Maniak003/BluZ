@@ -816,9 +816,6 @@ class SettingsFragment : Fragment() {
             activity.appViewModel.updateAppSettings(
                 activity.appViewModel.state.value.appSettings.copy(showBatteryPercent = isChecked)
             )
-            // Сразу перерисуем StatusStrip из закэшированного напряжения, чтобы переключение
-            // отображалось мгновенно, не дожидаясь следующего BLE-фрейма.
-            (activity as? MainActivity)?.applyBatteryDisplay(GO.battLevel)
         }
     }
 

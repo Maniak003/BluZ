@@ -15,8 +15,15 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.ViewModelProvider
+import kotlinx.coroutines.launch
 
 class HistoryFragment : Fragment() {
+
+    private val appViewModel: AppViewModel by lazy(LazyThreadSafetyMode.NONE) {
+        ViewModelProvider(requireActivity())[AppViewModel::class.java]
+    }
 
     private var currentScaleX = 1f
     private var historyDurationView: TextView? = null
@@ -47,14 +54,21 @@ class HistoryFragment : Fragment() {
         historyDurationView = view.findViewById(R.id.bzHistDuration)
         historyIntegralView = view.findViewById(R.id.bzHistIntegralValue)
         historyAverageView = view.findViewById(R.id.bzHistAvgCpsValue)
-        GO.bzHistDuration = historyDurationView
         GO.bzHistIntegralValue = historyIntegralView
         GO.bzHistAvgCpsValue = historyAverageView
         historyDurationView?.setOnClickListener {
-            GO.clockShowSecondsHist = !GO.clockShowSecondsHist
-            GO.showStatistics()
+            appViewModel.toggleStatusClockSeconds()
         }
-        GO.showStatistics()
+        viewLifecycleOwner.lifecycleScope.launch {
+            appViewModel.state.collect { state ->
+                val duration = state.measurements.totalTimeSeconds ?: return@collect
+                historyDurationView?.text = ClockDisplayFormatter.format(
+                    requireContext(),
+                    duration,
+                    state.statusClock.showSeconds,
+                )
+            }
+        }
         GO.updateHistoryReadouts()
 
         GO.drawHISTORY.imgView = view.findViewById(R.id.historyView)
@@ -231,7 +245,6 @@ class HistoryFragment : Fragment() {
 
 
     override fun onDestroyView() {
-        if (GO.bzHistDuration === historyDurationView) GO.bzHistDuration = null
         if (GO.bzHistIntegralValue === historyIntegralView) GO.bzHistIntegralValue = null
         if (GO.bzHistAvgCpsValue === historyAverageView) GO.bzHistAvgCpsValue = null
         historyDurationView = null

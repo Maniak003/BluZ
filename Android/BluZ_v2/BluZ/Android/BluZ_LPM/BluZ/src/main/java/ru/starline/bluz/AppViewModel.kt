@@ -42,6 +42,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         viewModelScope.launch {
+            btt.rssiDbm.collect { rssiDbm ->
+                _state.update { current ->
+                    current.copy(connection = current.connection.copy(rssiDbm = rssiDbm))
+                }
+            }
+        }
+        viewModelScope.launch {
             btt.deviceFrameUpdates.collect { update ->
                 val frame = update.frame
                 val current = _state.value
@@ -112,6 +119,24 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             }
+        }
+    }
+
+    fun setStatusClockPage(pageIndex: Int) {
+        _state.update { current ->
+            current.copy(
+                statusClock = current.statusClock.copy(
+                    source = if (pageIndex == 0) StatusClockSource.SPECTROMETER else StatusClockSource.DEVICE,
+                )
+            )
+        }
+    }
+
+    fun toggleStatusClockSeconds() {
+        _state.update { current ->
+            current.copy(
+                statusClock = current.statusClock.copy(showSeconds = !current.statusClock.showSeconds)
+            )
         }
     }
 }

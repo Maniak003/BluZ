@@ -21,6 +21,16 @@ enum class ThemeMode {
     NIGHT,
 }
 
+enum class StatusClockSource {
+    DEVICE,
+    SPECTROMETER,
+}
+
+data class StatusClockState(
+    val source: StatusClockSource = StatusClockSource.SPECTROMETER,
+    val showSeconds: Boolean = false,
+)
+
 enum class SpectrumGraphType {
     LINE,
     HISTOGRAM,
@@ -281,6 +291,7 @@ typealias CalibrationState = AutoCalibrationController.State
 data class AppUiState(
     val initialization: AppInitializationState = AppInitializationState(),
     val connection: DeviceConnectionState = DeviceConnectionState(),
+    val statusClock: StatusClockState = StatusClockState(),
     val measurements: MeasurementState = MeasurementState(),
     val dose: DoseDisplayState = DoseDisplayState(),
     val liveSpectrum: SpectrumSnapshot? = null,

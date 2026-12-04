@@ -131,6 +131,8 @@ class BluetoothInterface {
     /** BLE connection state observable by the UI layer. */
     private val _status = MutableStateFlow<BleStatus>(BleStatus.Disconnected)
     val status: StateFlow<BleStatus> = _status
+    private val _rssiDbm = MutableStateFlow<Int?>(null)
+    val rssiDbm: StateFlow<Int?> = _rssiDbm
 
     // --- Scan ---
 
@@ -543,7 +545,7 @@ class BluetoothInterface {
         }
 
         override fun onReadRemoteRssi(gatt: BluetoothGatt?, rssi: Int, status: Int) {
-            GO.Current_RSSI = if (status == BluetoothGatt.GATT_SUCCESS) rssi else -400
+            _rssiDbm.value = rssi.takeIf { status == BluetoothGatt.GATT_SUCCESS }
         }
 
         /** Receives a notification packet, assembles multi-MTU frame, parses and emits DeviceFrame. */
@@ -791,6 +793,7 @@ class BluetoothInterface {
     @Synchronized
     fun destroyDevice() {
         GO.drawLOG.appendAppLogs("BLE destroy.", 4)
+        _rssiDbm.value = null
         device = null
         connected = false
         writePending = false
