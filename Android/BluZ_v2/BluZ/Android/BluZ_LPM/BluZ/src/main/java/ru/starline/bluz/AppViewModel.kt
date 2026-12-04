@@ -12,6 +12,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.starline.bluz.data.dao.DosimeterDao
 import ru.starline.bluz.data.entity.DetectorType
+import ru.starline.bluz.data.entity.Track
+import ru.starline.bluz.data.entity.TrackDetail
 
 @OptIn(ExperimentalUnsignedTypes::class)
 class AppViewModel(application: Application) : AndroidViewModel(application) {
@@ -33,6 +35,203 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         dosimeterDao = dao
         reloadDetectors()
     }
+
+    suspend fun initializeTracks() {
+        val dao = dosimeterDao ?: return
+        if (dao.getActiveTracks().isEmpty()) {
+            dao.insertTrack(Track(name = "Default track", createdAt = System.currentTimeMillis() / 1000))
+        }
+        var activeTrackId = dao.getCurrentTrack()
+        if (activeTrackId == null) {
+            activeTrackId = dao.getFirstTrack()
+            dao.deactivateAllTracks()
+            dao.activateTrack(activeTrackId)
+        }
+        val tracks = dao.getAllTracks().map { it.toSummary() }
+        val points = dao.getPointsForTrack(activeTrackId).map { it.toTrackPoint() }
+        _state.update { current ->
+            current.copy(
+                track = current.track.copy(
+                    tracks = tracks,
+                    activeTrackId = activeTrackId,
+                    selectedTrackId = activeTrackId,
+                    displayedTrackId = activeTrackId,
+                    displayedPoints = points,
+                    error = null,
+                )
+            )
+        }
+    }
+
+    suspend fun selectDisplayedTrack(trackId: Long) {
+        val dao = dosimeterDao ?: return
+        val points = dao.getPointsForTrack(trackId).map { it.toTrackPoint() }
+        val tracks = dao.getAllTracks().map { it.toSummary() }
+        _state.update { current ->
+            current.copy(
+                track = current.track.copy(
+                    tracks = tracks,
+                    selectedTrackId = trackId,
+                    displayedTrackId = trackId,
+                    displayedPoints = points,
+                    error = null,
+                )
+            )
+        }
+    }
+
+    suspend fun setTrackRecording(trackId: Long?) {
+        val dao = dosimeterDao ?: return
+        if (trackId != null) {
+            dao.deactivateAllTracks()
+            dao.activateTrack(trackId)
+        }
+        val tracks = dao.getAllTracks().map { it.toSummary() }
+        _state.update { current ->
+            current.copy(
+                track = current.track.copy(
+                    tracks = tracks,
+                    activeTrackId = trackId ?: current.track.activeTrackId,
+                    selectedTrackId = trackId ?: current.track.selectedTrackId,
+                    recordingTrackId = trackId,
+                    error = null,
+                )
+            )
+        }
+    }
+
+    suspend fun createTrack(name: String, cpsToDoseCoefficient: Float): Long {
+        val dao = dosimeterDao ?: error("Track database is not initialized")
+        val trackId = dao.insertTrack(
+            Track(
+                name = name,
+                createdAt = System.currentTimeMillis() / 1000,
+                cps2urh = cpsToDoseCoefficient,
+            )
+        )
+        if (_state.value.track.recordingTrackId == null) {
+            dao.deactivateAllTracks()
+            dao.activateTrack(trackId)
+        }
+        refreshTrackState(trackId)
+        return trackId
+    }
+
+    suspend fun renameTrack(trackId: Long, name: String) {
+        val dao = dosimeterDao ?: return
+        dao.editTrack(trackId, name)
+        refreshTrackState()
+    }
+
+    suspend fun deleteTrack(trackId: Long) {
+        val dao = dosimeterDao ?: return
+        dao.deleteTrack(trackId)
+        val remainingTracks = dao.getAllTracks()
+        val currentTrack = _state.value.track
+        val fallbackTrackId = when {
+            remainingTracks.isEmpty() -> null
+            currentTrack.activeTrackId == trackId -> remainingTracks.first().id
+            currentTrack.displayedTrackId == trackId -> currentTrack.activeTrackId
+            else -> currentTrack.displayedTrackId
+        }
+        if (currentTrack.activeTrackId == trackId && fallbackTrackId != null) {
+            dao.deactivateAllTracks()
+            dao.activateTrack(fallbackTrackId)
+        }
+        if (currentTrack.recordingTrackId == trackId) {
+            _state.update { current -> current.copy(track = current.track.copy(recordingTrackId = null)) }
+        }
+        if (remainingTracks.isEmpty()) {
+            _state.update { current ->
+                current.copy(
+                    track = current.track.copy(
+                        tracks = emptyList(),
+                        activeTrackId = null,
+                        selectedTrackId = null,
+                        recordingTrackId = null,
+                        displayedTrackId = null,
+                        displayedPoints = emptyList(),
+                        latestRecordedPoint = null,
+                    )
+                )
+            }
+        } else {
+            refreshTrackState(fallbackTrackId)
+        }
+    }
+
+    suspend fun trackDoseCoefficient(trackId: Long): Float? =
+        dosimeterDao?.getCPS2URH(trackId)
+
+    suspend fun trackCpsRange(trackId: Long) =
+        dosimeterDao?.getMaxMinForTrack(trackId)
+
+    suspend fun insertTrackPoint(point: TrackDetail) {
+        val dao = dosimeterDao ?: return
+        dao.insertPoint(point)
+        val trackPoint = point.toTrackPoint()
+        _state.update { current ->
+            val track = current.track
+            current.copy(
+                track = track.copy(
+                    displayedPoints = if (track.displayedTrackId == point.trackId) {
+                        track.displayedPoints + trackPoint
+                    } else {
+                        track.displayedPoints
+                    },
+                    latestRecordedPoint = trackPoint,
+                )
+            )
+        }
+    }
+
+    private suspend fun refreshTrackState(displayedTrackId: Long? = null) {
+        val dao = dosimeterDao ?: return
+        val tracks = dao.getAllTracks()
+        val activeTrackId = dao.getCurrentTrack()
+        val currentTrack = _state.value.track
+        val nextDisplayedTrackId = displayedTrackId
+            ?: currentTrack.displayedTrackId
+            ?: currentTrack.selectedTrackId
+            ?: activeTrackId
+        val points = nextDisplayedTrackId?.let { id ->
+            dao.getPointsForTrack(id).map { it.toTrackPoint() }
+        }.orEmpty()
+        _state.update { current ->
+            current.copy(
+                track = current.track.copy(
+                    tracks = tracks.map { it.toSummary() },
+                    activeTrackId = activeTrackId,
+                    selectedTrackId = displayedTrackId ?: current.track.selectedTrackId ?: activeTrackId,
+                    displayedTrackId = nextDisplayedTrackId,
+                    displayedPoints = points,
+                    error = null,
+                )
+            )
+        }
+    }
+
+    private fun Track.toSummary() = TrackSummary(
+        id = id,
+        name = name,
+        createdAtEpochSeconds = createdAt,
+        isActive = isActive,
+        isHidden = isHidden,
+        cpsToMicroRoentgenPerHour = cps2urh,
+    )
+
+    private fun TrackDetail.toTrackPoint() = TrackPoint(
+        id = id,
+        trackId = trackId,
+        latitude = latitude,
+        longitude = longitude,
+        accuracyMeters = accuracy,
+        cps = cps,
+        altitudeMeters = altitude,
+        speedMetersPerSecond = speed,
+        magneticFieldMicrotesla = magnitude,
+        timestampEpochSeconds = timestamp,
+    )
 
     fun reloadDetectors() {
         val dao = dosimeterDao ?: return

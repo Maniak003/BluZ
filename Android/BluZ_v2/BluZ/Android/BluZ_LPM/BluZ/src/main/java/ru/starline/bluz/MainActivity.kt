@@ -336,21 +336,8 @@ public class MainActivity : FragmentActivity() {
         lifecycleScope.launch {
             val dao = GO.dao
             appViewModel.observeDetectorDao(dao)
-            /* Создание первого трека */
-            if (dao.getActiveTracks().isEmpty()) {
-                dao.insertTrack(Track(0, "Default track", System.currentTimeMillis() / 1000))
-            }
-
-            /* Получим текущий трек для начала записи. */
-            var tmpTrack = dao.getCurrentTrack()
-            if (tmpTrack != null) {
-                GO.currentTrck = tmpTrack
-            } else {
-                tmpTrack = dao.getFirstTrack()
-                GO.dao.activateTrack(tmpTrack)
-                GO.currentTrck = tmpTrack
-            }
-            Log.i("BluZ-BT", "Current track ID: ${GO.currentTrck}")
+            appViewModel.initializeTracks()
+            Log.i("BluZ-BT", "Current track ID: ${appViewModel.state.value.track.activeTrackId}")
         }
         /* Янидекс карта */
         //MapKitFactory.setApiKey(BuildConfig.MAPKIT_API_KEY)
@@ -569,8 +556,9 @@ public class MainActivity : FragmentActivity() {
     private fun observeFrameSideEffects() {
         lifecycleScope.launch {
             GO.BTT.deviceFrameUpdates.collect { update ->
-                if (GO.trackIsRecordeed && GO.currentTrck > 0) {
-                    recordTrackPoint(update.frame)
+                val recordingTrackId = appViewModel.state.value.track.recordingTrackId
+                if (recordingTrackId != null) {
+                    recordTrackPoint(update.frame, recordingTrackId)
                 }
             }
         }
@@ -638,20 +626,20 @@ public class MainActivity : FragmentActivity() {
     }
 
     /**
-     * Записывает одну точку трека в БД при активной записи (`GO.trackIsRecordeed == true`).
+     * Записывает одну точку трека в БД при активной записи.
      *
-     * Координаты берёт из `GO.lastPointLoc` (обновляется в [ContinuousLocationManager]).
+     * Координаты берёт через fused location provider.
      * CPS — из текущего состояния прибора. Магнитное поле здесь не пишется
      * (магнитометр живёт в [BleMonitoringService], если приложение в foreground —
      * пишется `0.0`).
      *
      * Вызывается на событии нового [DeviceFrame].
      */
-    private suspend fun recordTrackPoint(frame: DeviceFrame) {
+    private suspend fun recordTrackPoint(frame: DeviceFrame, trackId: Long) {
         val cps = frame.pulsesPerSec.toFloat()
         val location = getLastKnownLocation() ?: getFreshLocation()
         val detail = TrackDetail(
-            trackId   = GO.currentTrck,
+            trackId   = trackId,
             latitude  = location?.latitude  ?: 0.0,
             longitude = location?.longitude ?: 0.0,
             accuracy  = location?.accuracy  ?: 0f,
@@ -661,24 +649,7 @@ public class MainActivity : FragmentActivity() {
             magnitude = 0.0,
             timestamp = System.currentTimeMillis() / 1000
         )
-        GO.dao.insertPoint(detail)
-
-        if (location != null) {
-            val dose = DoseRateCalculator.cpsToMicroRoentgenPerHour(
-                cps,
-                frame.hardwareConfig.cps2ur,
-            )
-            val imp = when {
-                dose < frame.hardwareConfig.level1 -> GO.impArr[0]
-                dose < frame.hardwareConfig.level2 -> GO.impArr[15]
-                dose < frame.hardwareConfig.level3 -> GO.impArr[20]
-                else                 -> GO.impArr[31]
-            }
-            GO.map?.mapObjects?.addPlacemark()?.apply {
-                geometry = Point(location.latitude, location.longitude)
-                setIcon(imp!!)
-            }
-        }
+        appViewModel.insertTrackPoint(detail)
     }
 
     /**
@@ -910,7 +881,7 @@ public class MainActivity : FragmentActivity() {
     }
 
     /**
-     * Выход из приложения. Если активна запись трека ([GO.trackIsRecordeed] == true) и
+     * Выход из приложения. Если активна запись трека и
      * есть нужные разрешения — стартует [BleMonitoringService] в foreground:
      *  1. Пишет в SharedPreferences `app_state`: `device_mac`, `current_track_id`, `cps_2_doze`
      *  2. `startForegroundService(Intent(this, BleMonitoringService::class.java))`
@@ -922,7 +893,8 @@ public class MainActivity : FragmentActivity() {
      */
     private fun performExit() {
         if (!GO.needTerminate) {
-            if (GO.trackIsRecordeed) {
+            val recordingTrackId = appViewModel.state.value.track.recordingTrackId
+            if (recordingTrackId != null) {
                 if (!hasPermissions()) {
                     Toast.makeText(this, getString(R.string.main_toast_bg_perm), Toast.LENGTH_LONG).show()
                     return
@@ -931,9 +903,14 @@ public class MainActivity : FragmentActivity() {
                     Intent(this, BleMonitoringService::class.java).also { intent ->
                         try {
                             getSharedPreferences("app_state", Context.MODE_PRIVATE).edit {
-                                putString("device_mac", GO.LEMAC)
-                                putLong("current_track_id", GO.currentTrck)
-                                putFloat("cps_2_doze", GO.propCPS2UR)
+                                putString("device_mac", appViewModel.state.value.appSettings.selectedDeviceAddress)
+                                putLong("current_track_id", recordingTrackId)
+                                putFloat(
+                                    "cps_2_doze",
+                                    appViewModel.state.value.hardwareConfig.draft?.cpsToMicroRoentgenPerHour
+                                        ?: appViewModel.state.value.hardwareConfig.activeConfig?.values?.cpsToMicroRoentgenPerHour
+                                        ?: 0f
+                                )
                             }
                             startForegroundService(intent)
                         } catch (e: Exception) {

@@ -2,8 +2,8 @@ package ru.starline.bluz
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.pm.PackageManager
-import android.content.res.Resources
 import android.location.Location
 import android.os.Bundle
 import android.os.Looper
@@ -24,25 +24,24 @@ import kotlin.math.sqrt
  * Обёртка над [com.google.android.gms.location.FusedLocationProviderClient] для непрерывного
  * получения координат с интервалом 5 секунд и приоритетом HIGH_ACCURACY.
  *
- * Создаётся в [BluZMapFragment.onViewCreated] и кладётся в `GO.locationManager`.
+ * Создаётся и управляется владельцем карты.
  *
  * **Жизненный цикл:**
  *  - [startLocationUpdates] — в [BluZMapFragment.onStart]
- *  - [stopLocationUpdates] — в [BluZMapFragment.onStop], НО только если нет активной записи
- *    трека (`!GO.trackIsRecordeed`). При активной записи поток нужен для записи точек в БД.
+ *  - [stopLocationUpdates] — в [BluZMapFragment.onStop], если нет активной записи трека.
  *
  * **Callback** [onLocationUpdate] вызывается на главном потоке. В фрагменте используется
- * для обновления `GO.lastPointLoc` и маркера на карте через `updateMyLocationOnMap`.
+ * для обновления текущей позиции и маркера на карте.
  *
- * @param context Не используется (legacy-параметр). Передаётся для совместимости с
- *  предыдущей сигнатурой; FusedLocationClient берёт `GO.mainContext`.
+ * @param context контекст приложения, используемый location provider и проверкой разрешений.
  * @param onLocationUpdate Callback на каждое обновление координат.
  */
 class ContinuousLocationManager(
-    private val context: Any?,
+    private val context: Context,
     private val onLocationUpdate: (Location) -> Unit) {
 
-    private var fusedLocationClient: FusedLocationProviderClient = LocationServices.getFusedLocationProviderClient(GO.mainContext)
+    private var fusedLocationClient: FusedLocationProviderClient =
+        LocationServices.getFusedLocationProviderClient(context.applicationContext)
     private lateinit var locationCallback: LocationCallback
 
     init {
@@ -70,7 +69,7 @@ class ContinuousLocationManager(
     /** Запускает FusedLocation с `PRIORITY_HIGH_ACCURACY`, интервал 5 сек. Тихо выходит
      *  если нет `ACCESS_FINE_LOCATION` (caller обязан проверить разрешения раньше). */
     fun startLocationUpdates() {
-        if (ActivityCompat.checkSelfPermission(GO.mainContext, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+        if (ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             // Разрешение не получено — нужно запросить
             return
         }

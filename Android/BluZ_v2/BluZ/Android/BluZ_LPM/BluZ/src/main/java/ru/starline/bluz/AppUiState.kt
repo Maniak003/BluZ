@@ -273,10 +273,12 @@ data class TrackPoint(
 
 data class TrackState(
     val tracks: List<TrackSummary> = emptyList(),
+    val activeTrackId: Long? = null,
     val selectedTrackId: Long? = null,
     val recordingTrackId: Long? = null,
     val displayedTrackId: Long? = null,
     val displayedPoints: List<TrackPoint> = emptyList(),
+    val latestRecordedPoint: TrackPoint? = null,
     val isLoading: Boolean = false,
     val error: String? = null,
 )

@@ -1004,7 +1004,7 @@ class SettingsFragment : Fragment() {
      *
      * **UX:**
      *  - Заголовок «Калибровка АКБ»
-    *  - Текст с последним напряжением из measurement state
+     *  - Текст с последним напряжением из measurement state
      *  - EditText с hint «введите измеренное», `DigitsKeyListener("0123456789.,")` — принимает оба разделителя
      *  - Диапазон 2.00..5.00 В; вне — Toast с ошибкой
      *
@@ -1405,7 +1405,7 @@ class SettingsFragment : Fragment() {
 
     /**
      * Обработчик переключения стиля графика спектра (линия / гистограмма) в SeekBar-ах
-    * настройки цветов. Обновляет выбранный цвет в settings state и перерисовывает
+     * настройки цветов. Обновляет выбранный цвет в settings state и перерисовывает
      * превью через [drawExmple.exampRedraw].
      *
      * @param checkedId ID выбранного RadioButton (rbLine / rbHistogram).
@@ -1423,7 +1423,7 @@ class SettingsFragment : Fragment() {
     }
 
     /**
-    * Обновляет app-настройки и аппаратные контролы значениями из ViewModel state.
+     * Обновляет app-настройки и аппаратные контролы значениями из ViewModel state.
      *
      * Вызывается:
      *  - В [onViewCreated] для начального заполнения
