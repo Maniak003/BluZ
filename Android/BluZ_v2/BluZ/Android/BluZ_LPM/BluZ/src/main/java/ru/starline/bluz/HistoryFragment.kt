@@ -2,7 +2,6 @@ package ru.starline.bluz
 
 import android.annotation.SuppressLint
 import android.os.Bundle
-import android.util.Log
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -18,14 +17,19 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.ViewModelProvider
 import kotlinx.coroutines.launch
+import ru.starline.bluz.utils.setControlsEnabled
 
 class HistoryFragment : Fragment() {
+
+    private val app: App
+        get() = requireActivity().application as App
 
     private val appViewModel: AppViewModel by lazy(LazyThreadSafetyMode.NONE) {
         ViewModelProvider(requireActivity())[AppViewModel::class.java]
     }
 
     private var currentScaleX = 1f
+    private var historySpecterType = 0
     private var historyDurationView: TextView? = null
     private var historyIntegralView: TextView? = null
     private var historyAverageView: TextView? = null
@@ -37,10 +41,13 @@ class HistoryFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        GO.drawHISTORY.init()
-        if (GO.drawHISTORY.HSize > 0 && GO.drawHISTORY.VSize > 0) {
-            GO.drawHISTORY.clearHistory()
-            GO.drawHISTORY.redrawSpecter(GO.specterType)
+            val renderer = app.historyRenderer
+            appViewModel.state.value.historySpectrum?.let { historySpecterType = historyType(it) }
+            if (appViewModel.state.value.historySpectrum == null) renderer.clearSpectrum()
+            renderer.init()
+            if (renderer.HSize > 0 && renderer.VSize > 0) {
+                renderer.clearHistory()
+                renderer.redrawSpecter(historySpecterType)
         }
     }
 
@@ -48,52 +55,37 @@ class HistoryFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // Phase D: register hero refs (nullable; null when fragment not visible)
-        val CBDNL: CheckBox = view.findViewById(R.id.cbHistoryDNL)
-        val CBSMA: CheckBox = view.findViewById(R.id.cbHistorySMA)
+        val renderer = app.historyRenderer
+        val cursorRenderer = app.historyCursorRenderer
+        val dnlCheck: CheckBox = view.findViewById(R.id.cbHistoryDNL)
+        val smaCheck: CheckBox = view.findViewById(R.id.cbHistorySMA)
         historyDurationView = view.findViewById(R.id.bzHistDuration)
         historyIntegralView = view.findViewById(R.id.bzHistIntegralValue)
         historyAverageView = view.findViewById(R.id.bzHistAvgCpsValue)
-        GO.bzHistIntegralValue = historyIntegralView
-        GO.bzHistAvgCpsValue = historyAverageView
+        renderer.imgView = view.findViewById(R.id.historyView)
+        cursorRenderer.cursorView = view.findViewById(R.id.historyCursorView)
+        cursorRenderer.historyIsotopView = view.findViewById(R.id.textHistoryIsotop)
+        renderer.cbDnl = dnlCheck
         historyDurationView?.setOnClickListener {
             appViewModel.toggleStatusClockSeconds()
         }
-        viewLifecycleOwner.lifecycleScope.launch {
-            appViewModel.state.collect { state ->
-                val duration = state.measurements.totalTimeSeconds ?: return@collect
-                historyDurationView?.text = ClockDisplayFormatter.format(
-                    requireContext(),
-                    duration,
-                    state.statusClock.showSeconds,
-                )
-            }
-        }
-        GO.updateHistoryReadouts()
-
-        GO.drawHISTORY.imgView = view.findViewById(R.id.historyView)
-        GO.drawHistoryCURSOR.cursorView = view.findViewById(R.id.historyCursorView)
-        GO.txtHistoryIsotop = view.findViewById(R.id.textHistoryIsotop)
-
-        GO.drawHISTORY.imgView.viewTreeObserver.addOnGlobalLayoutListener(
+        val historyImageView = renderer.imgView
+        historyImageView.viewTreeObserver.addOnGlobalLayoutListener(
             object : ViewTreeObserver.OnGlobalLayoutListener {
                 override fun onGlobalLayout() {
-                    GO.drawHISTORY.imgView.viewTreeObserver.removeOnGlobalLayoutListener(this)
-                    GO.drawObjectInitHistory = true
-                    GO.drawHISTORY.init()
-                    GO.drawHISTORY.clearHistory()
-                    GO.drawHISTORY.redrawSpecter(GO.specterType)
+                    historyImageView.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    renderer.init(forceRecreate = true)
+                    renderer.clearHistory()
+                    renderer.redrawSpecter(historySpecterType)
                 }
             }
         )
 
         val btnHistoryLoad: Button = view.findViewById(R.id.buttonLoadHistory)
         val btnHistoryClear: ImageButton = view.findViewById(R.id.buttonClearHistory)
-        bindBleAvailability(listOf(btnHistoryLoad, btnHistoryClear))
         btnHistoryLoad.setOnClickListener {
-            if (GO.deviceReady) {
-                GO.BTT.sendCommand(5u)
-                Toast.makeText(GO.mainContext, R.string.historyRequest, Toast.LENGTH_LONG).show()
+            if (appViewModel.sendDeviceCommand(5u)) {
+                Toast.makeText(requireContext(), R.string.historyRequest, Toast.LENGTH_LONG).show()
             }
         }
 
@@ -101,21 +93,16 @@ class HistoryFragment : Fragment() {
         btnHistorySave.setOnClickListener {
             val saveBqMon = SaveBqMon()
             saveBqMon.saveSpecter()
-            Toast.makeText(GO.mainContext, R.string.saveComplete, Toast.LENGTH_LONG).show()
+            Toast.makeText(requireContext(), R.string.saveComplete, Toast.LENGTH_LONG).show()
         }
 
         btnHistoryClear.setOnClickListener {
             AlertDialog.Builder(view.context)
                 .setTitle(R.string.history_dlg_title)
                 .setMessage(R.string.history_dlg_message)
-                .setPositiveButton(R.string.action_clear) { dialog, _ ->
-                    if (GO.deviceReady) {
-                        GO.BTT.sendCommand(8u)
-                        for (iii in 0 until GO.drawHISTORY.ResolutionHistory) {
-                            GO.drawHISTORY.historyData[iii] = 0.0
-                        }
-                        GO.drawHISTORY.clearHistory()
-                        GO.drawHISTORY.redrawSpecter(GO.specterType)
+                .setPositiveButton(R.string.action_clear) { _, _ ->
+                    if (appViewModel.sendDeviceCommand(8u)) {
+                        appViewModel.clearHistorySpectrum()
                     }
                 }
                 .setNegativeButton(R.string.action_cancel, null) // null автоматически закрывает диалог
@@ -124,19 +111,18 @@ class HistoryFragment : Fragment() {
         }
 
         /* Курсор для гистограммы истории */
-        GO.drawHistoryCURSOR.cursorView.apply {
+        cursorRenderer.cursorView.apply {
             isClickable = true
             isFocusable = true
         }
 
-        GO.drawHISTORY.imgView.viewTreeObserver.addOnGlobalLayoutListener(
+        renderer.imgView.viewTreeObserver.addOnGlobalLayoutListener(
             object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
                 override fun onGlobalLayout() {
-                    GO.drawHISTORY.imgView.viewTreeObserver.removeOnGlobalLayoutListener(this)
-                    GO.drawHistoryCursorObjectInit = true
-                    GO.drawHISTORY.init()
-                    GO.drawHISTORY.clearHistory()
-                    GO.drawHISTORY.redrawSpecter(GO.specterType)
+                    renderer.imgView.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    renderer.init(forceRecreate = true)
+                    renderer.clearHistory()
+                    renderer.redrawSpecter(historySpecterType)
                 }
             }
         )
@@ -144,43 +130,77 @@ class HistoryFragment : Fragment() {
 
         // Пересоздание bitmap курсора под текущие размеры cursorView (важно после поворота:
         // у нового view другие width/height, старый bitmap не подходит — курсор рисуется криво).
-        GO.drawHistoryCURSOR.cursorView.viewTreeObserver.addOnGlobalLayoutListener(
+        cursorRenderer.cursorView.viewTreeObserver.addOnGlobalLayoutListener(
             object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
                 override fun onGlobalLayout() {
-                    GO.drawHistoryCURSOR.cursorView.viewTreeObserver.removeOnGlobalLayoutListener(
-                        this
-                    )
-                    GO.drawHistoryCursorObjectInit = true
-                    GO.drawHistoryCURSOR.init()
+                    cursorRenderer.cursorView.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    cursorRenderer.init(forceRecreate = true)
                 }
             }
         )
 
-        CBDNL.isChecked = GO.drawHISTORY.flagDNL
-        GO.drawHISTORY.cbDnl = CBDNL
-        GO.drawHISTORY.applyDnlEnabled()
-        CBDNL.setOnCheckedChangeListener { _, isChecked ->
-            if (GO.propButtonInit) {
-                GO.drawHISTORY.flagDNL = isChecked
-                if (GO.drawHISTORY.VSize > 0 && GO.drawHISTORY.HSize > 0) {
-                    GO.drawHISTORY.clearHistory()
-                    GO.drawHISTORY.redrawSpecter(GO.specterType)
-                } else {
-                    Log.e("BluZ-BT", "drawSPEC is null")
+        var syncingControls = false
+        var lastHistoryRevision: Long? = null
+        var lastHistoryDisplay: HistoryDisplayState? = null
+        viewLifecycleOwner.lifecycleScope.launch {
+            appViewModel.state.collect { state ->
+                renderHistoryReadouts(state)
+                cursorRenderer.historyDisplayState = state.historyDisplay
+                setControlsEnabled(
+                    listOf(btnHistoryLoad, btnHistoryClear),
+                    state.connection.deviceReady,
+                )
+
+                var shouldRedraw = false
+                var shouldSyncControls = false
+                val snapshot = state.historySpectrum
+                if (snapshot == null) {
+                    if (lastHistoryRevision != null) {
+                        renderer.clearSpectrum()
+                        lastHistoryRevision = null
+                        shouldRedraw = true
+                    }
+                } else if (snapshot.revision != lastHistoryRevision) {
+                    renderer.updateHistorySpectrum(snapshot)
+                    historySpecterType = historyType(snapshot)
+                    cursorRenderer.spectrumType = historySpecterType
+                    lastHistoryRevision = snapshot.revision
+                    shouldRedraw = true
+                    shouldSyncControls = true
+                }
+
+                if (state.historyDisplay != lastHistoryDisplay) {
+                    renderer.applyDisplayState(state.historyDisplay)
+                    lastHistoryDisplay = state.historyDisplay
+                    shouldRedraw = true
+                    shouldSyncControls = true
+                }
+
+                if (shouldSyncControls) {
+                    syncingControls = true
+                    renderer.applyDnlEnabled()
+                    dnlCheck.isChecked = state.historyDisplay.dnlEnabled && renderer.ResolutionHistory == 4096
+                    smaCheck.isChecked = state.historyDisplay.smaEnabled
+                    syncingControls = false
+                }
+
+                if (shouldRedraw && renderer.HSize > 0 && renderer.VSize > 0) {
+                    renderer.clearHistory()
+                    renderer.redrawSpecter(historySpecterType)
                 }
             }
         }
 
-        CBSMA.isChecked = GO.drawHISTORY.flagSMA
-        CBSMA.setOnCheckedChangeListener { _, isChecked ->
-            if (GO.propButtonInit) {
-                GO.drawHISTORY.flagSMA = isChecked
-                if (GO.drawHISTORY.VSize > 0 && GO.drawHISTORY.HSize > 0) {
-                    GO.drawHISTORY.clearHistory()
-                    GO.drawHISTORY.redrawSpecter(GO.specterType)
-                } else {
-                    Log.e("BluZ-BT", "drawSPEC is null")
-                }
+        dnlCheck.setOnCheckedChangeListener { _, isChecked ->
+            if (!syncingControls) {
+                val display = appViewModel.state.value.historyDisplay
+                appViewModel.updateHistoryDisplay(display.copy(dnlEnabled = isChecked))
+            }
+        }
+        smaCheck.setOnCheckedChangeListener { _, isChecked ->
+            if (!syncingControls) {
+                val display = appViewModel.state.value.historyDisplay
+                appViewModel.updateHistoryDisplay(display.copy(smaEnabled = isChecked))
             }
         }
 
@@ -189,36 +209,28 @@ class HistoryFragment : Fragment() {
         var lastDist = 0.0f
         var resizeKf = 0.0f
 
-        GO.drawHistoryCURSOR.cursorView.setOnTouchListener { _, event ->
+        cursorRenderer.cursorView.setOnTouchListener { _, event ->
             when {
                 event.pointerCount == 2 -> {
                     val x1 = event.getX(0)
                     val x2 = event.getX(1)
                     val dist = kotlin.math.hypot(x1 - x2, x2 - x1)
                     if (xPos > 0) {
-                        GO.xPositionHistory += (xPos - x1) * 0.5f
-                        if (GO.xPositionHistory < 0) {
-                            GO.xPositionHistory = 0.0f
-                        } else if (0 > GO.drawHISTORY.ResolutionHistory * GO.drawHISTORY.xSize - GO.drawHISTORY.HSize - GO.xPositionHistory) {
-                            GO.xPositionHistory =
-                                (GO.drawHISTORY.ResolutionHistory * GO.drawHISTORY.xSize - GO.drawHISTORY.HSize).toFloat()
-                        }
+                        val display = appViewModel.state.value.historyDisplay
+                        val maxOffset = (renderer.ResolutionHistory * renderer.xSize - renderer.HSize)
+                            .toFloat().coerceAtLeast(0f)
+                        val offset = (display.horizontalOffset + (xPos - x1) * 0.5f)
+                            .coerceIn(0f, maxOffset)
+                        appViewModel.updateHistoryDisplay(display.copy(horizontalOffset = offset))
                     }
                     if (lastDist > 0) {
                         resizeKf = kotlin.math.abs(dist / lastDist)
-                        GO.xZoomHistory = GO.xZoomHistory * resizeKf
-                        if (GO.xZoomHistory < 1) {
-                            GO.xZoomHistory = 1.0f
-                        } else if (GO.xZoomHistory > 5) {
-                            GO.xZoomHistory = 5.0f
-                        }
-                        GO.drawHISTORY.clearHistory()
-                        //GO.drawHISTORY.redrawSpecter(GO.specterType, GO.xPosition)
-                        GO.drawHISTORY.redrawSpecter(GO.specterType)
+                        val display = appViewModel.state.value.historyDisplay
+                        val zoom = (display.zoom * resizeKf).coerceIn(1f, 5f)
+                        appViewModel.updateHistoryDisplay(display.copy(zoom = zoom))
                     }
                     lastDist = dist
                     xPos = x1
-                    //Log.i("BluZ-BT","X1: $x1, Resol: ${GO.drawHISTORY.ResolutionHistory}, HSize: ${GO.drawHISTORY.HSize}, xSize: ${GO.drawHISTORY.xSize}, Xpos: ${GO.xPositionHistory}, Scale: ${GO.xZoomHistory}")
                     true
                 }
 
@@ -231,8 +243,8 @@ class HistoryFragment : Fragment() {
                         event.action == MotionEvent.ACTION_MOVE
                     ) {
                         val correctedX = rawX / currentScaleX.coerceAtLeast(0.001f)
-                        if (GO.drawHistoryCURSOR.oldX != correctedX) {
-                            GO.drawHistoryCURSOR.showCorsor(correctedX, rawY)
+                        if (cursorRenderer.oldX != correctedX) {
+                            cursorRenderer.showCorsor(correctedX, rawY)
                         }
                     }
                     true
@@ -245,12 +257,27 @@ class HistoryFragment : Fragment() {
 
 
     override fun onDestroyView() {
-        if (GO.bzHistIntegralValue === historyIntegralView) GO.bzHistIntegralValue = null
-        if (GO.bzHistAvgCpsValue === historyAverageView) GO.bzHistAvgCpsValue = null
+        app.historyRenderer.cbDnl = null
+        app.historyCursorRenderer.historyIsotopView = null
         historyDurationView = null
         historyIntegralView = null
         historyAverageView = null
-        GO.txtHistoryIsotop = null
         super.onDestroyView()
+    }
+
+    private fun renderHistoryReadouts(state: AppUiState) {
+        val context = context ?: return
+        historyDurationView?.text = state.measurements.totalTimeSeconds?.let { duration ->
+            ClockDisplayFormatter.format(context, duration, state.statusClock.showSeconds)
+        } ?: "—"
+        val totalPulses = state.measurements.totalPulses?.toLong() ?: 0L
+        historyIntegralView?.text = String.format("%,d", totalPulses).replace(',', ' ')
+        historyAverageView?.text = "%.2f".format(state.measurements.totalAvgCps ?: 0f)
+    }
+
+    private fun historyType(snapshot: SpectrumSnapshot): Int = when (snapshot.channels) {
+        1024 -> 0
+        2048 -> 1
+        else -> 2
     }
 }

@@ -39,6 +39,29 @@ class drawHistory {
     private var MF: DoubleArray = DoubleArray(3)
     private var indexMF: Int = 0
     public var cbDnl: CheckBox? = null
+    val isInitialized: Boolean
+        get() = this::histCanvas.isInitialized
+
+    fun updateHistorySpectrum(snapshot: SpectrumSnapshot) {
+        if (snapshot.channels !in 1..historyData.size || snapshot.counts.size != snapshot.channels) return
+        ResolutionHistory = snapshot.channels
+        historyData.fill(0.0)
+        for (index in 0 until snapshot.channels) {
+            historyData[index] = snapshot.counts[index]
+        }
+    }
+
+    fun clearSpectrum() {
+        historyData.fill(0.0)
+        tmpHistoryData.fill(0.0)
+    }
+
+    fun applyDisplayState(state: HistoryDisplayState) {
+        flagDNL = state.dnlEnabled
+        flagSMA = state.smaEnabled
+        GO.xZoomHistory = state.zoom
+        GO.xPositionHistory = state.horizontalOffset
+    }
 
     /** DNL определён только для 4096 каналов: при 1024/2048 прибор суммирует соседние каналы. */
     fun applyDnlEnabled() {
@@ -46,16 +69,12 @@ class drawHistory {
         box.isEnabled = ResolutionHistory == 4096
         box.alpha = if (box.isEnabled) 1f else 0.35f
         /* Галочку не показываем, пока DNL не может работать; сам флаг сохраняется. */
-        val guard = GO.propButtonInit
-        GO.propButtonInit = false
-        box.isChecked = flagDNL && box.isEnabled
-        GO.propButtonInit = guard
         TooltipCompat.setTooltipText(box, box.context.getString(R.string.hintDnl4096))
     }
 
     /** См. [drawSpecter.init] — аналогично, но управляется флагом `GO.drawObjectInitHistory`. */
-    fun init() {
-        if (GO.drawObjectInitHistory) {
+    fun init(forceRecreate: Boolean = false) {
+        if (forceRecreate || GO.drawObjectInitHistory || !this::histBitmap.isInitialized) {
             HSize = imgView.width
             VSize = imgView.height
             if ((HSize == 0) or (VSize == 0)) {
@@ -164,4 +183,4 @@ class drawHistory {
         }
     }
 
-}
+}

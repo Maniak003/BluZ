@@ -75,6 +75,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { current -> current.copy(spectrumDisplay = display) }
     }
 
+    fun updateHistoryDisplay(display: HistoryDisplayState) {
+        _state.update { current -> current.copy(historyDisplay = display) }
+    }
+
+    fun clearHistorySpectrum() {
+        _state.update { current ->
+            if (current.historySpectrum == null) current
+            else current.copy(historySpectrum = null)
+        }
+    }
+
     fun toggleSpectrogram() {
         val current = _state.value
         if (current.connection.deviceReady) {

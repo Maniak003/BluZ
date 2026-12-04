@@ -7,6 +7,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.util.Log
 import android.widget.ImageView
+import android.widget.TextView
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withRotation
 import kotlin.math.ln
@@ -15,11 +16,28 @@ import kotlin.math.round
 /**
  * Created by ed on 07,июль,2026
  */
-class drawHistoryCursor {
+data class HistoryCursorIsotope(
+    val energy: Int,
+    val name: String,
+    val activity: Int,
+    val channel: Int,
+)
+
+class drawHistoryCursor(
+    private val historyRenderer: drawHistory,
+    private val cursorColorProvider: () -> Int,
+    private val energyCalculatorProvider: () -> energyCalculator,
+    private val isotopeLookup: (Int) -> HistoryCursorIsotope,
+    private val resolutionWindowProvider: () -> Int,
+    private val historyTimeSecondsProvider: () -> UInt,
+) {
     public var oldX: Float = 0.0f
     public var oldY: Float = 0.0f
     public var curChan: Int = 0
     public lateinit var cursorView: ImageView
+    public var historyIsotopView: TextView? = null
+    public var spectrumType: Int = 0
+    public var historyDisplayState: HistoryDisplayState = HistoryDisplayState()
     private var HSize: Int = 0
     private var VSize: Int = 0
     private lateinit var cursorBitmap: Bitmap
@@ -30,18 +48,18 @@ class drawHistoryCursor {
     private var tmpEnergy: Int = 0
     private var tmpChann: Int = 0
 
-    /** Создаёт (или пересоздаёт при `GO.drawCursorObjectInit == true`) [cursorBitmap].
+    /** Создаёт или пересоздаёт bitmap для текущих размеров курсора.
      *  При успешной инициализации сбрасывает [oldX] / [oldY] — иначе `hideCursor` в новой
      *  ориентации стирал бы пиксели по координатам прошлой. */
-    public fun init() {
+    public fun init(forceRecreate: Boolean = false) {
         if (!this::cursorView.isInitialized) {
             Log.e("BluZ-BT", "cursorView not init.")
             return
         }
-        // Пересоздаём bitmap при первом запуске или после поворота экрана (флаг GO.drawCursorObjectInit).
+        // Пересоздаём bitmap при первом запуске или после изменения размеров view.
         // Иначе bitmap остаётся со старыми HSize/VSize, и курсор рисуется не на той позиции,
         // потому что новый cursorView имеет другие размеры.
-        if (GO.drawHistoryCursorObjectInit || !this::cursorBitmap.isInitialized) {
+        if (forceRecreate || !this::cursorBitmap.isInitialized) {
             HSize = cursorView.width
             VSize = cursorView.height
             if ((HSize == 0) or (VSize == 0)) {
@@ -50,7 +68,6 @@ class drawHistoryCursor {
                 cursorBitmap = createBitmap(HSize, VSize)
                 cursorCanvas = Canvas(cursorBitmap)
                 drawCursorInit = true
-                GO.drawHistoryCursorObjectInit = false
                 // Сбросим сохранённую позицию старого курсора, иначе hideCursor попытается
                 // стереть пиксели по координатам прошлой ориентации экрана.
                 oldX = 0.0f
@@ -64,10 +81,9 @@ class drawHistoryCursor {
 
     /** Стирает старый курсор (вертикаль + круг + подписи) с canvas через
      *  `PorterDuff.Mode.CLEAR`. Использует сохранённые [oldX] / `Ylog` от предыдущего показа. */
-    private fun hideCursor() {
+    private fun hideCursor(isCalibrated: Boolean) {
         if (drawCursorInit) {
             val hCursor: Paint = Paint()
-            //hCursor.color = GO.ColorEraseCursor
             hCursor.setXfermode(PorterDuffXfermode(PorterDuff.Mode.CLEAR));
             hCursor.textSize = 20.0f;
             hCursor.isFilterBitmap = false;
@@ -81,7 +97,7 @@ class drawHistoryCursor {
             cursorCanvas.drawText(tmpCounts.toString(), oldX + 10, Ylog + 4, hCursor) //Erase counts text
             cursorCanvas.save()
             cursorCanvas.rotate(90f, oldX + 3, Ylog + 10 /*HSize - textVShift*/)
-            if(GO.enrgCalc.pA == 0f && GO.enrgCalc.pB == 0f && GO.enrgCalc.pC == 0f) {
+            if (!isCalibrated) {
                 cursorCanvas.drawText(tmpEnergy.toString(),oldX + 3,Ylog + 10,  /*HSize - textVShift*/ hCursor)
             } else {
                 cursorCanvas.drawText(tmpEnergy.toString() + "keV/" + tmpChann.toString(),oldX + 3,Ylog + 10,  /*HSize - textVShift*/ hCursor)
@@ -96,28 +112,30 @@ class drawHistoryCursor {
      *
      *  1. Стирает старый ([hideCursor])
      *  2. Рисует вертикаль от Y=0 до Y=[VSize]
-     *  3. Вычисляет номер канала: `(x / drawSPECTER.xSize + xPosition).toInt()`
+     *  3. Вычисляет номер канала из координаты и history pan offset
      *  4. По полиному channelToEnergy (chan: Int) энергия в кэВ (если калибровка задана)
      *  5. Рисует кружок на пересечении с логарифмическим графиком + подписи
-     *  6. Ищет изотоп в справочнике через [globalObj.findIsotop] → подсказка в [globalObj.txtIsotopInfo]
+     *  6. Ищет изотоп через переданный lookup и показывает подсказку
      *
      * @param x Координата X в пикселях относительно [cursorView].
      * @param y Координата Y. Не используется напрямую — y определяется значением спектра.
      */
     public fun showCorsor(x: Float, y: Float) {
         if (drawCursorInit) {
+            val calculator = energyCalculatorProvider()
+            val hasCalibration = calculator.pA != 0f || calculator.pB != 0f || calculator.pC != 0f
             val aCursor: Paint = Paint()
-            aCursor.color = GO.ColorActiveCursor
+            aCursor.color = cursorColorProvider()
             aCursor.textSize = 20.0f;
             aCursor.isFilterBitmap = false;
             aCursor.isAntiAlias = false;
             aCursor.isDither = false;
-            hideCursor()
+            hideCursor(hasCalibration)
             /* Вертикальный курсор — до низа canvas, т.е. до VSize, а не HSize */
             cursorCanvas.drawLine(x, 0.0f, x, VSize.toFloat(), aCursor);
 
             /* Указатель горизонтального положения */
-            curChan = (x / GO.drawHISTORY.xSize + GO.xPosition).toInt()
+            curChan = (x / historyRenderer.xSize + historyDisplayState.horizontalOffset).toInt()
             if (curChan > 4095) {
                 curChan = 4095
             }
@@ -125,18 +143,18 @@ class drawHistoryCursor {
                 curChan = 0
             }
             tmpChann = curChan
-            if (GO.enrgCalc.pA == 0.0f && GO.enrgCalc.pB == 0f && GO.enrgCalc.pC == 0f) {
+            if (!hasCalibration) {
                 tmpEnergy = curChan
             } else {
                 /* Пересчет канала в энергию */
-                tmpEnergy = GO.enrgCalc.channelToEnergy(curChan, GO.specterType).toInt()
+                tmpEnergy = calculator.channelToEnergy(curChan, spectrumType).toInt()
             }
-            tmpCounts = GO.drawHISTORY.tmpHistoryData[curChan].toInt()
-            if (GO.drawHISTORY.tmpHistoryData[curChan] != 0.0) {
-                if (GO.drawHISTORY.tmpHistoryData[curChan] == 1.0) {    // Курсор по линейному графику при 0 значения логарифмического.
-                    Ylog = (VSize - GO.drawHISTORY.koefLin).toFloat()
+            tmpCounts = historyRenderer.tmpHistoryData[curChan].toInt()
+            if (historyRenderer.tmpHistoryData[curChan] != 0.0) {
+                if (historyRenderer.tmpHistoryData[curChan] == 1.0) {    // Курсор по линейному графику при 0 значения логарифмического.
+                    Ylog = (VSize - historyRenderer.koefLin).toFloat()
                 } else {
-                    Ylog = (VSize - ln(GO.drawHISTORY.tmpHistoryData[curChan]) * GO.drawHISTORY.koefLog).toFloat()
+                    Ylog = (VSize - ln(historyRenderer.tmpHistoryData[curChan]) * historyRenderer.koefLog).toFloat()
                 }
             } else {
                 Ylog = VSize.toFloat()
@@ -147,7 +165,7 @@ class drawHistoryCursor {
             aCursor.style = Paint.Style.FILL;
             cursorCanvas.drawText(tmpCounts.toString(), x + 10, Ylog + 4, aCursor) // Counts
             cursorCanvas.withRotation(90f, x + 3, Ylog + 10 /*HSize - textVShift*/) {
-                if (GO.enrgCalc.pA == 0f && GO.enrgCalc.pB == 0f && GO.enrgCalc.pC == 0f) {
+                if (!hasCalibration) {
                     drawText(tmpEnergy.toString(), x + 3, Ylog + 10 /*HSize - textVShift*/, aCursor); // Energy
                 } else {
                     drawText(tmpEnergy.toString() + "keV/" + tmpChann.toString(), x + 3, Ylog + 10 /*HSize - textVShift*/, aCursor); // Energy
@@ -159,44 +177,47 @@ class drawHistoryCursor {
             cursorView.setImageBitmap(cursorBitmap)
 
             /* Вывод данных из справочника изотопов */
-            if(GO.enrgCalc.pA != 0f || GO.enrgCalc.pA != 0f || GO.enrgCalc.pC != 0f) {      // Имеет смысл только при наличии коэффициентов полинома
-                var isotop: globalObj.IsotopsCls = GO.findIsotop(tmpEnergy)
-                if (isotop.Energy == 0) {   // Изотоп в справочнике не найден
-                    GO.txtHistoryIsotop?.visibility = android.view.View.INVISIBLE
-                    GO.txtHistoryIsotop?.text = ""
+            if (hasCalibration) {
+                val isotope = isotopeLookup(tmpEnergy)
+                if (isotope.energy == 0) {
+                    historyIsotopView?.visibility = android.view.View.INVISIBLE
+                    historyIsotopView?.text = ""
                 } else {
-                    GO.txtHistoryIsotop?.visibility = android.view.View.VISIBLE
-                    val low = isotop.Channel - GO.realResolution
-                    val high = isotop.Channel + GO.realResolution
-                    val n = GO.drawHISTORY.historyData.size
+                    historyIsotopView?.visibility = android.view.View.VISIBLE
+                    val resolutionWindow = resolutionWindowProvider()
+                    val low = isotope.channel - resolutionWindow
+                    val high = isotope.channel + resolutionWindow
+                    val historyData = historyRenderer.historyData
+                    val n = historyData.size
                     // Активность считается только если окно [low..high] целиком внутри спектра
                     // и в справочнике указана энергозависимая чувствительность (Activity > 0).
-                    if (isotop.Activity == 0 || low < 0 || high >= n) {
-                        GO.txtHistoryIsotop?.text = GO.mainContext.getString(R.string.isotope_info, isotop.Name, isotop.Energy.toString())
+                    val historyTime = historyTimeSecondsProvider()
+                    if (isotope.activity == 0 || low < 0 || high >= n || historyTime == 0u) {
+                        historyIsotopView?.text = historyIsotopView?.context?.getString(R.string.isotope_info, isotope.name, isotope.energy.toString())
                     } else {
                         /*
                         *   Расчитываем фоновую активность
-                        *   (Y[isotop.Channel - GO.realResolution] + Y[isotop.Channel + GO.realResolution]) / 2 * 2 * GO.realResolution
+                        *   (Y[isotope.channel - resolutionWindow] + Y[isotope.channel + resolutionWindow]) / 2 * 2 * resolutionWindow
                         */
-                        var cntFon : Int = GO.realResolution * (GO.drawHISTORY.historyData[low].toInt() + GO.drawHISTORY.historyData[high].toInt())
+                        val cntFon = resolutionWindow * (historyData[low].toInt() + historyData[high].toInt())
 
                         /* Получим количество импульсов в диапазоне разрешения */
                         var cntPulse: Int = 0
                         for (ixCh in low .. high) {
-                            cntPulse += GO.drawHISTORY.historyData[ixCh].toInt()
+                            cntPulse += historyData[ixCh].toInt()
                         }
                         /* Расчет активности */
                         cntPulse -= cntFon
-                        var activ: Float = isotop.Activity.toFloat() * cntPulse / GO.historyTime.toFloat()
+                        var activ: Float = isotope.activity.toFloat() * cntPulse / historyTime.toFloat()
                         if (activ < 0.0f) {     // Да, такое может быть из-за не правильного расчета фона
                             activ = 0.0f
                         }
-                        GO.txtHistoryIsotop?.text = GO.mainContext.getString(R.string.isotope_info_activity, isotop.Name, isotop.Energy.toString(), round(activ).toString())
+                        historyIsotopView?.text = historyIsotopView?.context?.getString(R.string.isotope_info_activity, isotope.name, isotope.energy.toString(), round(activ).toString())
                     }
                 }
             } else {
                 // Калибровки нет — справочник не имеет смысла, скрываем подсказку.
-                GO.txtHistoryIsotop?.visibility = android.view.View.INVISIBLE
+                historyIsotopView?.visibility = android.view.View.INVISIBLE
             }
 
         } else {
