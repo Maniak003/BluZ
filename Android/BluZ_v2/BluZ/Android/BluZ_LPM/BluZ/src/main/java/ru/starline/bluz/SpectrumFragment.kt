@@ -84,7 +84,7 @@ class SpectrumFragment : Fragment() {
     private var spectrumDoseUnit: TextView? = null
     private var spectrumAverageUnit: TextView? = null
     private var spectrumPulseCount: TextView? = null
-    private var saveSpectrumButton: Button? = null
+    private var saveSpectrumButton: ImageButton? = null
     private var spectrometerButton: ImageButton? = null
     private var clearSpectrumButton: ImageButton? = null
     private var spectrumSubtitle: TextView? = null

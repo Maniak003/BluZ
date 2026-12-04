@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.os.Build
 import android.util.Log
+import android.widget.ImageView
 import androidx.annotation.RequiresApi
 import androidx.core.graphics.drawable.DrawableCompat
 import kotlin.random.Random
@@ -17,13 +18,19 @@ import androidx.core.graphics.toColorInt
  */
 data class ColorStop(val position: Float, val color: Int)
 
-class drawSGramm {
+class drawSGramm(private val spectrumRenderer: drawSpecter) {
     var clr = IntArray(256)
     var hSize: Int = 0
     var vSize: Int = 0
+    var isInitialized: Boolean = false
+        private set
+    private var imageView: ImageView? = null
     // Создаем битмап и канвас только когда размеры известны
     private lateinit var sGramCanvas: Canvas
     private lateinit var sGramBitmap: Bitmap
+
+    private var spectrumMax = Double.NEGATIVE_INFINITY
+    private var spectrumMin = Double.POSITIVE_INFINITY
 
     fun interpolateColor(progress: Float, stops: List<ColorStop>): Int {
         // Ограничиваем прогресс от 0.0 до 1.0
@@ -102,10 +109,13 @@ class drawSGramm {
     }
 
     /* Инициализация спектрограммы */
-    fun init( hSz: Int, vSz: Int) {
+    fun init(hSz: Int, vSz: Int, targetView: ImageView) {
         hSize = hSz
         vSize = vSz
-        GO.drawSPECTER.sGrammIndex = 0
+        imageView = targetView
+        spectrumRenderer.sGrammIndex = 0
+        spectrumMax = Double.NEGATIVE_INFINITY
+        spectrumMin = Double.POSITIVE_INFINITY
 
         for (i: Int in 1 until clr.size - 1) {
             val hue = i * 270f / clr.size               // От 0 до ~270 градусов
@@ -118,68 +128,100 @@ class drawSGramm {
         GO.drawSGinit = true
         sGramBitmap = createBitmap(hSize, vSize)
         sGramCanvas = Canvas(sGramBitmap)
-        GO.sGramView.setImageBitmap(sGramBitmap)
+        isInitialized = true
+        targetView.setImageBitmap(sGramBitmap)
+    }
+
+    fun attachView(targetView: ImageView) {
+        imageView = targetView
+        if (isInitialized) targetView.setImageBitmap(sGramBitmap)
     }
 
     /* Перерисовка спектрограммы */
     @RequiresApi(Build.VERSION_CODES.Q)
     @OptIn(ExperimentalUnsignedTypes::class)
-    fun redraw() {
-        /* Поиск максимально и минимального значений, для раскраски */
-        var maxSGramm: Double = 0.0
-        var minSGramm: Double = 1000000.0
-        for (row: Int in 0 until GO.drawSPECTER.rowsSGramm)  {
-            for (col: Int in 0 until GO.drawSPECTER.colsSGramm) {
-                /* Test */
-                //sGrammBuffer[row][col] = col.toUInt()
+    fun redraw(fullRedraw: Boolean = false) {
+        redrawNow(fullRedraw)
+    }
 
-                if (maxSGramm < GO.drawSPECTER.sGrammBuffer[row][col]) {
-                    maxSGramm = GO.drawSPECTER.sGrammBuffer[row][col]
+    private fun redrawNow(fullRedraw: Boolean) {
+        if (!isInitialized || !this::sGramCanvas.isInitialized) return
+
+        if (fullRedraw) {
+            spectrumMax = Double.NEGATIVE_INFINITY
+            spectrumMin = Double.POSITIVE_INFINITY
+            for (row: Int in 0 until spectrumRenderer.rowsSGramm) {
+                for (col: Int in 0 until spectrumRenderer.colsSGramm) {
+                    val value = spectrumRenderer.sGrammBuffer[row][col]
+                    if (value.isFinite()) {
+                        if (spectrumMax < value) spectrumMax = value
+                        if (spectrumMin > value) spectrumMin = value
+                    }
                 }
-                if (minSGramm > GO.drawSPECTER.sGrammBuffer[row][col]) {
-                    minSGramm = GO.drawSPECTER.sGrammBuffer[row][col]
+            }
+        } else {
+            val row = (spectrumRenderer.sGrammIndex - 1).mod(spectrumRenderer.rowsSGramm)
+            for (col: Int in 0 until spectrumRenderer.colsSGramm) {
+                val value = spectrumRenderer.sGrammBuffer[row][col]
+                if (value.isFinite()) {
+                    if (spectrumMax < value) spectrumMax = value
+                    if (spectrumMin > value) spectrumMin = value
                 }
             }
         }
 
-        /* Расчет коэффициента для раскраски спектрограммы */
-        val kfColor: Float = (clr.size - 1) / (maxSGramm - minSGramm).toFloat()
+        if (!spectrumMax.isFinite() || !spectrumMin.isFinite() || spectrumMax == spectrumMin) {
+            sGramBitmap.eraseColor(Color.BLACK)
+            imageView?.invalidate()
+            return
+        }
 
-        /* Прорисовка данных из массива на канвасе */
+        val kfColor = (clr.size - 1).toFloat() / (spectrumMax - spectrumMin).toFloat()
         val hSize = sGramCanvas.width
         val vSize = sGramCanvas.height
+        val kfHSize = hSize.toFloat() / spectrumRenderer.colsSGramm
+        val kfVSize = vSize.toFloat() / spectrumRenderer.rowsSGramm
         val paintPixel = Paint().apply {
-            strokeWidth = GO.drawSPECTER.colsSGramm.toFloat() / sGramCanvas.width
             isAntiAlias = false
+            style = Paint.Style.FILL
         }
-        val kfHSize = (hSize.toFloat() / GO.drawSPECTER.colsSGramm)
-        val kfVSize = (vSize.toFloat() / GO.drawSPECTER.rowsSGramm)
-        Log.i("BluZ-BT", "Draw spectrogramm: ${hSize}x${vSize}, index: ${GO.drawSPECTER.sGrammIndex}")
-        //Log.d("BluZ-BT", "Spectrogramm HSize: $hSize, VSize: $vSize, kfHSize: $kfHSize, kfVSize: $kfVSize, rowsSGramm: ${GO.drawSPECTER.rowsSGramm}")
-        for (row: Int in 0 until GO.drawSPECTER.rowsSGramm ) {
-            val y: Float = kfVSize * row
-            for (col: Int in 0 until GO.drawSPECTER.colsSGramm) {
-                val x: Float =  kfHSize * col
-                val pntCol = (GO.drawSPECTER.sGrammBuffer[row][col] - minSGramm).toFloat() * kfColor
-                val colorIndex = pntCol.toInt().coerceIn(0, clr.size - 1)
+
+        fun drawRow(row: Int) {
+            val y = kfVSize * row
+            val yEnd = (kfVSize * (row + 1)).coerceAtMost(vSize.toFloat())
+            for (col: Int in 0 until spectrumRenderer.colsSGramm) {
+                val x = kfHSize * col
+                val xEnd = (kfHSize * (col + 1)).coerceAtMost(hSize.toFloat())
+                val normalized = (spectrumRenderer.sGrammBuffer[row][col] - spectrumMin).toFloat() * kfColor
+                val colorIndex = normalized.toInt().coerceIn(0, clr.size - 1)
                 paintPixel.color = clr[colorIndex]
-                sGramCanvas.drawPoint(x, y * paintPixel.strokeWidth , paintPixel)
+                sGramCanvas.drawRect(x, y, xEnd, yEnd, paintPixel)
             }
-            //virtRow--
-            //if (virtRow <= 0) {
-            //    virtRow = GO.drawSPECTER.rowsSGramm - 1
-            //}
         }
+
+        if (fullRedraw) {
+            sGramBitmap.eraseColor(Color.BLACK)
+            for (row: Int in 0 until spectrumRenderer.rowsSGramm) {
+                drawRow(row)
+            }
+        } else {
+            val row = (spectrumRenderer.sGrammIndex - 1).mod(spectrumRenderer.rowsSGramm)
+            drawRow(row)
+        }
+
+        imageView?.invalidate()
     }
 
     /* Очистка спектрограммы */
     @OptIn(ExperimentalUnsignedTypes::class)
     fun clear() {
         /* Очистим буфер спектрограммы */
-        for (row: Int in 0 until GO.drawSPECTER.rowsSGramm )  {
-            for (col: Int in 0  until GO.drawSPECTER.colsSGramm) {
-                GO.drawSPECTER.sGrammBuffer[row][col] = 0.0
+        for (row: Int in 0 until spectrumRenderer.rowsSGramm )  {
+            for (col: Int in 0  until spectrumRenderer.colsSGramm) {
+                spectrumRenderer.sGrammBuffer[row][col] = 0.0
             }
         }
+        spectrumMax = Double.NEGATIVE_INFINITY
+        spectrumMin = Double.POSITIVE_INFINITY
     }
 }

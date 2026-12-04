@@ -85,6 +85,7 @@ data class AppSettings(
 data class DeviceConnectionState(
     val status: BleStatus = BleStatus.Disconnected,
     val protocolReady: Boolean = false,
+    val deviceReady: Boolean = false,
     val connectedAddress: String? = null,
     val rssiDbm: Int? = null,
 )
@@ -298,6 +299,7 @@ data class AppUiState(
     val dose: DoseDisplayState = DoseDisplayState(),
     val liveSpectrum: SpectrumSnapshot? = null,
     val historySpectrum: SpectrumSnapshot? = null,
+    val spectrogramActive: Boolean = false,
     val spectrumDisplay: SpectrumDisplayState = SpectrumDisplayState(),
     val historyDisplay: HistoryDisplayState = HistoryDisplayState(),
     val dosimeterDisplay: DosimeterDisplayState = DosimeterDisplayState(),

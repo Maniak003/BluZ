@@ -74,9 +74,10 @@ class drawSpecter {
     public var flagMEDIAN: Boolean = false
     public var flagMLEM: Boolean = false
     public var flagMARKER: Boolean = false
-    public var spectrogramActive: Boolean = false
+    private var spectrogramActive: Boolean = false
     public var ResolutionSpectr: Int = 1024;
     private var lastViewModelSpectrumChannels: Int? = null
+    private var lastViewModelSpectrumRevision: Long? = null
     public var koefLog: Double = 1.0
     public var koefLin: Double = 1.0
     public var xSize: Double = 1.0                          // Размер для одного канала.
@@ -87,6 +88,8 @@ class drawSpecter {
     private var renderState: AppUiState? = null
 
     fun setSpectrumSnapshot(snapshot: SpectrumSnapshot) {
+        if (lastViewModelSpectrumRevision == snapshot.revision) return
+
         require(snapshot.channels in setOf(1024, 2048, 4096))
         val resolutionChanged = lastViewModelSpectrumChannels != snapshot.channels
         val values = snapshot.counts.toDoubleArray()
@@ -99,11 +102,27 @@ class drawSpecter {
             dnlCorrector.reset()
         }
         lastViewModelSpectrumChannels = snapshot.channels
+        lastViewModelSpectrumRevision = snapshot.revision
+    }
+
+    fun setSpectrogramActive(active: Boolean) {
+        if (spectrogramActive != active) {
+            spectrogramActive = active
+            if (active) {
+                firstCompare = true
+            }
+        }
     }
 
     fun setRenderState(state: AppUiState) {
         state.liveSpectrum?.let(::setSpectrumSnapshot)
         renderState = state
+        if (spectrogramActive != state.spectrogramActive) {
+            spectrogramActive = state.spectrogramActive
+            if (spectrogramActive) {
+                firstCompare = true
+            }
+        }
     }
 
     /** DNL определён только для 4096 каналов: при 1024/2048 прибор суммирует соседние каналы. */

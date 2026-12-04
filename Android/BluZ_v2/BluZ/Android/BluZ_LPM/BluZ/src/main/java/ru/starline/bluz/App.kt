@@ -42,6 +42,8 @@ class App : Application() {
         private set
     lateinit var cursorRenderer: drawCursor
         private set
+    lateinit var spectrogramRenderer: drawSGramm
+        private set
     lateinit var historyCursorRenderer: drawHistoryCursor
         private set
 
@@ -56,6 +58,8 @@ class App : Application() {
 
         spectrumRenderer = drawSpecter()
         GO.drawSPECTER = spectrumRenderer
+        spectrogramRenderer = drawSGramm(spectrumRenderer)
+        GO.drawSG = spectrogramRenderer
         GO.drawDOZIMETER = drawDozimeter()
         historyRenderer = drawHistory()
         GO.drawHISTORY = historyRenderer
@@ -66,7 +70,7 @@ class App : Application() {
         GO.drawHistoryCURSOR = historyCursorRenderer
         GO.drawExamp = drawExmple()
         spectrumRenderer.onSpectrogramUpdated = {
-            if (GO.drawSGinit) GO.drawSG.redraw()
+            if (spectrogramRenderer.isInitialized) spectrogramRenderer.redraw()
         }
     }
 

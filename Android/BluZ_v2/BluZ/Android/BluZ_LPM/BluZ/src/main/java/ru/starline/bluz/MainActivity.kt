@@ -639,7 +639,7 @@ public class MainActivity : FragmentActivity() {
      * Записывает одну точку трека в БД при активной записи (`GO.trackIsRecordeed == true`).
      *
      * Координаты берёт из `GO.lastPointLoc` (обновляется в [ContinuousLocationManager]).
-    * CPS — из текущего состояния прибора. Магнитное поле здесь не пишется
+     * CPS — из текущего состояния прибора. Магнитное поле здесь не пишется
      * (магнитометр живёт в [BleMonitoringService], если приложение в foreground —
      * пишется `0.0`).
      *
@@ -790,7 +790,7 @@ public class MainActivity : FragmentActivity() {
      * Настраивает кастомную bottom-навигацию и (в landscape) side-rail.
      *
      * **5 элементов:** Spectrum / Dose / Map / Settings / **Exit**.
-     * Первые 4 — страницы [ViewPager2]. Exit — действие (`performExit()`), не страница.
+     * Первые 4 — страницы [ViewPager2]. Exit — действие (`performExit`), не страница.
      *
      * **Wire-up:**
      *  - Привязывает иконку и текст к каждому таб-контейнеру через [BzTabSpec]
@@ -840,7 +840,7 @@ public class MainActivity : FragmentActivity() {
                         GO.viewPager.setCurrentItem(index, false)
                         if (index == 1) {
                             if (GO.drawSGinit) {
-                                GO.drawSG.redraw()
+                                GO.drawSG.redraw(fullRedraw = true)
                             }
                         }
                     }

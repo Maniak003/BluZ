@@ -75,6 +75,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { current -> current.copy(spectrumDisplay = display) }
     }
 
+    fun toggleSpectrogram() {
+        val current = _state.value
+        if (current.connection.deviceReady) {
+            setSpectrogramActive(!current.spectrogramActive)
+        }
+    }
+
+    fun setSpectrogramActive(active: Boolean) {
+        _state.update { current ->
+            if (!current.connection.deviceReady) current
+            else if (current.spectrogramActive == active) current
+            else current.copy(spectrogramActive = active)
+        }
+    }
+
     fun updateCompensatedDose(rateMicroRoentgenPerHour: Float) {
         _state.update { current ->
             if (current.dose.compensatedRateMicroRoentgenPerHour == rateMicroRoentgenPerHour) {
@@ -105,6 +120,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         connection = current.connection.copy(
                             status = status,
                             protocolReady = status is BleStatus.Connected,
+                            deviceReady = if (status is BleStatus.Connected) {
+                                current.connection.deviceReady
+                            } else {
+                                false
+                            },
                             rssiDbm = if (status is BleStatus.Connected) current.connection.rssiDbm else null,
                         )
                     )
@@ -179,7 +199,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     )
 
                     current.copy(
-                        connection = current.connection.copy(protocolReady = true),
+                        connection = current.connection.copy(
+                            protocolReady = true,
+                            deviceReady = true,
+                        ),
                         measurements = measurements,
                         dose = DoseRateCalculator.calculate(measurements, hardwareConfig.activeConfig),
                         liveSpectrum = liveSpectrum,
