@@ -13,19 +13,19 @@
 1. У каждого отображаемого значения есть один авторитетный источник и понятные писатели.
 2. Входящие данные прибора меняют состояние через один путь: разобранный кадр -> ViewModel/state -> UI.
 3. UI только читает состояние и отправляет действия. Временный ввод формы может жить локально в UI, пока пользователь редактирует его; после подтверждения UI отправляет действие владельцу данных.
-4. Во время поэтапной миграции `GO` может временно обновляться адаптером для старого кода. Запрещена двусторонняя синхронизация `GO <-> ViewModel`: она создаст два источника истины.
+4. После инициализации state owner данные в `GO` больше не записываются ни из BLE, ни из persistence, ни из ViewModel. Старые Views переводятся с замороженных полей `GO` на state по одной; обратной и прямой синхронизации `GO <-> ViewModel` нет.
 5. Значения из настроек приложения, желаемая конфигурация прибора и фактическая конфигурация из BLE-кадра должны быть различимы.
 
 ## Долгоживущие настройки и кэш прибора
 
 - Все подтверждённые пользовательские настройки долговечны и переживают завершение процесса: единицы, цвета, параметры графиков, форматы, фильтры, MAC, тема, уровень логирования и настройки прибора. UI-черновик незавершённого ввода может быть локальным, но после подтверждения/сохранения значение сразу попадает в durable storage.
-- Конфигурация прибора сохраняется как durable `hardwareConfigSnapshot`. Она нужна при следующем запуске, чтобы восстановить корректные параметры отображения/расчётов для доступных кэшированных данных.
-- Snapshot обновляется при успешной явной записи настроек пользователем, успешном применении автокалибровки, будущем импорте либо при начальной авторитетной синхронизации конфигурации с прибором во время BLE handshake. Последний случай нужен, потому что настройки могли быть изменены с другого смартфона.
-- Обычные последующие BLE frames, telemetry, RSSI и reconnect сами по себе snapshot не меняют. При необходимости прочитанная из них `observedHardwareConfig` — отдельное оперативное диагностическое состояние; оно не подменяет persisted snapshot. Статус BLE также хранится отдельно от факта актуальности snapshot.
-- При успешной записи прибора durable snapshot обновляется из подтверждённых значений/ответа; при отказе или отмене сохраняется прежний. Настройки приложения, желаемая конфигурация и last-committed конфигурация могут быть разными группами данных, но каждая сохраняемая группа долговечна.
+- Конфигурация прибора сохраняется как durable `activeConfig`: это набор значений, который приложение использует для отображения и расчётов, в том числе для доступных кэшированных данных.
+- `activeConfig` обновляется при успешной явной записи настроек пользователем, успешном применении автокалибровки, будущем импорте либо при начальной авторитетной синхронизации конфигурации с прибором во время BLE handshake. Последний случай нужен, потому что настройки могли быть изменены с другого смартфона.
+- Обычные последующие BLE frames, telemetry, RSSI и reconnect сами по себе `activeConfig` не меняют. При необходимости прочитанная из них конфигурация хранится отдельно в `HardwareConfigState.latestObserved`; она не подменяет активную конфигурацию. Статус BLE также хранится отдельно от активной конфигурации.
+- При успешной записи прибора `activeConfig` обновляется из подтверждённых значений/ответа; при отказе или отмене сохраняется прежний. Настройки приложения, желаемая конфигурация и активная конфигурация могут быть разными группами данных, но каждая сохраняемая группа долговечна.
 - Сохранение конфигурации прибора не означает автоматическое сохранение больших измерительных массивов. Если требуется восстановление спектра/истории после завершения процесса, их persistence нужно определить отдельно; renderer-кэш Bitmap не является таким хранилищем.
 
-Текущий код загружает сохранённые `prop*` до подключения. Первый frame после handshake помечается `initialConfiguration` и вызывает `applyCurrentHardwareConfigSnapshot()`; это допустимая авторитетная синхронизация, которая учитывает возможные изменения с другого смартфона. Та же функция вызывается при `pending != null` после ожидаемой записи. При миграции сохранить эти два разрешённых источника обновления snapshot, но не вызывать persistence от последующих обычных кадров.
+Текущий код загружает сохранённые `prop*` до подключения. Первый frame после handshake помечается `initialConfiguration` и вызывает `applyCurrentHardwareConfigSnapshot()`; это допустимая авторитетная синхронизация, которая учитывает возможные изменения с другого смартфона. Та же функция вызывается при `pending != null` после ожидаемой записи. При миграции сохранить эти два разрешённых источника обновления `activeConfig`, но не вызывать persistence от последующих обычных кадров.
 
 ## Текущее устройство по коду
 
@@ -54,9 +54,9 @@
 | Группа данных | Состав/примеры | Текущий источник и писатели | Текущие читатели | Целевой владелец состояния |
 |---|---|---|---|---|
 | BLE-соединение | Disconnected/Connecting/Connected/Error, RSSI, готовность/handshake | `BluetoothInterface.status`; `GO.deviceReady`, `GO.Current_RSSI`; таймер управляет реконнектом | `MainActivity.observeBleStatus()`, `DeviceViewModel`, Settings и другие обработчики действий | Состояние BLE в ViewModel; команды подключения/реконнекта остаются у BLE-координатора |
-| Телеметрия дозиметра | CPS, среднее CPS, импульсы, время, температура, напряжение, overload, alarm, режим спектрометра | `BluetoothInterface.processDeviceFrame()` записывает в `GO.PCounter`, `pulsePerSec`, `cps`, `messTm`, `tempMC`, `battLevel`, `overloadFlag`, `specterRunning`, `inhibitAlarm`; отдельные действия также могут локально менять показания | `DeviceViewModel`, `MainActivity.applyFrameToUi()/restoreStatusStripFromState()`, `GO.showStatistics()/applyDoseReadouts()`, Spectrum/Dose/History UI | `DeviceUiState`/общее device state, формируемое из `DeviceFrame` и производных вычислений |
+| Телеметрия дозиметра | Импульсы за последнюю секунду, cumulative average since counter reset, total pulses/time, температура, напряжение, overload, alarm и режим спектрометра | `BluetoothInterface.processDeviceFrame()` записывает в `GO.PCounter`, `pulsePerSec`, `cps`, `messTm`, `tempMC`, `battLevel`, `overloadFlag`, `specterRunning`, `inhibitAlarm` | `DeviceViewModel`, `MainActivity.applyFrameToUi()/restoreStatusStripFromState()`, `GO.showStatistics()/applyDoseReadouts()`, Spectrum/Dose/History UI | `MeasurementState.totalPulses`, `cp1s`, `totalTimeSeconds`, `totalAvgCps` и остальные поля из `DeviceFrame` |
 | Данные графиков и журнала | Dosimeter series, spectrum, history, log entries, frame type/resolution | BLE-код копирует данные кадра в `GO.drawDOZIMETER`, `GO.drawSPECTER`, `GO.drawHISTORY`, `GO.drawLOG`; `DeviceViewModel` копирует часть этих буферов в `DeviceUiState` | draw-классы и экраны графиков; ViewModel содержит копии | Модель состояния содержит снимки/данные для отображения; графические компоненты получают данные и размеры View отдельно, без владения источником истины |
-| Аппаратная конфигурация | Пороги, HV, comparator, коэффициенты, разрешение, параметры спектрометра | `DeviceFrame.hardwareConfig` обновляет `GO.HW*`; начальная авторитетная конфигурация и подтверждённая запись копируются в `GO.prop*` и persistence. Settings/автокалибратор меняют желаемые `GO.prop*` перед явной записью | Settings, `AutoCalibrationController`, вычисления дозы/энергии и subtitle; сохранённые `prop*` читаются до BLE-ответа | Durable `hardwareConfigSnapshot` для отображения/расчётов; менять при начальной авторитетной синхронизации, успешной явной записи/автокалибровке или импорте. Обычные frames не перезаписывают snapshot |
+| Аппаратная конфигурация | Пороги, HV, comparator, коэффициенты, разрешение, параметры спектрометра | `DeviceFrame.hardwareConfig` обновляет `GO.HW*`; начальная авторитетная конфигурация и подтверждённая запись копируются в `GO.prop*` и persistence. Settings/автокалибратор меняют желаемые `GO.prop*` перед явной записью | Settings, `AutoCalibrationController`, вычисления дозы/энергии и subtitle; сохранённые `prop*` читаются до BLE-ответа | Durable `activeConfig`, используемый отображением/расчётами; менять при начальной авторитетной синхронизации, успешной явной записи/автокалибровке или импорте. Обычные frames его не перезаписывают |
 | Настройки приложения | MAC, единицы, цвета, zoom/padding, формат файлов, SMA, log level, battery percent, detector id и др. | `GO.readConfigParameters()` читает `device.properties`; Settings меняет `GO` и сохраняет; некоторые экраны пишут SharedPreferences напрямую | Settings, MainActivity, Spectrum/Dose/draw-код | `AppSettings` в состоянии; единственный владелец обновления и persistence. Существующие ключи/формат сохранить |
 | Производные показания | Доза и единицы, погрешность, alarm level/status, реальные HV, подписи и subtitle | Вычисляются сейчас в `GO.applyDoseReadouts()`, `GO.updateHvActual()`, `GO.updateSpecSubtitle()` и UI-коде, часто с прямой записью в TextView | StatusStrip, Spectrum, Dose, Settings | Чистые функции из входных данных/настроек; результат хранить в state только если это упрощает общий рендер, UI-текст и ресурсы формирует UI |
 | Калибровка | Фаза, прогресс, prompt, итог/ошибка | `AutoCalibrationController.state: StateFlow<State>`; контроллер меняет состояние, `SettingsFragment` реагирует | Прогресс- и result-диалоги в Settings | Уже отделённый поток данных; оставить controller state как модель отображаемого процесса, Fragment должен только отображать/отправлять resolve/cancel/apply |
@@ -73,7 +73,7 @@
 |---|---|---|---|---|
 | BLE-точка и иконка | `BluetoothInterface.status` | GATT callback меняет `status` | `MainActivity.observeBleStatus()`; на успешном кадре `applyFrameToUi()` принудительно ставит connected-цвет | `bleStatus`; цвет/иконка вычисляются при рендере |
 | RSSI | `GO.Current_RSSI`, sentinel `-400` | `BluetoothInterface.onReadRemoteRssi()`; Activity сбрасывает значение при любом статусе, кроме Connected | `applyBtRssi()` при смене статуса и после каждого кадра; цветовые пороги тоже в Activity | `rssiDbm: Int?`; null означает «нет данных» |
-| CPS | `GO.pulsePerSec` | Каждый `DeviceFrame` в `processDeviceFrame()` | Текст обновляется в `applyFrameToUi()` и при восстановлении Activity; цвет зависит от `overloadFlag` | `pulsesPerSecond` |
+| CPS за последнюю секунду | `GO.pulsePerSec` | Каждый `DeviceFrame` в `processDeviceFrame()` | Текст обновляется в `applyFrameToUi()` и при восстановлении Activity; цвет зависит от `overloadFlag` | `MeasurementState.cp1s` |
 | Перегрузка и фон полосы | `GO.overloadFlag` | Каждый `DeviceFrame` | `applyFrameToUi()` и восстановление Activity выбирают цвет текста CPS и фон StatusStrip | `overload: Boolean`; цвета производны при рендере |
 | Температура | `GO.tempMC` | Каждый `DeviceFrame` | `applyFrameToUi()` и восстановление Activity форматируют округлённое значение в °C | `temperatureC: Float` |
 | Батарея | `GO.battLevel` плюс `GO.showBatteryPercent` | Напряжение приходит в `DeviceFrame`; флаг читается из настроек и меняется переключателем Settings | `applyBatteryDisplay()` после кадра/восстановления; отдельное действие Settings перерисовывает из кэшированного напряжения; цвет зависит от напряжения | `batteryVoltage: Float`, `showBatteryPercent: Boolean`; текст и цвет производны |
@@ -134,7 +134,7 @@
 |---|---|---|---|
 | Исторический спектр | `DeviceFrame.historyData` для frame type 4..6; resolution 1024/2048/4096 | BLE применяет снимок: очищает `GO.drawHISTORY.historyData` и копирует данные; `HistoryFragment` вызывает `drawHistory.redrawSpecter()` | `historySpectrum` snapshot + resolution в state; renderer получает данные отдельно от bitmap/Canvas |
 | Интеграл/счётчик | `GO.PCounter` | Меняется кадром дозиметра; `GO.updateHistoryReadouts()` форматирует его в `HistoryFragment` | Общая телеметрия `totalPulses`, без второй копии в history state |
-| Средний CPS | `GO.cps` | Меняется кадром; `GO.updateHistoryReadouts()` выводит `%.2f` | Общая телеметрия `avgCps` |
+| Средний CPS за период счётчика | `GO.cps`; firmware считает `pulseCounterAvg / currentTimeAvg` | Меняется кадром; `GO.updateHistoryReadouts()` выводит `%.2f`; период начинается при сбросе счётчиков | Общая телеметрия `totalAvgCps`; cumulative average, не скользящее среднее |
 | Длительность истории | Сейчас `GO.messTm` | `GO.showStatistics()` форматирует в `GO.bzHistDuration`; клик переключает `GO.clockShowSecondsHist` и повторно форматирует | Отображаемое поле из device time + явный display preference для формата |
 | Фильтры/разрешение | `drawHISTORY.flagDNL`, `flagSMA`, `flagMEDIAN`, `ResolutionHistory`; общие `GO.windowSMA`, `rejectChann`, graph colors/type | Настройки графика меняют `HistoryFragment`; `drawHistory.redrawSpecter()` читает данные и настройки для преобразования/рисования | Настройки отображения отделить от history snapshot; scratch arrays, DNL/SMA processing и bitmap остаются у renderer/calculator |
 | Запрос/очистка/сохранение | Request `sendCommand(5u)`, clear `sendCommand(8u)`, save через `SaveBqMon` | Кнопки в `HistoryFragment`; clear сейчас немедленно обнуляет локальный `GO.drawHISTORY.historyData` и перерисовывает, не ожидая подтверждённого кадра | ViewModel получает действия; явно определить clear как optimistic или ждать подтверждение/новый frame; save использует актуальный data snapshot |
@@ -233,7 +233,7 @@
 
 **Поля, которые требуют классификации:** `xZoomHistory` при загрузке получает `xZoom`, но отдельно не сохраняется; `xPosition`/`xPositionHistory`, секундные режимы часов, часть DNL/SMA/marker-флагов живут в `GO`/draw-объектах и не входят в `saveAppConfigToPreferences()`. Для каждого решить, является ли это подтверждённой пользовательской настройкой (тогда обязательно долговечна) или только текущим жестом/временным состоянием взаимодействия (тогда остаётся UI state). Цветовые нули заменяются ресурсными defaults в `MainActivity`, поэтому получение defaults должно остаться вне data-only модели.
 
-**Целевой контракт этого среза:** `AppSettings` — data-only snapshot с единственным владельцем изменений/сохранения; все подтверждённые значения сохраняются durable, включая colors, units и display preferences. Settings UI рендерит snapshot и отправляет действия; локальный черновик допустим только до подтверждения. Другие экраны (units, battery percent, zoom) тоже отправляют действия владельцу настроек. `hardwareConfigSnapshot` загружается до рендера и используется для кэшированных данных. Начальная авторитетная синхронизация с устройством, успешная запись/автокалибровка и импорт могут заменить его; обычный frame/reconnect не заменяет. Theme остаётся отдельной по persistence-хранилищу, но тоже восстанавливается и доступна как простое значение состояния.
+**Целевой контракт этого среза:** `AppSettings` — data-only snapshot с единственным владельцем изменений/сохранения; все подтверждённые значения сохраняются durable, включая colors, units и display preferences. Settings UI рендерит snapshot и отправляет действия; локальный черновик допустим только до подтверждения. Другие экраны (units, battery percent, zoom) тоже отправляют действия владельцу настроек. `activeConfig` загружается до рендера и используется для кэшированных данных. Начальная авторитетная синхронизация с устройством, успешная запись/автокалибровка и импорт могут заменить её; обычный frame/reconnect не заменяет. Theme остаётся отдельной по persistence-хранилищу, но тоже восстанавливается и доступна как простое значение состояния.
 
 **Проверить при реализации:** определить момент подтверждения редактирования (немедленно или кнопкой/уходом с экрана), после которого значение обязательно durable; как обрабатывать invalid/partial EditText draft при lifecycle pause; где установить диапазоны/дефолты; являются ли zoom/pan и графические flags подтверждёнными настройками или transient жестами; как сохранить обратную совместимость `device.properties` и `bz_ui_prefs` без потери настроек.
 
@@ -250,15 +250,15 @@
 
 **Текущая последовательность при запуске/подключении:** `readConfigParameters()` сначала загружает долговечные `GO.prop*` из `device.properties`; Settings и вычисления могут использовать их до BLE-соединения. После получения начальной конфигурации `DeviceFrame.initialConfiguration == true`, `BluetoothInterface.processDeviceFrame()` обновляет `GO.HW*`, затем `applyCurrentHardwareConfigSnapshot()` копирует hardware config в `GO.prop*`, сохраняет его через `saveHardwareConfigToPreferences()` и обновляет энергетический калькулятор/subtitle. Это начальная авторитетная синхронизация, которая нужна для учёта изменений с другого смартфона.
 
-**Текущая последовательность ручной записи:** `SettingsFragment` преобразует введённую форму в `GO.prop*` и вызывает `BluetoothInterface.sendConfig()`. BLE-класс отмечает pending write; первый подходящий response frame проходит через `applyCurrentHardwareConfigSnapshot()`, обновляет `GO.prop*` фактически подтверждёнными значениями и сохраняет snapshot. При timeout/failure подтверждённого обновления нет.
+**Текущая последовательность ручной записи:** `SettingsFragment` преобразует введённую форму в `GO.prop*` и вызывает `BluetoothInterface.sendConfig()`. BLE-класс отмечает pending write; первый подходящий response frame проходит через `applyCurrentHardwareConfigSnapshot()`, обновляет `GO.prop*` фактически подтверждёнными значениями и сохраняет конфигурацию. При timeout/failure подтверждённого обновления нет.
 
 **Текущая последовательность автокалибровки:** AutoCalibrationController меняет параметры для очередного шага и вызывает `sendConfigAndAwaitResponse()`. Каждый подтверждённый write frame проходит через тот же pending-write путь и сохраняет конфигурацию, фактически оставшуюся в приборе. Нажатие «Применить» на финальном результате — отдельная точка входа; отмена без записи не является подтверждением. При прерывании после промежуточной успешной записи snapshot должен соответствовать реально записанному промежуточному состоянию.
 
-**Граница обновления snapshot:** разрешённые источники — начальная авторитетная конфигурация на BLE handshake, подтверждённая запись из Settings, подтверждённая запись AutoCalibrationController и будущий явный импорт. Обычные последующие telemetry frames могут обновить отдельную наблюдаемую конфигурацию `observedHardwareConfig`, но не переписывают durable `hardwareConfigSnapshot`. Изменение BLE status, значения счётчиков, перерисовка, поворот экрана, reconnect без нового начального config sync и failure/cancel без подтверждённой записи snapshot не меняют.
+**Граница обновления activeConfig:** разрешённые источники — начальная авторитетная конфигурация на BLE handshake, подтверждённая запись из Settings, подтверждённая запись AutoCalibrationController и будущий явный импорт. Обычные последующие telemetry frames могут обновлять `HardwareConfigState.latestObserved`, но не переписывают `activeConfig`. Изменение BLE status, значения счётчиков, перерисовка, поворот экрана, reconnect без нового начального config sync и failure/cancel без подтверждённой записи active config не меняют.
 
-**Целевое представление:** data-only `HardwareConfigSnapshot` включает все долговечные поля конфигурации и при необходимости простую provenance enum (`InitialDeviceSync`, `UserWrite`, `AutoCalibration`, `Import`, `Restored`). `HardwareConfigDraft`/ввод формы отделён до отправки. UI и расчёты читают snapshot; начальный device sync и подтверждённые операции заменяют snapshot целиком атомарно. Любое наблюдаемое аппаратное значение из обычного frame — отдельный state, не имеющий права записывать в persistence.
+**Целевое представление:** `ActiveHardwareConfig` содержит долговечные поля, которые приложение использует как активную конфигурацию. Source metadata не хранится: тип разрешённого события уже известен его обработчику. `HardwareConfigDraft`/ввод формы отделён до отправки. UI и расчёты читают `activeConfig`; начальный device sync и подтверждённые операции заменяют её целиком атомарно. Любое наблюдаемое аппаратное значение из обычного frame — отдельный state, не имеющий права записывать в persistence.
 
-**Проверить при реализации:** атомарно ли приложение сохраняет все аппаратные поля одним snapshot; какие поля initial config реально содержит и можно ли ему доверять как полному конфигу; как сопоставлять частичную/ошибочную конфигурацию; как AutoCalibrationController должен обновить state/persistence при отмене после нескольких подтверждённых шагов; какие действия импорта станут явным источником обновления.
+**Проверить при реализации:** атомарно ли приложение сохраняет все аппаратные поля одним `activeConfig`; какие поля initial config реально содержит и можно ли ему доверять как полному конфигу; как сопоставлять частичную/ошибочную конфигурацию; как AutoCalibrationController должен обновить state/persistence при отмене после нескольких подтверждённых шагов; какие действия импорта станут явным источником обновления.
 
 ## Целевой поток данных
 
@@ -267,8 +267,9 @@ Bluetooth / settings persistence / Room / calibration / app logger
   -> repositories and source flows
   -> AppViewModel: reducers/actions update one immutable AppUiState
   -> StateFlow<AppUiState>
-  -> temporary one-way GO compatibility projection -> existing Views
-  -> later: Activity/Fragment collect AppUiState directly
+  -> migrated Activity/Fragment collect AppUiState directly
+
+unmigrated legacy Views --read only--> frozen GO fields
 
 UI-действие
   -> ViewModel action
@@ -277,9 +278,9 @@ UI-действие
   -> updated AppUiState
 ```
 
-Сначала полностью реализуется и наполняется `AppUiState`, затем переводятся визуальные потребители. До миграции экранов старый UI может читать `GO`, но только как одностороннюю проекцию из нового state; `GO` не может быть источником, из которого ViewModel перечитывает поля.
+Сначала полностью реализуется и наполняется `AppUiState`, затем переводятся визуальные потребители. После подключения источников к state owner записи в поля данных `GO` прекращаются полностью. Не создавать `AppUiState -> GO` compatibility projection. Не мигрированные Views временно читают замороженные значения и не получают новые данные; их нужно последовательно перевести на ViewModel. Это известное ограничение переходного периода, не повод оживлять GO-записи.
 
-`BluetoothInterface` не должен знать о ViewModel или View. Он публикует типизированный статус и кадры. ViewModel не читает `GO`, `draw*` или View. Все sources (BLE, preferences, Room, calibration, app log) подключаются до начала UI-проекции; поток должен предоставлять latest snapshot/replay, чтобы не потерять данные до подписки. Текущий `SharedFlow<Unit>` для `frameApplied` не подходит как контракт данных: заменить/обойти его потоком самих кадров либо состоянием последнего кадра.
+`BluetoothInterface` не должен знать о ViewModel или View. Он публикует типизированный статус и кадры. ViewModel не читает `GO`, `draw*` или View. Все sources (BLE, preferences, Room, calibration, app log) подключаются до того, как state становится источником для UI; поток должен предоставлять latest snapshot/replay, чтобы не потерять данные до подписки. Текущий `SharedFlow<Unit>` для `frameApplied` не подходит как контракт данных: заменить/обойти его потоком самих кадров либо состоянием последнего кадра.
 
 Если приложение должно гарантированно сохранять актуальный кадр при отсутствии UI-подписчика, нужен владелец последнего snapshot с replay/StateFlow на уровне процесса. Не складывать эту ответственность в UI-модель с Android-ссылками. Точный выбор между Activity-scoped ViewModel и process-scoped data owner зависит от требований к работе при фоне/сервисе и фиксируется после проверки жизненного цикла BLE.
 
@@ -289,12 +290,15 @@ UI-действие
 
 ```kotlin
 data class AppUiState(
-  val initialization: InitializationState,
+  val initialization: AppInitializationState,
   val connection: DeviceConnectionState,
   val measurements: MeasurementState,
   val dose: DoseDisplayState,
   val liveSpectrum: SpectrumSnapshot?,
   val historySpectrum: SpectrumSnapshot?,
+  val spectrumDisplay: SpectrumDisplayState,
+  val historyDisplay: HistoryDisplayState,
+  val dosimeterDisplay: DosimeterDisplayState,
   val appSettings: AppSettings,
   val hardwareConfig: HardwareConfigState,
   val detector: DetectorState,
@@ -308,11 +312,12 @@ data class AppUiState(
 Подмодели также data-only:
 
 - `DeviceConnectionState`: `BleStatus`, готовность протокола, RSSI/null и фактически подключённый address; выбранный для подключения MAC остаётся в `AppSettings`.
-- `MeasurementState`: счётчики/CPS/время/температура/батарея/overload/alarm/spectrometer flags и 512 dosimeter samples; live/history spectra — отдельные snapshots с разрешением, frame type и revision.
+- `MeasurementState`: optional telemetry values до первого кадра, spectrometer time/pulse counters, 512 dosimeter samples и frame metadata. Спектральные массивы находятся в отдельных snapshots с разрешением, frame type и revision.
 - `DoseDisplayState`: числовые текущие/средние значения и семантический уровень NORMAL/L1/L2/L3/OVERLOAD; единицы читаются из единственного `AppSettings` поля, подписи/форматирование/цвета ресурсов остаются UI.
-- `AppSettings`: все долговечные пользовательские preferences, включая цвета/units/форматы/zoom и theme. `HardwareConfigState` отдельно содержит durable `HardwareConfigSnapshot`, необязательный редактируемый draft и статус операции записи.
-- `HardwareConfigSnapshot` меняется только от начальной авторитетной конфигурации при handshake, подтверждённой ручной записи, подтверждённых шагов автокалибровки или будущего импорта. Обычные frames не пишут его.
-- `DetectorState`, `TrackState`, оба списка журналов и `CalibrationState` заполняются из соответствующих источников, а не из draw/View объектов.
+- `AppSettings`: все долговечные пользовательские preferences, включая цвета/units/форматы/zoom и theme; unit mode хранится здесь один раз.
+- `HardwareConfigState`: durable `activeConfig: ActiveHardwareConfig`, `latestObserved: ObservedHardwareConfig` без runtime counters, необязательный `HardwareConfigValues` draft и статус операции записи.
+- `SpectrumDisplayState`, `HistoryDisplayState`, `DosimeterDisplayState`: фильтры/масштаб/horizontal offsets и производные min/max, без renderer resources или View dimensions.
+- `DetectorState` содержит список summary и готовность chi-vector; полный chi-vector остаётся у algorithm/data owner. `TrackState` содержит summaries и data-only отображаемые points. Журналы и `CalibrationState` заполняются из соответствующих источников, не из draw/View объектов.
 
 Никаких `View`, `Context`, `Activity`/`Fragment`, `MapView`, Canvas/Bitmap, `BluetoothInterface`, DAO или draw-объектов в `AppUiState`. Цвета могут храниться как ARGB значения, статусы — enum/value types, строки локализуются при рендере. Для больших массивов публиковать defensive immutable snapshots/revision; не использовать изменяемые массивы без ясной equality-семантики (`DeviceUiState` сейчас неполно сравнивает spectrum/history arrays).
 
@@ -320,9 +325,9 @@ data class AppUiState(
 
 | Источник/действие | Обновление состояния |
 |---|---|
-| Startup persistence | `AppSettings` и durable `HardwareConfigSnapshot` загружаются до первого рендера; initialization отмечает готовность к отображению сохранённого состояния |
+| Startup persistence | `AppSettings` и durable `ActiveHardwareConfig` загружаются до первого рендера; `AppInitializationState` отмечает готовность к отображению сохранённого состояния |
 | BLE status/RSSI | Обновляется `connection`; статус не меняет конфиг snapshot |
-| Initial config handshake | Обновляет `hardwareConfig.snapshot` и persistence, позволяя обнаружить внешнее изменение с другого смартфона; одновременно обновляет телеметрию кадра |
+| Initial config handshake | Обновляет `hardwareConfig.activeConfig` и persistence, позволяя обнаружить внешнее изменение с другого смартфона; одновременно обновляет телеметрию кадра |
 | Обычный `DeviceFrame` | Обновляет measurements, дозиметрический ряд, спектр/историю и аппаратный log; не меняет durable config snapshot |
 | User action / config write | Draft отправляется координатору; только подтверждение обновляет snapshot и persistence; failure оставляет прежний snapshot и публикует ошибку операции |
 | AutoCalibrationController | Progress/prompt/result обновляют `calibration`; каждый подтверждённый config write обновляет snapshot, отмена не откатывает уже успешно записанные этапы |
@@ -344,27 +349,27 @@ data class AppUiState(
 
 - Утвердить `AppUiState` и подмодели из раздела «Контракт AppViewModel»; не ограничиваться текущим неполным `DeviceUiState`.
 - Для каждого отображаемого значения определить точный тип, initial value, владельца обновления и источник истины.
-- Согласовать persisted `AppSettings` и `HardwareConfigSnapshot`, включая разрешённые источники его обновления.
+- Согласовать persisted `AppSettings` и `ActiveHardwareConfig`, включая разрешённые источники его обновления.
 - Определить shared/process scope для state, чтобы MainActivity, Fragments и отдельная LogActivity не держали независимые копии.
 - Зафиксировать immutable/revision семантику массивов и вычисляемых data snapshots.
 
 ### Этап 2. Полностью реализовать и наполнить ViewModel
 
-На этом этапе **не переводить визуальные элементы**. Старые Views пока продолжают читать значения из `GO`.
+На этом этапе **не переводить визуальные элементы**. `AppUiState` становится единственным владельцем актуальных данных; старые Views пока читают замороженные значения из `GO` и временно не отражают обновления. Не писать данные обратно в GO ради визуальной совместимости.
 
 - Подключить к state все источники: BLE status и полный `DeviceFrame`, settings persistence, initial config sync/write acknowledgements, AutoCalibrationController, Room detector/track flows и app logger.
 - Перенести все writers/commands в ViewModel actions или владельцев-репозиториев: Settings, смена единиц/MAC, запись config, reset/request commands, очистка логов, track/detector actions.
 - Обеспечить загрузку durable settings/config до начала первого рендера; подписать ViewModel на BLE latest-state до старта timer/connect либо использовать replay последнего полного snapshot.
 - Сохранять правило device config: initial authoritative handshake, подтверждённая ручная запись, подтверждённая автокалибровка и import обновляют snapshot; ordinary frames/status/reconnect не обновляют.
-- Реализовать односторонний `AppUiState -> GO` compatibility projection для старых Views/draw renderers. Bluetooth, persistence и действия не должны напрямую менять authoritative поля `GO`; обратной синхронизации `GO -> AppUiState` нет.
+- Запретить любые записи в поля данных `GO` после подключения sources к state owner. `GO` не является adapter/projection и не получает обновления из `AppUiState`.
 - Довести state до полного покрытия всех экранных данных, включая derivations, графические snapshots, detector/track/log/calibration state.
 
 ### Этап 3. Проверить полноту и актуальность state
 
 - Сверить по inventory каждое отображаемое поле с конкретным AppUiState field, источником и обновляющим событием; не должно быть значений, которые существуют только в `GO`.
-- Убедиться, что старые Views по-прежнему работают через GO projection, но сам `GO` больше не владеет данными и ничего не пишет обратно.
+- Убедиться, что все sources и действия обновляют `AppUiState`, а поля данных `GO` остаются неизменными после cutover.
 - Проверить startup из persistence до BLE, initial config sync после подключения, обычный frame без изменения config snapshot, подтверждённую ручную запись, промежуточные успешные шаги/отмену автокалибровки, reconnect и Activity recreation.
-- Только после этой контрольной точки считать AppUiState полным и начинать миграцию visual readers.
+- Только после этой контрольной точки считать AppUiState полным и начинать миграцию visual readers; старые unmigrated Views заранее учитывать как временно замороженные.
 
 ### Этап 4. Перевести visual readers по одному
 
@@ -372,11 +377,11 @@ data class AppUiState(
 - Spectrum, History и дозиметрический график.
 - Hardware/app logs и Settings.
 - Detector, track и Map.
-- Для каждого экрана заменить чтение GO на collection AppUiState, проверить lifecycle/повторный render и оставить остальные экраны на GO projection до их очереди.
+- Для каждого экрана заменить чтение `GO` на collection `AppUiState`, проверить lifecycle/повторный render. Экраны, ещё не мигрированные, временно остаются на замороженных значениях `GO`, а не получают проекцию из state.
 
-### Этап 5. Удалить compatibility projection и GO data
+### Этап 5. Удалить замороженные данные GO
 
-- После последнего visual migration удалить однонаправленный GO adapter.
+- После последнего visual migration удалить оставшиеся data fields из `GO`.
 - Удалить `frameApplied: SharedFlow<Unit>` и поля/методы `GO`, если на них нет потребителей.
 - Оставить в legacy/platform owner только реально нужные инфраструктурные адаптеры, без второго источника данных.
 - Обновить `ARCHITECTURE.md` по итоговой реализации.
@@ -385,7 +390,7 @@ data class AppUiState(
 
 - В каждой группе определён один источник истины, перечислены писатели и читатели.
 - До начала визуальной миграции полная `AppUiState` содержит все отображаемые данные, а все producers и действия обновляют её.
-- Пока идёт постепенный перенос экранов, `GO` только проецирует state для legacy readers; нет пути записи из `GO` обратно в state.
+- После инициализации state owner нет записей в data fields `GO`; нет ни GO->state, ни state->GO синхронизации.
 - ViewModel не содержит Android View/Context/MapKit/DAO/BluetoothInterface и не читает поля `GO`.
 - UI отображает состояние только из ViewModel; UI-действия идут в обратном направлении через методы/события ViewModel.
 - Новые BLE-кадры обновляют состояние один раз; нет параллельного рендера из `GO` и `frameApplied`.

@@ -73,10 +73,10 @@ private fun writeNext() {
 ```
 DeviceFrame          — полный пакет данных от устройства после разбора
   ├── frameType: Int              (0=дозиметр, 1-3=спектр 1024/2048/4096, 4-6=история)
-  ├── totalPulses: UInt           — суммарный счёт импульсов
-  ├── pulsesPerSec: UInt          — импульсы за последнюю секунду
-  ├── avgCps: Float               — скользящее среднее CPS от прошивки
-  ├── measurementTime: UInt       — время измерения, секунды
+    ├── totalPulses: UInt           — суммарный счёт с последнего сброса firmware-счётчика
+    ├── pulsesPerSec: UInt          — целое число импульсов за последний односекундный интервал
+    ├── avgCps: Float               — cumulative average CPS с того же сброса: totalPulses / measurementTime
+    ├── measurementTime: UInt       — прошедшие секунды с того же сброса счётчика
   ├── temperature: Float          — температура SiPM, °C
   ├── batteryVoltage: Float       — напряжение батареи, В
   ├── dosimeterData: DoubleArray  — 512 значений гистограммы дозиметра

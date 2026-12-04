@@ -63,9 +63,9 @@ TX (запись): 0000fe82-8e22-4541-9d4c-21edae82ed19  ← телефон → 
 | 8 | 1 | byte | интервал автонотификации, секунды; 0 — автонотификация выключена |
 | 9 | 1 | — | зарезервировано        |
 | 10 | 4 | uint32 LE | `totalPulses` — суммарный счёт импульсов |
-| 14 | 4 | uint32 LE | `pulsesPerSec` — импульсов за последнюю секунду |
-| 18 | 4 | uint32 LE | `measurementTime` — время измерения, секунды |
-| 22 | 4 | float32 LE | `avgCps` — скользящее среднее CPS |
+| 14 | 4 | uint32 LE | `pulsesPerSec` — целое число импульсов за последний односекундный интервал |
+| 18 | 4 | uint32 LE | `measurementTime` — прошедшие секунды с firmware-сброса счётчиков (обычно старта прибора) |
+| 22 | 4 | float32 LE | `avgCps` — cumulative average CPS с того же сброса: `totalPulses / measurementTime`, не rolling average |
 | 26 | 4 | float32 LE | `temperature` — температура SiPM, °C |
 | 30 | 4 | float32 LE | `batteryVoltage` — напряжение батареи, В |
 

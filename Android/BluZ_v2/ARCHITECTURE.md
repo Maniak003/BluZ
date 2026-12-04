@@ -91,9 +91,9 @@ fun destroyDevice()                         // отключиться и осв�
 data class DeviceFrame(
     val frameType: Int,          // 0-6 (тип пакета)
     val totalPulses: UInt,       // суммарный счёт
-    val pulsesPerSec: UInt,      // CPS за последнюю секунду
-    val avgCps: Float,           // скользящее среднее CPS
-    val measurementTime: UInt,   // секунды
+    val pulsesPerSec: UInt,      // число импульсов за последний односекундный интервал
+    val avgCps: Float,           // cumulative average с firmware-сброса счётчика
+    val measurementTime: UInt,   // секунды с того же сброса
     val temperature: Float,      // °C (SiPM)
     val batteryVoltage: Float,   // В
     val dosimeterData: DoubleArray,   // 512 значений

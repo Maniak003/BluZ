@@ -14,10 +14,10 @@ package ru.starline.bluz
  *  - 4..6 = + history 1024/2048/4096
  * @property headerReceivedAtMs Время приёма заголовка в мс по монотонным часам SystemClock.elapsedRealtime().
  * @property completedAtMs Время завершения приёма кадра в мс по монотонным часам SystemClock.elapsedRealtime().
- * @property totalPulses Всего импульсов с начала измерения (uint32).
- * @property pulsesPerSec Импульсов в последнюю секунду (uint32) — то, что подписчик кладёт в `GO.pulsePerSec`.
- * @property avgCps Скользящее среднее CPS (float, считается прошивкой).
- * @property measurementTime Время измерения, секунды.
+ * @property totalPulses Суммарный счёт с последнего сброса firmware-счётчика (обычно старта прибора), uint32.
+ * @property pulsesPerSec Целое число импульсов за последний односекундный интервал, uint32.
+ * @property avgCps Cumulative average CPS от сброса счётчика: `totalPulses / measurementTime` (float).
+ * @property measurementTime Прошедшие секунды с того же сброса счётчика, uint32.
  * @property temperature Температура SiPM, °C.
  * @property batteryVoltage Напряжение АКБ, В.
  * @property dosimeterData 512 значений гистограммы дозиметра (CPS по интервалам).
