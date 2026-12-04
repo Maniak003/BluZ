@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -54,7 +55,7 @@ import kotlin.system.exitProcess
  *  - TX (write, отправка команд): `0000fe82-8e22-4541-9d4c-21edae82ed19`
  *
  * **Реактивные потоки:**
- *  - [frameApplied]: [SharedFlow] — уведомление о применении фрейма к GO
+ *  - [deviceFrameUpdates]: [SharedFlow] — завершённые фреймы для владельца состояния
  *  - [status]: [StateFlow] — текущее состояние подключения ([BleStatus])
  *
  * **Жизненный цикл соединения** (см. [initLeDevice]):
@@ -124,8 +125,8 @@ class BluetoothInterface {
     @OptIn(ExperimentalUnsignedTypes::class)
     var sendBuffer = UByteArray(255)
 
-    private val _frameApplied = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
-    val frameApplied: SharedFlow<Unit> = _frameApplied
+    private val _deviceFrameUpdates = MutableSharedFlow<DeviceFrameUpdate>(replay = 1, extraBufferCapacity = 4)
+    val deviceFrameUpdates: SharedFlow<DeviceFrameUpdate> = _deviceFrameUpdates.asSharedFlow()
 
     /** BLE connection state observable by the UI layer. */
     private val _status = MutableStateFlow<BleStatus>(BleStatus.Disconnected)
@@ -559,7 +560,7 @@ class BluetoothInterface {
         @SuppressLint("MissingPermission")
         /**
          * Собирает многопакетный BLE-фрейм из MTU-чанков, проверяет CRC, парсит поля и
-         * применяет данные [DeviceFrame] к GO и публикует событие [frameApplied].
+         * публикует завершённый [DeviceFrame] владельцу состояния.
          *
          * **Алгоритм:**
          *  1. Первый байт каждого MTU-пакета — порядковый номер (0 = старт нового фрейма)
@@ -991,47 +992,19 @@ class BluetoothInterface {
             }
         }
         callbackHandler.post {
-            GO.PCounter = frame.totalPulses
-            GO.pulsePerSec = frame.pulsesPerSec
-            GO.cps = frame.avgCps
-            GO.cpsAVG += frame.pulsesPerSec.toFloat()
-            GO.cpsIntervalCount++
-            GO.messTm = frame.measurementTime
-            GO.tempMC = frame.temperature
-            GO.battLevel = frame.batteryVoltage
-            GO.overloadFlag = frame.overload
-            GO.specterRunning = frame.spectrometerRunning
-            GO.inhibitAlarm = frame.inhibitAlarm
-            GO.lastFrameType = frame.frameType
-            GO.updateHardwareConfigSnapshot(frame.hardwareConfig, frame.frameType)
-            if (frame.initialConfiguration || pending != null) {
-                GO.applyCurrentHardwareConfigSnapshot()
-            }
-            frame.dosimeterData.copyInto(GO.drawDOZIMETER.dozimeterData)
-            frame.logEntries.forEachIndexed { index, entry ->
-                GO.drawLOG.logData[index].tm = entry.timestamp
-                GO.drawLOG.logData[index].act = entry.action
-            }
-            frame.historyData?.let { historyData ->
-                GO.drawHISTORY.historyData.fill(0.0)
-                historyData.copyInto(GO.drawHISTORY.historyData)
-            }
-            frame.spectrumData?.let { spectrumData ->
-                if (frame.initialConfiguration) {
-                    GO.drawSPECTER.resetSpecter()
-                    GO.drawSPECTER.firstCompare = true
-                }
-                spectrumData.copyInto(GO.drawSPECTER.spectrData)
-            }
             if (pending != null) {
                 try {
                     pending.onResponse()
                 } catch (error: Exception) {
                     Log.e("BluZ-BT", "Configuration response callback failed", error)
-                    GO.drawLOG.appendAppLogs("Configuration response callback failed: ${error.message}", 0)
                 }
             }
-            _frameApplied.tryEmit(Unit)
+            _deviceFrameUpdates.tryEmit(
+                DeviceFrameUpdate(
+                    frame = frame,
+                    shouldUpdateActiveConfig = frame.initialConfiguration || pending != null,
+                )
+            )
         }
     }
 

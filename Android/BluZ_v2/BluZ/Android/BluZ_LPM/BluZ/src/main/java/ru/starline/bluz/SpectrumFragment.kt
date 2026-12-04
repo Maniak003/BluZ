@@ -394,7 +394,7 @@ class SpectrumFragment : Fragment() {
                 .show()
         }
 
-        // Phase C: register hero readouts so MainActivity.applyFrameToUi can update them
+        // Phase C: register legacy hero readouts
         GO.bzSpecDoseValue = view.findViewById(R.id.bzSpecDoseValue)
         GO.bzSpecAvgValue = view.findViewById(R.id.bzSpecAvgValue)
         GO.bzSpecDoseUnit = view.findViewById(R.id.bzSpecDoseUnit)

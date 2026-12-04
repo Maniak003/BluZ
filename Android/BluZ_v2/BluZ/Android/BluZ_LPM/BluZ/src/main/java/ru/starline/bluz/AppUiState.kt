@@ -144,12 +144,6 @@ data class DoseDisplayState(
     val alarmLevel: DoseAlarmLevel = DoseAlarmLevel.NORMAL,
 )
 
-enum class PulseFeedbackMode {
-    OFF,
-    EVERY_EVENT,
-    EVERY_TENTH_EVENT,
-}
-
 enum class SpectrumResolution(val channels: Int) {
     CHANNELS_1024(1024),
     CHANNELS_2048(2048),
@@ -157,8 +151,10 @@ enum class SpectrumResolution(val channels: Int) {
 }
 
 data class HardwareConfigValues(
-    val soundFeedback: PulseFeedbackMode = PulseFeedbackMode.OFF,
-    val ledFeedback: PulseFeedbackMode = PulseFeedbackMode.OFF,
+    val soundFeedbackEnabled: Boolean = false,
+    val soundFeedbackEveryTenth: Boolean = false,
+    val ledFeedbackEnabled: Boolean = false,
+    val ledFeedbackEveryTenth: Boolean = false,
     val level1: Int = 0,
     val level2: Int = 0,
     val level3: Int = 0,

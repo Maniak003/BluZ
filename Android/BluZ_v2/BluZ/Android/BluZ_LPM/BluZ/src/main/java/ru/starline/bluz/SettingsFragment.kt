@@ -129,6 +129,7 @@ class SettingsFragment : Fragment() {
         }?.uppercase()
     }
 
+    // TODO: Перевести SettingsFragment на новый код AppViewModel/AppPreferences и убрать зависимость от GO.
     private fun persistAppSettingsFromView() {
         val settingsView = view ?: return
 
@@ -147,7 +148,40 @@ class SettingsFragment : Fragment() {
         GO.specterGraphType = if (GO.rbGistogramSpectr.isChecked) 1 else 0
         GO.showBatteryPercent = settingsView.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.bzSwitchBatteryPercent).isChecked
 
-        GO.saveAppConfigToPreferences()
+        val activity = activity as? MainActivity ?: return
+        val currentSettings = activity.appViewModel.state.value.appSettings
+        activity.appViewModel.updateAppSettings(
+            currentSettings.copy(
+                selectedDeviceAddress = GO.LEMAC,
+                doseUnitMode = if (GO.unitsMess == 1) DoseUnitMode.MICRO_SIEVERT else DoseUnitMode.MICRO_ROENTGEN,
+                showBatteryPercent = GO.showBatteryPercent,
+                fullScreen = GO.fullScrn,
+                graph = currentSettings.graph.copy(
+                    colors = GraphColors(
+                        dosimeter = GO.ColorDosimeter,
+                        dosimeterSma = GO.ColorDosimeterSMA,
+                        spectrumLineLinear = GO.ColorLin,
+                        spectrumLineLogarithmic = GO.ColorLog,
+                        spectrumLineBackgroundLinear = GO.ColorFone,
+                        spectrumLineBackgroundLogarithmic = GO.ColorFoneLg,
+                        spectrumBarLinear = GO.ColorLinGisto,
+                        spectrumBarLogarithmic = GO.ColorLogGisto,
+                        spectrumBarBackgroundLinear = GO.ColorFoneGisto,
+                        spectrumBarBackgroundLogarithmic = GO.ColorFoneLgGisto,
+                    ),
+                    spectrumType = if (GO.specterGraphType == 1) SpectrumGraphType.HISTOGRAM else SpectrumGraphType.LINE,
+                    smoothingWindow = GO.windowSMA,
+                    rejectedChannels = GO.rejectChann,
+                    spectrumZoom = GO.xZoom,
+                    paddingLeft = GO.paddingLeft,
+                    paddingRight = GO.paddingRight,
+                ),
+                spectrumExportFormat = if (GO.saveSpecterType == 1) SpectrumExportFormat.SPE else SpectrumExportFormat.BQMON,
+                trackExportFormat = if (GO.saveTrackType == 1) TrackExportFormat.GPX else TrackExportFormat.KML,
+                applicationLogLevel = GO.appLogLevel,
+                selectedDetectorId = GO.currentDetector.takeIf { it > 0L },
+            )
+        )
     }
 
     private val chiFileLauncher = registerForActivityResult(
@@ -778,7 +812,10 @@ class SettingsFragment : Fragment() {
         switchBatteryPercent.isChecked = GO.showBatteryPercent
         switchBatteryPercent.setOnCheckedChangeListener { _, isChecked ->
             GO.showBatteryPercent = isChecked
-            GO.PP.setPropBoolean(GO.propShowBatteryPercent, isChecked)
+            val activity = activity as? MainActivity ?: return@setOnCheckedChangeListener
+            activity.appViewModel.updateAppSettings(
+                activity.appViewModel.state.value.appSettings.copy(showBatteryPercent = isChecked)
+            )
             // Сразу перерисуем StatusStrip из закэшированного напряжения, чтобы переключение
             // отображалось мгновенно, не дожидаясь следующего BLE-фрейма.
             (activity as? MainActivity)?.applyBatteryDisplay(GO.battLevel)
@@ -972,7 +1009,7 @@ class SettingsFragment : Fragment() {
             GO.tmFull.stopTimer()
             GO.BTT.destroyDevice()
             GO.LEMAC = mac
-            GO.PP.setPropStr(GO.propCfgADDRESS, mac)
+            persistSelectedDeviceAddress(mac)
 
             // Ждём, пока StateFlow покинет состояние Connected (последствие destroyDevice).
             // Этот шаг исключает ложное срабатывание `first { Connected }` ниже от
@@ -1003,9 +1040,16 @@ class SettingsFragment : Fragment() {
         }
         GO.LEMAC = mac
         GO.textMACADR.setText(mac)
-        GO.PP.setPropStr(GO.propCfgADDRESS, mac)
+        persistSelectedDeviceAddress(mac)
         Toast.makeText(requireContext(), getString(R.string.settings_toast_mac_saved, mac), Toast.LENGTH_SHORT).show()
         GO.tmFull.startTimer()
+    }
+
+    private fun persistSelectedDeviceAddress(mac: String) {
+        val activity = activity as? MainActivity ?: return
+        activity.appViewModel.updateAppSettings(
+            activity.appViewModel.state.value.appSettings.copy(selectedDeviceAddress = mac)
+        )
     }
 
     /**

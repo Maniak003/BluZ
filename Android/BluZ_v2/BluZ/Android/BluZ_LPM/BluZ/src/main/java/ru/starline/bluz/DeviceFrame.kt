@@ -3,7 +3,7 @@ package ru.starline.bluz
 /**
  * Завершённый и проверенный BLE-фрейм от прибора BluZ.
  *
- * Собирается из MTU-чанков в BluetoothInterface и применяется к [globalObj].
+ * Собирается из MTU-чанков в BluetoothInterface и передаётся владельцу состояния.
  *
  * **Размер фрейма** зависит от [frameType] и разрешения спектра. Header — 58 байт,
  * далее dosimeterData (512 байт), log (250 байт), spectrum/history (resolution × 2 байт), CRC (2 байта).
@@ -49,6 +49,11 @@ data class DeviceFrame(
     val initialConfiguration: Boolean = false
 )
 
+data class DeviceFrameUpdate(
+    val frame: DeviceFrame,
+    val shouldUpdateActiveConfig: Boolean,
+)
+
 /**
  * Одна запись из аппаратного лога прибора.
  *
@@ -62,9 +67,8 @@ data class LogEntry(val timestamp: UInt, val action: UByte)
 /**
  * Настройки прибора и параметры спектрометра, распакованные из шапки [DeviceFrame].
  *
- * Подписчик копирует все поля в `GO.HW*` ([globalObj]) — это то, что прибор сейчас имеет.
- * Поля `GO.prop*` — то, что хочет иметь пользователь (UI настройки), записываются в прибор
- * при нажатии Write в Settings.
+ * Владелец состояния хранит эти поля как наблюдаемую аппаратную конфигурацию.
+ * Пользовательские настройки конфигурации записываются в прибор при подтверждении в Settings.
  *
  * Энергия в кэВ: `E = A*x⁴ + B*x³ + C*x² + D*x + E`, где `x` — номер канала
  * в шкале 4096: для 1024 каналов `x = 4*ch`, для 2048 `x = 2*ch`, для 4096 `x = ch`.

@@ -604,9 +604,6 @@ class globalObj {
         }
     }
 
-    /** cps → мощность дозы в мкР/ч (округление до сотых); без коэффициента (`propCPS2UR == 0`) даёт 0. */
-    fun cpsToMicroR(cps: Float): Float = round(cps * GO.propCPS2UR * 100f) / 100f
-
     fun updateHistoryReadouts() {
         bzHistIntegralValue?.text = String.format("%,d", PCounter.toLong()).replace(',', ' ')
         bzHistAvgCpsValue?.text = "%.2f".format(cps)
@@ -614,16 +611,19 @@ class globalObj {
 
     fun applyDoseReadouts() {
         val hasCoef = GO.propCPS2UR > 0f
-        val doze = cpsToMicroR(GO.pulsePerSec.toFloat())
+        val doze = DoseRateCalculator.cpsToMicroRoentgenPerHour(GO.pulsePerSec.toFloat(), GO.propCPS2UR)
 
         val doseText: String; val doseUnit: String
         val avgText:  String; val avgUnit:  String
         val avgSpectrText: String;
         if (hasCoef) {
-            val avgDoze = cpsToMicroR(GO.cps)
+            val avgDoze = DoseRateCalculator.cpsToMicroRoentgenPerHour(GO.cps, GO.propCPS2UR)
             var avgSpectrDoze = 0f
             if (GO.spectrometerTime > 0u) {
-                avgSpectrDoze = cpsToMicroR(GO.spectrometerPulse.toFloat() / GO.spectrometerTime.toFloat())
+                avgSpectrDoze = DoseRateCalculator.cpsToMicroRoentgenPerHour(
+                    GO.spectrometerPulse.toFloat() / GO.spectrometerTime.toFloat(),
+                    GO.propCPS2UR,
+                )
             }
             val (d, du) = formatDoseScaled(doze, GO.isSievert)
             val (a, au) = formatDoseScaled(avgDoze, GO.isSievert)
@@ -837,8 +837,8 @@ class globalObj {
      *  - `txtStat2` (legacy) — Total impulse + accuracy (3 sigma) + Avg
      *  - `txtCompMED` (legacy) — компенсированный МЭД, если активна MLEM-фильтрация
      *
-     * Вызывается из [MainActivity.applyFrameToUi] на каждый BLE-фрейм, а также из click
-     * handlers (например при переключении секундного режима таймера).
+    * Вызывается для отображения legacy-кэша и из click handlers (например при переключении
+    * секундного режима таймера).
      */
     fun showStatistics() {
         /*

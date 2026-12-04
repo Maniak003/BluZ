@@ -83,8 +83,7 @@ public var PI: Int = 0
  * **Ответственность:**
  *  - Инициализация и проверка разрешений (BLE, location, notifications)
  *  - Хостинг [androidx.viewpager2.widget.ViewPager2] с фрагментами через [NumberAdapter]
- *  - Подписка на [BluetoothInterface.frameApplied] и [BluetoothInterface.status] —
- *    рендеринг StatusStrip, dose-readouts, спектра, дозиметра, лога
+ *  - Подписка на [BluetoothInterface.status] — отображение состояния соединения
  *  - Кастомная навигация (5 табов: Spectrum / Dose / Map / Settings / Exit) через
  *    [setupNavigation]
  *  - Запись точек трека ([recordTrackPoint]) при активной записи
@@ -96,8 +95,8 @@ public var PI: Int = 0
  *  2. [onCreate] — полная инициализация (см. документ DEVELOPER_GUIDE.md раздел 4.1)
  *  3. [onResume] — повторное применение темы, проверка фонового сервиса
  *
- * **Подводный камень.** Все вызовы `ContextCompat.getColor(...)` внутри [applyFrameToUi]
- * и [applyDoseReadouts] должны использовать `this` (Activity-контекст с темой),
+ * **Подводный камень.** Все вызовы `ContextCompat.getColor(...)` внутри [applyDoseReadouts]
+ * должны использовать `this` (Activity-контекст с темой),
  * а НЕ `GO.mainContext` (Application-контекст без переопределения uiMode).
  */
 public class MainActivity : FragmentActivity() {
@@ -131,7 +130,7 @@ public class MainActivity : FragmentActivity() {
     }
 
 
-    val deviceViewModel: DeviceViewModel by viewModels()
+    val appViewModel: AppViewModel by viewModels()
     private lateinit var orientationListener: OrientationEventListener
     private var isReversed = false
 
@@ -478,11 +477,11 @@ public class MainActivity : FragmentActivity() {
         /* Загрузка справочника изотопов */
         GO.loadIsotop()
         GO.startBluetoothTimer()
-        deviceViewModel.observeBle(GO.BTT)
+        appViewModel.observeBle(GO.BTT)
 
         /* Subscribe to BLE status and device data streams */
         observeBleStatus()
-        observeDeviceFrames()
+        observeFrameSideEffects()
     }
 
     // --- BLE status observer ---
@@ -570,16 +569,14 @@ public class MainActivity : FragmentActivity() {
         GO.bzBattValue.setTextColor(ContextCompat.getColor(this, colorRes))
     }
 
-    // --- Device frame observer ---
+    // --- Device frame side effects ---
 
-    /**
-    * Обновляет UI после применения кадра к [globalObj].
-     */
-    @RequiresApi(Build.VERSION_CODES.Q)
-    private fun observeDeviceFrames() {
+    private fun observeFrameSideEffects() {
         lifecycleScope.launch {
-            GO.BTT.frameApplied.collect {
-                applyFrameToUi()
+            GO.BTT.deviceFrameUpdates.collect { update ->
+                if (GO.trackIsRecordeed && GO.currentTrck > 0) {
+                    recordTrackPoint(update.frame)
+                }
             }
         }
     }
@@ -635,99 +632,12 @@ public class MainActivity : FragmentActivity() {
      */
     fun toggleDoseUnits() {
         GO.unitsMess = if (GO.isSievert) 0 else 1
-        GO.PP.setPropInt(GO.propUnits, GO.unitsMess)
-        GO.applyDoseReadouts()
-    }
-
-    /**
-    * Обновляет UI из [globalObj]. **Должен вызываться на главном потоке.**
-     *
-     * **Что делает:**
-     *  1. Тинтит BT-индикатор зелёным (good data)
-     *  2. Применяет системные бары темы ([applySystemBarsForTheme])
-     *  3. StatusStrip: `bzCpsValue`, `bzTempValue`, `bzBattValue`, фон strip (red если overload)
-     *  4. [globalObj.showStatistics] — часы, общая статистика, RSSI
-     *  5. History hero (integral + avg CPS)
-     *  6. [applyDoseReadouts] — все dose-readouts с pill уровня
-    *  7. Перерисовывает дозиметр, журнал и полученный спектр или историю
-    *  8. [recordTrackPoint] при активной записи трека
-     *
-    * Вызывается из подписчика [BluetoothInterface.frameApplied] в [observeDeviceFrames].
-     */
-    @RequiresApi(Build.VERSION_CODES.Q)
-    private suspend fun applyFrameToUi() {
-        /* Mark indicator green on good data — new pill */
-        val tint = ContextCompat.getColor(this, R.color.bz_bt_on)
-        GO.bzBtDot.backgroundTintList = ColorStateList.valueOf(tint)
-        ImageViewCompat.setImageTintList(GO.bzBtIcon, ColorStateList.valueOf(tint))
-
-        /* Индикация активности Аларма */
-        GO.imageAlarmActive.isVisible = GO.inhibitAlarm
-        ImageViewCompat.setImageTintList(GO.imageAlarmActive, ColorStateList.valueOf(Color.RED))
-
-        applySystemBarsForTheme()
-
-        /* StatusStrip discrete values */
-        GO.bzCpsValue.text = GO.pulsePerSec.toString()
-        GO.bzCpsValue.setTextColor(
-            ContextCompat.getColor(
-                this,
-                if (GO.overloadFlag) R.color.bz_danger else R.color.bz_accent
+        appViewModel.updateAppSettings(
+            appViewModel.state.value.appSettings.copy(
+                doseUnitMode = if (GO.unitsMess == 1) DoseUnitMode.MICRO_SIEVERT else DoseUnitMode.MICRO_ROENTGEN
             )
         )
-        GO.bzStatusStrip.setBackgroundColor(
-            ContextCompat.getColor(
-                this,
-                if (GO.overloadFlag) R.color.bz_danger_soft else R.color.bz_surface
-            )
-        )
-        GO.bzTempValue.text = "%d°C".format(Math.round(GO.tempMC))
-        applyBatteryDisplay(GO.battLevel)
-        applyBtRssi()
-
-        GO.showStatistics()
-
-        GO.updateHistoryReadouts()
-
         GO.applyDoseReadouts()
-
-        /* Dosimeter */
-        if (GO.initDOZ) {
-            GO.drawDOZIMETER.Init()
-            if (GO.drawDOZIMETER.dozVSize > 0 && GO.drawDOZIMETER.dozHSize > 0) {
-                GO.drawDOZIMETER.clearDozimeter()
-                GO.drawDOZIMETER.redrawDozimeter()
-            }
-        }
-
-        /* Logs */
-        if (GO.drawLOG.logsDrawIsInit) GO.drawLOG.updateLogs()
-
-        /* History spectrum */
-        if (GO.lastFrameType in 4..6) {
-            if (GO.bzHistIntegralValue != null) {
-                GO.drawHISTORY.init()
-                if (GO.drawHISTORY.VSize > 0 && GO.drawHISTORY.HSize > 0) {
-                    GO.drawHISTORY.clearHistory()
-                    GO.drawHISTORY.redrawSpecter(GO.specterType)
-                }
-            }
-        }
-
-        /* Live spectrum */
-        applySpecterButton()
-        if (GO.lastFrameType in 1..3) {
-            GO.drawSPECTER.init()
-            if (GO.drawSPECTER.VSize > 0 && GO.drawSPECTER.HSize > 0) {
-                GO.drawSPECTER.clearSpecter()
-                GO.drawSPECTER.redrawSpecter(GO.specterType)
-            }
-        }
-
-        /* Track recording */
-        if (GO.trackIsRecordeed && GO.currentTrck > 0) {
-            recordTrackPoint()
-        }
     }
 
     /**
@@ -782,10 +692,10 @@ public class MainActivity : FragmentActivity() {
      * (магнитометр живёт в [BleMonitoringService], если приложение в foreground —
      * пишется `0.0`).
      *
-     * Вызывается из [applyFrameToUi].
+     * Вызывается на событии нового [DeviceFrame].
      */
-    private suspend fun recordTrackPoint() {
-        val cps = GO.pulsePerSec.toFloat()
+    private suspend fun recordTrackPoint(frame: DeviceFrame) {
+        val cps = frame.pulsesPerSec.toFloat()
         val location = getLastKnownLocation() ?: getFreshLocation()
         val detail = TrackDetail(
             trackId   = GO.currentTrck,
@@ -801,11 +711,14 @@ public class MainActivity : FragmentActivity() {
         GO.dao.insertPoint(detail)
 
         if (location != null) {
-            val dose = GO.cpsToMicroR(cps)
+            val dose = DoseRateCalculator.cpsToMicroRoentgenPerHour(
+                cps,
+                frame.hardwareConfig.cps2ur,
+            )
             val imp = when {
-                dose < GO.propLevel1 -> GO.impArr[0]
-                dose < GO.propLevel2 -> GO.impArr[15]
-                dose < GO.propLevel3 -> GO.impArr[20]
+                dose < frame.hardwareConfig.level1 -> GO.impArr[0]
+                dose < frame.hardwareConfig.level2 -> GO.impArr[15]
+                dose < frame.hardwareConfig.level3 -> GO.impArr[20]
                 else                 -> GO.impArr[31]
             }
             GO.map?.mapObjects?.addPlacemark()?.apply {

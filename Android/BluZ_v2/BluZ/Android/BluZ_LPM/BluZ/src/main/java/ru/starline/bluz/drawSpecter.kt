@@ -150,7 +150,10 @@ class drawSpecter {
         val hasCoef = GO.propCPS2UR > 0f
         val doze: Float
         if (hasCoef) {
-            doze = GO.cpsToMicroR(GO.pulsePerSec.toFloat())
+            doze = DoseRateCalculator.cpsToMicroRoentgenPerHour(
+                GO.pulsePerSec.toFloat(),
+                GO.propCPS2UR,
+            )
         } else {
             doze = GO.pulsePerSec.toFloat()
         }

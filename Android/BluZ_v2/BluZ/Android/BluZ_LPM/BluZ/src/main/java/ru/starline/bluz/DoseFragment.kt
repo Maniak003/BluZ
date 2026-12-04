@@ -21,7 +21,7 @@ import androidx.fragment.app.Fragment
  *  - `bzDoseStatusTitle` — текстовое описание состояния
  *
  * **Canvas дозиметра** ([drawDozimeter.dozView]) — гистограмма 512 значений за последние
- * 512 секунд. Привязка здесь, перерисовка в [MainActivity.applyFrameToUi].
+ * 512 секунд. Привязка к renderer-у выполняется в этом фрагменте.
  *
  * **Click handlers:**
  *  - `buttonClearDoze` → `sendCommand(3u)` — сброс дозиметра в приборе

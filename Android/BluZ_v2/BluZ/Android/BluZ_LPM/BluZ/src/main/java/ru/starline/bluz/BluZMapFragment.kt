@@ -266,6 +266,7 @@ class BluZMapFragment : Fragment() {
                                     .bufferedReader().use { it.readText() }
 
                                 lifecycleScope.launch {
+                                    val doseCoefficient = getTrackDoseCoefficient(GO.currentTrack4Show)
                                     val maxMin = GO.dao.getMaxMinForTrack(GO.currentTrack4Show)
                                     val mn = maxMin!!.min
                                     val mx = maxMin.max
@@ -291,7 +292,7 @@ class BluZMapFragment : Fragment() {
                                                 val kmlPnt = kmlTmp.replace(
                                                     "____POINT____",
                                                     "CPS:" + df.format(detLoc.cps) + " / " + df.format(
-                                                        GO.cpsToMicroR(detLoc.cps) * uK
+                                                        DoseRateCalculator.cpsToMicroRoentgenPerHour(detLoc.cps, doseCoefficient) * uK
                                                     ) + when (GO.unitsMess) {
                                                         1 -> "uSv/h"
                                                         else -> "uR/h"
@@ -344,13 +345,17 @@ class BluZMapFragment : Fragment() {
                                 csvTmp = GO.mainContext.resources.openRawResource(R.raw.track_detale_csv)
                                     .bufferedReader().use { it.readText() }
                                 lifecycleScope.launch {
+                                    val doseCoefficient = getTrackDoseCoefficient(GO.currentTrack4Show)
                                     val trcDet = GO.dao.getPointsForTrack(GO.currentTrack4Show)
                                     if (trcDet.isNotEmpty()) {
                                         for (detLoc in trcDet) {
                                             if (detLoc.latitude != 0.0 && detLoc.longitude != 0.0) {
                                                 val csvPnt = csvTmp
                                                     .replace("___TIME___", detLoc.timestamp.toString())
-                                                    .replace("___DOSE___", df.format(GO.cpsToMicroR(detLoc.cps)))
+                                                    .replace(
+                                                        "___DOSE___",
+                                                        df.format(DoseRateCalculator.cpsToMicroRoentgenPerHour(detLoc.cps, doseCoefficient))
+                                                    )
                                                     .replace("___LAT___", detLoc.latitude.toString())
                                                     .replace("___LNG___", detLoc.longitude.toString())
                                                     .replace("___ALT___", df.format(detLoc.altitude))
@@ -399,7 +404,6 @@ class BluZMapFragment : Fragment() {
                     GO.dao.activateTrack(GO.currentTrck)
                 }
                 GO.curretnTrcName = GO.dao.getSelectTrack(GO.currentTrck)
-                cps2urh = GO.dao.getCPS2URH(GO.currentTrck)
                 GO.currentTrackName.text = getString(R.string.current_track_label, GO.curretnTrcName)
                 Log.d("BluZ-BT", "Track_id: ${GO.currentTrck}, Track_name: ${GO.curretnTrcName}")
                 redrawtMap(GO.currentTrck)
@@ -703,15 +707,14 @@ class BluZMapFragment : Fragment() {
                 if (closestPoint != null) {
                     val timeStr = SimpleDateFormat("HH:mm:ss\ndd.MM.yyyy", Locale.getDefault())
                         .format(Date(closestPoint.timestamp * 1000))
-                    if (cps2urh == null || cps2urh == 0f) {
-                        cps2urh = GO.propCPS2UR
-                    }
+                    val doseCoefficient = cps2urh?.takeIf { it > 0f } ?: GO.propCPS2UR
                     val cpsStr: String = if (closestPoint.cps < 0) {
                         "CPS: N/A\n"
                     } else {
+                        val dose = DoseRateCalculator.cpsToMicroRoentgenPerHour(closestPoint.cps, doseCoefficient)
                         when (GO.unitsMess) {
-                            1 -> "CPS: ${"%.2f / %.3f".format(closestPoint.cps, closestPoint.cps * cps2urh!! * 0.01f)}uSv/h\n"
-                            else -> "CPS: ${"%.2f / %.2f".format(closestPoint.cps, closestPoint.cps * cps2urh!!)}uR/h\n"
+                            1 -> "CPS: ${"%.2f / %.3f".format(closestPoint.cps, dose * 0.01f)}uSv/h\n"
+                            else -> "CPS: ${"%.2f / %.2f".format(closestPoint.cps, dose)}uR/h\n"
                         }
                     }
                     hintView.text = buildString {
@@ -760,6 +763,7 @@ class BluZMapFragment : Fragment() {
      */
     private fun redrawtMap(trackIdPriv: Long) {
         lifecycleScope.launch {
+            cps2urh = getTrackDoseCoefficient(trackIdPriv)
             val mxMn = GO.dao.getMaxMinForTrack(trackIdPriv)
             val mn = mxMn!!.min
             val mx = mxMn.max
@@ -820,6 +824,9 @@ class BluZMapFragment : Fragment() {
             }
         }
     }
+
+    private suspend fun getTrackDoseCoefficient(trackId: Long): Float =
+        GO.dao.getCPS2URH(trackId)?.takeIf { it > 0f } ?: GO.propCPS2UR
 
     @RequiresPermission(allOf = [Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION])
     /**
