@@ -1,6 +1,6 @@
 # План перехода GO на MVVM и инвентаризация данных
 
-Статус: рабочий документ, первая инвентаризация. Проверено по исходникам 2026-12-03.
+Статус: рабочая инвентаризация, актуализирована по исходникам 2026-12-04. Описано 10 доменных срезов; во всех 7 Fragment-файлах модуля нет прямых `GO.` ссылок. Полнота state и миграция producers ещё не завершены.
 
 ## Цель и правила
 
@@ -49,7 +49,7 @@
 
 ## Первая инвентаризация отображаемых данных
 
-Статус «частично»: перечислены подтверждённые группы и основные точки записи. Детально разобраны девять срезов: StatusStrip, показания дозы/уровень тревоги, данные живого спектра, экран истории, график дозиметра, аппаратный журнал событий, application log, настройки приложения и конфигурация прибора. Остальные экраны и косвенные чтения предстоит инвентаризировать отдельно.
+Статус «частично»: перечислены подтверждённые группы и основные точки записи. Детально разобраны десять срезов: девять перечисленных ниже групп и добавленный срез трека/карты. Отдельно проверен визуальный перенос всех семи Fragment-файлов; отсутствие прямых `GO.` ссылок не означает, что все источники и renderer-зависимости уже переведены на ViewModel.
 
 | Группа данных | Состав/примеры | Текущий источник и писатели | Текущие читатели | Целевой владелец состояния |
 |---|---|---|---|---|
@@ -61,7 +61,7 @@
 | Производные показания | Доза и единицы, погрешность, alarm level/status, реальные HV, подписи и subtitle | Вычисляются сейчас в `GO.applyDoseReadouts()`, `GO.updateHvActual()`, `GO.updateSpecSubtitle()` и UI-коде, часто с прямой записью в TextView | StatusStrip, Spectrum, Dose, Settings | Чистые функции из входных данных/настроек; результат хранить в state только если это упрощает общий рендер, UI-текст и ресурсы формирует UI |
 | Калибровка | Фаза, прогресс, prompt, итог/ошибка | `AutoCalibrationController.state: StateFlow<State>`; контроллер меняет состояние, `SettingsFragment` реагирует | Прогресс- и result-диалоги в Settings | Уже отделённый поток данных; оставить controller state как модель отображаемого процесса, Fragment должен только отображать/отправлять resolve/cancel/apply |
 | Детектор | ID/имя, chi-вектор, выбранный детектор | Room DAO, SettingsFragment и MainActivity; часть текущего выбора хранится в `GO.currentDetector/curretnDetectorName`, chi vector также в `DoseCalculator` | Settings, дозовый расчёт, спектральная обработка | Состояние выбранного детектора отдельно от большого chi-вектора/алгоритмического ресурса; уточнить пользователей и правила загрузки |
-| Трек и карта | Активная запись, ID/имя трека, точки, GPS, RSSI/CPS/магнитное поле, выбранный трек | `MainActivity` и `GO` для активного foreground-сценария; `BleMonitoringService` независимо пишет точки через DAO; MapKit хранит map objects | Map screen, статус/контролы записи, база треков | Состояние трека/выбора — data state; `MapView` и MapKit objects остаются UI/платформенными ресурсами, не входят в модель |
+| Трек и карта | Активная запись, ID/имя трека, точки, GPS, RSSI/CPS/магнитное поле, выбранный трек | Foreground track state/CRUD и BLE-точки идут через `AppViewModel`; `BleMonitoringService` независимо пишет точки через DAO; MapKit хранится во Fragment | `BluZMapFragment` читает `AppUiState.track`; service продолжает писать Room напрямую | Foreground UI переведён на data-only `TrackState`; MapKit остаётся UI-ресурсом. Наблюдение за Room/service ещё требуется |
 | Логи/сообщения | Буфер логов, уровень логирования, строки журнала из устройства | `GO.drawLOG`, `GO.appLogBuffer`, BLE-обработчики | Log screen, разные UI-компоненты | Состояние отображаемых записей/уровня; логгер и накопитель определить отдельно, не хранить TextView |
 | UI-only состояние | View-ссылки, pager, focus, draw-init флаги, кнопки, seekbar, bitmap/map objects | `GO` и Fragments/Activity | UI и draw-классы | Не переносить как доменные данные. View-local transient state остаётся в UI; только действительно восстанавливаемые пользовательские настройки/выборы входят в data state |
 
@@ -260,6 +260,41 @@
 
 **Проверить при реализации:** атомарно ли приложение сохраняет все аппаратные поля одним `activeConfig`; какие поля initial config реально содержит и можно ли ему доверять как полному конфигу; как сопоставлять частичную/ошибочную конфигурацию; как AutoCalibrationController должен обновить state/persistence при отмене после нескольких подтверждённых шагов; какие действия импорта станут явным источником обновления.
 
+### Срез 10. Трек и карта (результат 2026-12-04)
+
+**Статус:** визуальный слой `BluZMapFragment` переведён с `GO` на общий `AppViewModel`. В файле нет прямых ссылок на `GO`, `globalObj` или DAO; MapKit-объекты и GPS UI-состояние остаются локальными для Fragment. Это не означает, что весь источник данных трека уже подключён к state.
+
+| Область | Зафиксированный результат | Ограничение/следующий шаг |
+|---|---|---|
+| Состояние | `TrackState` содержит summaries, active/selected/recording/displayed IDs, отображаемые точки и latest foreground point | `recordingTrackId` пока оперативный state; его восстановление при запуске/активном background service требует отдельного правила |
+| DAO и действия | `AppViewModel` инициализирует default/active track, публикует точки, выбирает отображаемый трек, выполняет create/rename/delete и start/stop recording | Сейчас это suspend-запросы DAO, а не наблюдаемый Room flow; Room-изменения от внешней записи не обновляют state автоматически |
+| Foreground запись | `MainActivity` передаёт `DeviceFrame` и recording ID в ViewModel; ViewModel сохраняет `TrackDetail` и публикует `latestRecordedPoint` | Live UI-обновление точки работает для foreground-пути, который вызывает `insertTrackPoint()` |
+| Background запись | `BleMonitoringService` остаётся самостоятельным BLE-сценарием и пишет точки напрямую в DAO | Не объединять его BLE-владение с основным GATT-потоком. Подключить изменения Room к TrackState, чтобы экран видел service-записи без повторной инициализации |
+| Карта и GPS | `MapView`, карта, location manager, текущая локация, маркеры и палитра принадлежат `BluZMapFragment`; location manager получает `Context`, а не читает `GO.mainContext` | Runtime-проверка GPS/MapKit на устройстве не выполнялась |
+| Настройки и экспорт | Экспортный формат читается из `AppSettings`; единицы/коэффициент дозы — из app/hardware state; экспорт получает выбранные точки через TrackState | Проверить экспорт KML/CSV на реальных треках; legacy-имя GPX в настройке сохраняет существующее поведение CSV-экспорта |
+
+**Соседние изменения:** `MainActivity` инициализирует foreground tracks через `AppViewModel.initializeTracks()`, записывает точки через `insertTrackPoint()` и использует track state для `performExit()`/handoff в `app_state`. `ContinuousLocationManager` больше не использует `GO.mainContext`; `BluZMapFragment` останавливает собственные GPS updates в `onStop`, а background service использует отдельный location provider.
+
+**Проверка:** `:BluZ:assembleDebug` прошёл после миграции; IDE diagnostics для изменённых Kotlin-файлов чистые. Runtime-проверки карты, записи/остановки и фонового service на подключённом приборе нет.
+
+**Вывод по этапам:** visual reader карты переведён, но этапы 2 и 3 плана не завершены: не все producers подключены к state и полнота/актуальность TrackState ещё требуют проверки.
+
+## Результаты переноса Fragment-ов (аудит 2026-12-04)
+
+Поиск `GO.` по семи `*Fragment.kt` в `BluZ/src/main/java/ru/starline/bluz/` не нашёл прямых ссылок. Это критерий удаления прямой зависимости Fragment от глобального объекта, а не доказательство завершённого MVVM: renderer-ы, DAO, `App` и BLE API могут оставаться отдельными границами.
+
+| Fragment | Перенесённое чтение/действия | Что остаётся вне полного state-driven пути |
+|---|---|---|
+| `SpectrumFragment` | Собирает `AppViewModel.state` для спектра/истории, показаний, настроек отображения и калибровочных действий | Snapshot передаётся app-owned draw renderer-ам; смена единиц ещё вызывает `MainActivity.toggleDoseUnits()`, который меняет `GO.unitsMess` и вызывает `GO.applyDoseReadouts()` |
+| `SpectrogrammaFragment` | Читает active/connection state и отправляет toggle в ViewModel | Рендер остаётся в app-owned renderer-е |
+| `DoseFragment` | Hero/readouts и device command используют ViewModel state/actions | График и min/max остаются в app-owned dosimeter renderer-е; смена единиц ещё маршрутизируется через `MainActivity.toggleDoseUnits()` и legacy GO readouts |
+| `HistoryFragment` | Исторический snapshot, readouts, display controls и device commands идут через ViewModel | Рисование и курсор используют app-owned renderer-ы; сохранение проходит через legacy `SaveBqMon` и требует отдельной проверки источника данных |
+| `LogFragment` | Device commands отправляются через ViewModel | Hardware/app log display остаётся на `drawLogs`; очистка и экспорт application log тоже там, подключение log source к `AppUiState` не завершено |
+| `SettingsFragment` | App/hardware settings, detector state/CRUD и device commands используют ViewModel | BLE scan/connect/ping пока используют `App.bluetoothInterface`; preview остаётся renderer-ом |
+| `BluZMapFragment` | Track CRUD/selection/recording/export и отображаемые точки используют `TrackState`; детали — в срезе 10 | Room/background service ещё не публикуют наблюдаемые изменения в TrackState |
+
+Поддерживающий `drawHistoryCursor.kt` также не содержит прямых `GO.` ссылок; bitmap/View и renderer state остаются UI-ресурсами. Прямые обращения к `GO` в других слоях (`MainActivity`, `BluetoothInterface`, `globalObj`, draw-классы и service) этим Fragment-аудитом не охвачены и остаются предметом этапов 2/3/5.
+
 ## Целевой поток данных
 
 ```text
@@ -340,7 +375,7 @@ data class AppUiState(
 
 ### Этап 0. Закончить инвентаризацию
 
-- Завершить оставшиеся группы: карта/трек, детектор/chi-vector, permission/lifecycle и прочие отображаемые поля `GO`.
+- Срез карты/трека и прямой Fragment-аудит выполнены (срез 10 и таблица выше); завершить оставшиеся группы: детектор/chi-vector, permission/lifecycle и прочие отображаемые поля `GO`.
 - Для каждого поля указать источник, всех писателей, всех читателей, persistence и правило обновления.
 - Развести durable preferences/config, оперативные данные прибора, вычисляемые значения, transient UI state и renderer resources.
 - Отдельно проверить foreground `BleMonitoringService`, Activity recreation, LogActivity и все точки старта/остановки BLE.
@@ -357,6 +392,8 @@ data class AppUiState(
 
 На этом этапе **не переводить визуальные элементы**. `AppUiState` становится единственным владельцем актуальных данных; старые Views пока читают замороженные значения из `GO` и временно не отражают обновления. Не писать данные обратно в GO ради визуальной совместимости.
 
+**Фактическое отклонение от порядка этапов:** visual cutover уже сделан для Fragment-ов раньше полного подключения producers. Все 7 Fragment-файлов не имеют прямых `GO.` ссылок, но это не завершает этап 2: Room track updates/background service, log source и другие legacy data writers ещё не сведены в `AppUiState`.
+
 - Подключить к state все источники: BLE status и полный `DeviceFrame`, settings persistence, initial config sync/write acknowledgements, AutoCalibrationController, Room detector/track flows и app logger.
 - Перенести все writers/commands в ViewModel actions или владельцев-репозиториев: Settings, смена единиц/MAC, запись config, reset/request commands, очистка логов, track/detector actions.
 - Обеспечить загрузку durable settings/config до начала первого рендера; подписать ViewModel на BLE latest-state до старта timer/connect либо использовать replay последнего полного snapshot.
@@ -366,6 +403,8 @@ data class AppUiState(
 
 ### Этап 3. Проверить полноту и актуальность state
 
+Этап не пройден. Перенос Fragment-ов начался до общей проверки полноты; отсутствие прямых `GO.` в этих файлах не является критерием полноты state.
+
 - Сверить по inventory каждое отображаемое поле с конкретным AppUiState field, источником и обновляющим событием; не должно быть значений, которые существуют только в `GO`.
 - Убедиться, что все sources и действия обновляют `AppUiState`, а поля данных `GO` остаются неизменными после cutover.
 - Проверить startup из persistence до BLE, initial config sync после подключения, обычный frame без изменения config snapshot, подтверждённую ручную запись, промежуточные успешные шаги/отмену автокалибровки, reconnect и Activity recreation.
@@ -373,10 +412,12 @@ data class AppUiState(
 
 ### Этап 4. Перевести visual readers по одному
 
-- StatusStrip и dose readouts.
-- Spectrum, History и дозиметрический график.
-- Hardware/app logs и Settings.
-- Detector, track и Map.
+- `DoseFragment`, `SpectrumFragment`, `HistoryFragment` и `SpectrogrammaFragment` читают ViewModel state; соответствующие draw/render объекты всё ещё существуют как App-owned UI infrastructure. Unit-toggle из Spectrum/Dose пока идёт через `MainActivity` и пишет в `GO`.
+- `SettingsFragment` переведён с прямых `GO` чтений на ViewModel settings/hardware/detector state; scan/connect/ping и preview renderer остаются соседними границами.
+- `BluZMapFragment` переведён на TrackState и локальные MapKit/GPS ресурсы; наблюдение за Room/background service ещё не подключено.
+- `LogFragment` отправляет device commands через ViewModel, но отображение hardware/app logs, очистка и экспорт application log остаются на `drawLogs`.
+- StatusStrip и оставшиеся Activity-level readers, включая аппаратные/глобальные рендереры, ещё требуют отдельной миграции.
+- Detector CRUD в Settings использует ViewModel, но полный инвентарь всех потребителей detector/chi state ещё не завершён.
 - Для каждого экрана заменить чтение `GO` на collection `AppUiState`, проверить lifecycle/повторный render. Экраны, ещё не мигрированные, временно остаются на замороженных значениях `GO`, а не получают проекцию из state.
 
 ### Этап 5. Удалить замороженные данные GO
@@ -405,4 +446,7 @@ data class AppUiState(
 - Сопоставить весь `DeviceFrame` с полями `GO` и экранными значениями, включая поля, не попавшие в `DeviceUiState`.
 - Инвентаризировать прямые записи SharedPreferences вне `globalObj`/`propControl`, включая настройки темы и `app_state` сервиса.
 - Инвентаризировать все обращения draw-классов/экранов к `GO`, отдельно решить, какие массивы являются state для UI, а какие — внутренними рабочими буферами рендерера.
+- Подключить Room track updates к `TrackState` и проверить обновление списка/точек после записей `BleMonitoringService` без повторной инициализации Fragment.
+- Подключить application-log source к state owner; сейчас `LogFragment` использует `drawLogs` для чтения, очистки и экспорта.
+- Проверить оставшиеся зависимости migrated Fragment-ов от app-owned renderers и `BluetoothInterface`; ноль прямых `GO.` не подтверждает, что эти зависимости читают только ViewModel snapshots.
 - Проверить все точки, где Settings или AutoCalibrationController меняют `GO.prop*`/`GO.HW*` и отправляют BLE-конфигурацию.
