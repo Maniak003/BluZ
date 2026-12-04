@@ -88,6 +88,43 @@ class AppPreferences(context: Context) {
         ThemePrefs.setDayTheme(appContext, settings.themeMode == ThemeMode.DAY)
     }
 
+    fun loadHardwareConfigDraft(): HardwareConfigValues {
+        val soundFeedback = preferences.getInt(KEY_SOUND_FEEDBACK, 0)
+        val ledFeedback = preferences.getInt(KEY_LED_FEEDBACK, 0)
+        return HardwareConfigValues(
+            soundFeedbackEnabled = soundFeedback != 0,
+            soundFeedbackEveryTenth = soundFeedback == 2,
+            ledFeedbackEnabled = ledFeedback != 0,
+            ledFeedbackEveryTenth = ledFeedback == 2,
+            level1 = preferences.getInt(KEY_LEVEL_1, 0),
+            level2 = preferences.getInt(KEY_LEVEL_2, 0),
+            level3 = preferences.getInt(KEY_LEVEL_3, 0),
+            soundLevel1 = preferences.getBoolean(KEY_SOUND_LEVEL_1, true),
+            soundLevel2 = preferences.getBoolean(KEY_SOUND_LEVEL_2, true),
+            soundLevel3 = preferences.getBoolean(KEY_SOUND_LEVEL_3, true),
+            vibrationLevel1 = preferences.getBoolean(KEY_VIBRATION_LEVEL_1, true),
+            vibrationLevel2 = preferences.getBoolean(KEY_VIBRATION_LEVEL_2, true),
+            vibrationLevel3 = preferences.getBoolean(KEY_VIBRATION_LEVEL_3, true),
+            autoStartSpectrometer = preferences.getBoolean(KEY_AUTO_START_SPECTROMETER, false),
+            cpsToMicroRoentgenPerHour = preferences.getFloat(KEY_CPS_TO_DOSE, 0f),
+            highVoltage = preferences.getInt(KEY_HIGH_VOLTAGE, 0),
+            highVoltageTemperatureCoefficient = preferences.getInt(KEY_HIGH_VOLTAGE_TEMPERATURE_COEFFICIENT, 0),
+            comparator = preferences.getInt(KEY_COMPARATOR, 0),
+            calCoefficientA = preferences.getFloat(KEY_CAL_COEFFICIENT_A, 0f),
+            calCoefficientB = preferences.getFloat(KEY_CAL_COEFFICIENT_B, 0f),
+            calCoefficientC = preferences.getFloat(KEY_CAL_COEFFICIENT_C, 0f),
+            calCoefficientD = preferences.getFloat(KEY_CAL_COEFFICIENT_D, 0f),
+            calCoefficientE = preferences.getFloat(KEY_CAL_COEFFICIENT_E, 0f),
+            resolution = when (preferences.getInt(KEY_RESOLUTION, 0)) {
+                1 -> SpectrumResolution.CHANNELS_2048
+                2 -> SpectrumResolution.CHANNELS_4096
+                else -> SpectrumResolution.CHANNELS_1024
+            },
+            acquireValue = preferences.getInt(KEY_ACQUIRE_VALUE, 100),
+            sampleTime = preferences.getInt(KEY_SAMPLE_TIME, 0),
+        )
+    }
+
     private fun colorOrNull(key: String): Int? =
         preferences.getInt(key, 0).takeIf { it != 0 }
 

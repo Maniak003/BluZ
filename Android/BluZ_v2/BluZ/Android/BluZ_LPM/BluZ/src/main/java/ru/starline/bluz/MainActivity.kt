@@ -335,6 +335,7 @@ public class MainActivity : FragmentActivity() {
         GO.drawLOG.appendAppLogs("Start app pid=${android.os.Process.myPid()} uid=${android.os.Process.myUid()}", 1)
         lifecycleScope.launch {
             val dao = GO.dao
+            appViewModel.observeDetectorDao(dao)
             /* Создание первого трека */
             if (dao.getActiveTracks().isEmpty()) {
                 dao.insertTrack(Track(0, "Default track", System.currentTimeMillis() / 1000))

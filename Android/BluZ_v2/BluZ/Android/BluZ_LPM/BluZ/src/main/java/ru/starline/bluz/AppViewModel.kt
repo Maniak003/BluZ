@@ -3,22 +3,173 @@ package ru.starline.bluz
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import ru.starline.bluz.data.dao.DosimeterDao
+import ru.starline.bluz.data.entity.DetectorType
 
 @OptIn(ExperimentalUnsignedTypes::class)
 class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appPreferences = AppPreferences(application)
     private val _state = MutableStateFlow(
-        AppUiState(appSettings = appPreferences.loadAppSettings())
+        AppUiState(
+            appSettings = appPreferences.loadAppSettings(),
+            hardwareConfig = HardwareConfigState(draft = appPreferences.loadHardwareConfigDraft()),
+        )
     )
     val state: StateFlow<AppUiState> = _state.asStateFlow()
     private var observedBluetooth: BluetoothInterface? = null
+    private var dosimeterDao: DosimeterDao? = null
     private val spectrumCalibration = energyCalculator()
+
+    fun observeDetectorDao(dao: DosimeterDao) {
+        if (dosimeterDao === dao) return
+        dosimeterDao = dao
+        reloadDetectors()
+    }
+
+    fun reloadDetectors() {
+        val dao = dosimeterDao ?: return
+        viewModelScope.launch {
+            _state.update { current -> current.copy(detector = current.detector.copy(isLoading = true, error = null)) }
+            runCatching { dao.getAllDetector() }
+                .onSuccess { detectors ->
+                    _state.update { current ->
+                        val activeDetectorId = detectors.firstOrNull { it.curActive }?.id
+                        val appSettings = if (current.appSettings.selectedDetectorId == null && activeDetectorId != null) {
+                            current.appSettings.copy(selectedDetectorId = activeDetectorId)
+                        } else {
+                            current.appSettings
+                        }
+                        current.copy(
+                            appSettings = appSettings,
+                            detector = current.detector.copy(
+                                available = detectors.map { detector ->
+                                    DetectorSummary(
+                                        id = detector.id,
+                                        name = detector.name,
+                                        changedAtEpochMillis = detector.changeAt,
+                                    )
+                                },
+                                isLoading = false,
+                                error = null,
+                            )
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _state.update { current ->
+                        current.copy(detector = current.detector.copy(isLoading = false, error = error.message))
+                    }
+                }
+        }
+    }
+
+    fun selectDetector(detectorId: Long) {
+        val dao = dosimeterDao ?: return
+        viewModelScope.launch {
+            _state.update { current -> current.copy(detector = current.detector.copy(isLoading = true, error = null)) }
+            runCatching {
+                dao.activateDetector(detectorId)
+                dao.getByIdDetector(detectorId) ?: error("Detector not found")
+            }.onSuccess { detector ->
+                DoseCalculator.chiVectorOrg = detector.chiVector
+                val currentSettings = _state.value.appSettings
+                updateAppSettings(currentSettings.copy(selectedDetectorId = detector.id))
+                _state.update { current ->
+                    current.copy(
+                        detector = current.detector.copy(
+                            chiVectorLoaded = detector.chiVector.size == 1024,
+                            isLoading = false,
+                            error = null,
+                        )
+                    )
+                }
+                reloadDetectors()
+            }.onFailure { error ->
+                _state.update { current ->
+                    current.copy(detector = current.detector.copy(isLoading = false, error = error.message))
+                }
+            }
+        }
+    }
+
+    fun createDetector(name: String, chiVector: DoubleArray = DoubleArray(1024)) {
+        val dao = dosimeterDao ?: return
+        viewModelScope.launch {
+            runCatching {
+                val detectorId = dao.insertDetector(
+                    DetectorType(
+                        name = name,
+                        changeAt = System.currentTimeMillis() / 1000,
+                        chiVector = chiVector,
+                    )
+                )
+                dao.activateDetector(detectorId)
+                dao.getByIdDetector(detectorId) ?: error("Detector not found")
+            }.onSuccess { detector ->
+                DoseCalculator.chiVectorOrg = detector.chiVector
+                updateAppSettings(_state.value.appSettings.copy(selectedDetectorId = detector.id))
+                _state.update { current -> current.copy(detector = current.detector.copy(chiVectorLoaded = detector.chiVector.size == 1024)) }
+                reloadDetectors()
+            }.onFailure { error ->
+                _state.update { current -> current.copy(detector = current.detector.copy(error = error.message)) }
+            }
+        }
+    }
+
+    fun renameDetector(detectorId: Long, name: String) {
+        val dao = dosimeterDao ?: return
+        viewModelScope.launch {
+            runCatching { dao.editDetector(detectorId, name) }
+                .onSuccess { reloadDetectors() }
+                .onFailure { error -> _state.update { current -> current.copy(detector = current.detector.copy(error = error.message)) } }
+        }
+    }
+
+    fun deleteDetector(detectorId: Long) {
+        val dao = dosimeterDao ?: return
+        viewModelScope.launch {
+            runCatching { dao.deleteDetector(detectorId) }
+                .onSuccess {
+                    if (_state.value.appSettings.selectedDetectorId == detectorId) {
+                        updateAppSettings(_state.value.appSettings.copy(selectedDetectorId = null))
+                        _state.update { current -> current.copy(detector = current.detector.copy(chiVectorLoaded = false)) }
+                    }
+                    reloadDetectors()
+                }
+                .onFailure { error -> _state.update { current -> current.copy(detector = current.detector.copy(error = error.message)) } }
+        }
+    }
+
+    fun updateDetectorChi(detectorId: Long, chiVector: DoubleArray, onComplete: (Boolean) -> Unit = {}) {
+        val dao = dosimeterDao ?: return onComplete(false)
+        viewModelScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val buffer = java.nio.ByteBuffer.allocate(chiVector.size * 8)
+                        .order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                    chiVector.forEach(buffer::putDouble)
+                    dao.editDetectorCHI(detectorId, buffer.array())
+                }
+            }
+            result.onSuccess { rowsUpdated ->
+                if (rowsUpdated == 1 && _state.value.appSettings.selectedDetectorId == detectorId) {
+                    DoseCalculator.chiVectorOrg = chiVector
+                    _state.update { current -> current.copy(detector = current.detector.copy(chiVectorLoaded = true)) }
+                }
+            }.onFailure { error ->
+                _state.update { current -> current.copy(detector = current.detector.copy(error = error.message)) }
+            }
+            onComplete(result.getOrDefault(0) == 1)
+        }
+    }
 
     fun clearSpectrumCalibrationPoints() = spectrumCalibration.clearCalibration()
 
@@ -60,10 +211,55 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun updateHardwareConfigDraft(config: HardwareConfigValues) {
+    fun updateHardwareConfigDraft(config: HardwareConfigValues, persist: Boolean = false) {
+        if (persist) appPreferences.saveActiveHardwareConfig(config)
         _state.update { current ->
             current.copy(hardwareConfig = current.hardwareConfig.copy(draft = config))
         }
+    }
+
+    fun writeHardwareConfig(
+        config: HardwareConfigValues,
+        onResponse: () -> Unit,
+        onFailure: () -> Unit,
+    ): Boolean {
+        val bluetooth = observedBluetooth ?: return false
+        if (!_state.value.connection.deviceReady) return false
+
+        _state.update { current ->
+            current.copy(
+                hardwareConfig = current.hardwareConfig.copy(
+                    writePhase = HardwareConfigWritePhase.WRITING,
+                    writeError = null,
+                )
+            )
+        }
+        bluetooth.sendConfig(
+            onResponse = {
+                _state.update { current ->
+                    current.copy(
+                        hardwareConfig = current.hardwareConfig.copy(
+                            writePhase = HardwareConfigWritePhase.IDLE,
+                            writeError = null,
+                        )
+                    )
+                }
+                onResponse()
+            },
+            onFailure = {
+                _state.update { current ->
+                    current.copy(
+                        hardwareConfig = current.hardwareConfig.copy(
+                            writePhase = HardwareConfigWritePhase.FAILED,
+                            writeError = "Device configuration write failed",
+                        )
+                    )
+                }
+                onFailure()
+            },
+            config = config,
+        )
+        return true
     }
 
     fun updateAppSettings(settings: AppSettings, persist: Boolean = true) {
@@ -117,6 +313,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val bluetooth = observedBluetooth ?: return false
         if (!_state.value.connection.protocolReady) return false
         bluetooth.sendCommand(command)
+        return true
+    }
+
+    fun sendBatteryCalibration(voltage: Float): Boolean {
+        val bluetooth = observedBluetooth ?: return false
+        if (!_state.value.connection.deviceReady) return false
+        bluetooth.sendBatteryCalibration(voltage)
         return true
     }
 
@@ -189,6 +392,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             ActiveHardwareConfig(configValues)
                         } else {
                             current.hardwareConfig.activeConfig
+                        },
+                        draft = if (update.shouldUpdateActiveConfig) {
+                            configValues
+                        } else {
+                            current.hardwareConfig.draft
                         },
                     )
                     val measurements = current.measurements.copy(

@@ -39,6 +39,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import java.io.File
 import java.io.IOException
@@ -51,11 +52,69 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import ru.starline.bluz.data.entity.DetectorType
 import ru.starline.bluz.utils.setControlsEnabled
+
+private class SettingsViews(root: View) {
+    val rbGistogramSpectr = root.findViewById<RadioButton>(R.id.rbGistogram)
+    val rbLineSpectr = root.findViewById<RadioButton>(R.id.rbLine)
+    val rbClickNone = root.findViewById<RadioButton>(R.id.rbClickNone)
+    val rbClick1 = root.findViewById<RadioButton>(R.id.rbClick1)
+    val rbClick10 = root.findViewById<RadioButton>(R.id.rbClick10)
+    val rbLedNone = root.findViewById<RadioButton>(R.id.rbLedNone)
+    val rbLed1 = root.findViewById<RadioButton>(R.id.rbLed1)
+    val rbLed10 = root.findViewById<RadioButton>(R.id.rbLed10)
+    val editPolinomA = root.findViewById<EditText>(R.id.editPolA)
+    val editPolinomB = root.findViewById<EditText>(R.id.editPolB)
+    val editPolinomC = root.findViewById<EditText>(R.id.editPolC)
+    val editPolinomD = root.findViewById<EditText>(R.id.editPolD)
+    val editPolinomE = root.findViewById<EditText>(R.id.editPolE)
+    val editLevel1 = root.findViewById<EditText>(R.id.editLevel1)
+    val editLevel2 = root.findViewById<EditText>(R.id.editLevel2)
+    val editLevel3 = root.findViewById<EditText>(R.id.editLevel3)
+    val cbSoundLevel1 = root.findViewById<CheckBox>(R.id.CBSoudLevel1)
+    val cbSoundLevel2 = root.findViewById<CheckBox>(R.id.CBSoudLevel2)
+    val cbSoundLevel3 = root.findViewById<CheckBox>(R.id.CBSoudLevel3)
+    val cbVibroLevel1 = root.findViewById<CheckBox>(R.id.CBVibroLevel1)
+    val cbVibroLevel2 = root.findViewById<CheckBox>(R.id.CBVibroLevel2)
+    val cbVibroLevel3 = root.findViewById<CheckBox>(R.id.CBVibroLevel3)
+    val editCPS2Rh = root.findViewById<EditText>(R.id.editCPS2RH)
+    val rbResolution1024 = root.findViewById<RadioButton>(R.id.RBResol1024)
+    val rbResolution2048 = root.findViewById<RadioButton>(R.id.RBResol2048)
+    val rbResolution4096 = root.findViewById<RadioButton>(R.id.RBResol4096)
+    val editHVoltage = root.findViewById<EditText>(R.id.editHvoltage)
+    val editHVTempCoef = root.findViewById<EditText>(R.id.editHVTempCoef)
+    val textHVActual = root.findViewById<TextView>(R.id.textHVActual)
+    val editComparator = root.findViewById<EditText>(R.id.editComparator)
+    val cbSpectrometr = root.findViewById<CheckBox>(R.id.CBSpectrometer)
+    val editSMA = root.findViewById<EditText>(R.id.editTextSMAWindow)
+    val editRejectChann = root.findViewById<EditText>(R.id.editTextRejectCann)
+    val rbSpctTypeBq = root.findViewById<RadioButton>(R.id.rbBqMon)
+    val rbSpctTypeSPE = root.findViewById<RadioButton>(R.id.rbSPE)
+    val rbSpctType = root.findViewById<RadioGroup>(R.id.rbSpctType)
+    val textMACADR = root.findViewById<TextView>(R.id.textMACADDR)
+    val aqureEdit = root.findViewById<EditText>(R.id.editAquracy)
+    val cbFullScrn = root.findViewById<CheckBox>(R.id.CBFullScreen)
+    val rbGPXType = root.findViewById<RadioButton>(R.id.rbGPX)
+    val rbKMLType = root.findViewById<RadioButton>(R.id.rbKML)
+    val rbTrackFmt = root.findViewById<RadioGroup>(R.id.RGTrackFormat)
+    val sampleTimeEdit = root.findViewById<EditText>(R.id.editSampleTime)
+    val textAppLogLevel = root.findViewById<EditText>(R.id.editTextApplucationLog)
+    val textXZoom = root.findViewById<EditText>(R.id.editTextXZoom)
+    val buttonAlarmOff = root.findViewById<Button>(R.id.buttonAlarmOff)
+    val scanButton = root.findViewById<Button>(R.id.buttonScanBT)
+    val btnWriteToDevice = root.findViewById<Button>(R.id.buttonWriteToDevice)
+}
 
 @OptIn(ExperimentalUnsignedTypes::class)
 class SettingsFragment : Fragment() {
+
+    private val app: App
+        get() = requireActivity().application as App
+
+    private val appViewModel: AppViewModel by lazy(LazyThreadSafetyMode.NONE) {
+        ViewModelProvider(requireActivity())[AppViewModel::class.java]
+    }
+    private lateinit var settingsViews: SettingsViews
 
     private lateinit var rbLine: RadioButton
     private lateinit var rbLg: RadioButton
@@ -76,44 +135,31 @@ class SettingsFragment : Fragment() {
     private lateinit var tvLevelUnits: List<TextView>
     private lateinit var textDetectName: TextView
 
+    private fun updateHvActual() {
+        val state = appViewModel.state.value
+        val highVoltage = settingsViews.editHVoltage.text.toString().trim().toIntOrNull()
+        val temperatureCoefficient = settingsViews.editHVTempCoef.text.toString().trim().toIntOrNull()
+        settingsViews.textHVActual.text = if (!state.connection.deviceReady || highVoltage == null || temperatureCoefficient == null) {
+            "—"
+        } else {
+            val temperature = state.measurements.temperatureCelsius ?: 20f
+            val actualVoltage = (highVoltage + temperatureCoefficient / 1000f * (20f - temperature))
+                .coerceIn(0f, 1023f)
+            (actualVoltage + 0.5f).toInt().toString()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
 
-        val df = DecimalFormat(GO.acuricyPatern, DecimalFormatSymbols(Locale.US))
-        view?.findViewById<EditText>(R.id.editPolA)?.setText(df.format(GO.propCoef4096A))
-        view?.findViewById<EditText>(R.id.editPolB)?.setText(df.format(GO.propCoef4096B))
-        view?.findViewById<EditText>(R.id.editPolC)?.setText(df.format(GO.propCoef4096C))
-        view?.findViewById<EditText>(R.id.editPolD)?.setText(df.format(GO.propCoef4096D))
-        view?.findViewById<EditText>(R.id.editPolE)?.setText(df.format(GO.propCoef4096E))
+        val config = appViewModel.state.value.hardwareConfig.draft ?: return
+        val df = DecimalFormat("###0.##################", DecimalFormatSymbols(Locale.US))
+        view?.findViewById<EditText>(R.id.editPolA)?.setText(df.format(config.calCoefficientA))
+        view?.findViewById<EditText>(R.id.editPolB)?.setText(df.format(config.calCoefficientB))
+        view?.findViewById<EditText>(R.id.editPolC)?.setText(df.format(config.calCoefficientC))
+        view?.findViewById<EditText>(R.id.editPolD)?.setText(df.format(config.calCoefficientD))
+        view?.findViewById<EditText>(R.id.editPolE)?.setText(df.format(config.calCoefficientE))
 
-        when(GO.focusSetVw) {
-            1 -> {
-                GO.focusSetVw = 0
-                val scrollView = view?.findViewById<ScrollView>(R.id.setupScrolView)
-                val targetEdit = view?.findViewById<EditText>(R.id.editPolE)
-                scrollView!!.postDelayed({
-                    scrollView.clearFocus()
-                    targetEdit!!.requestFocus()
-                    //val rect = android.graphics.Rect(0, 0, GO.editPolinomA.width, GO.editPolinomA.height)
-                    //scrollView.requestChildRectangleOnScreen(GO.editPolinomA, rect, false)
-
-                }, 150) // 150 миллисекунд задержки                //val rect = android.graphics.Rect(0, 0, GO.editPolinomA.width, GO.editPolinomA.height)
-            }
-        }
-        GO.focusSetVw = 0
-
-        /*
-        val editA = view?.findViewById<EditText>(R.id.editPolA)
-        val editB = view?.findViewById<EditText>(R.id.editPolB)
-        val editC = view?.findViewById<EditText>(R.id.editPolC)
-        val editD = view?.findViewById<EditText>(R.id.editPolD)
-        val editE = view?.findViewById<EditText>(R.id.editPolE)
-
-        editA?.setText(GO.propCoef4096A.toString())
-        editB?.setText(GO.propCoef4096B.toString())
-        editC?.setText(GO.propCoef4096C.toString())
-        editD?.setText(GO.propCoef4096D.toString())
-        editE?.setText(GO.propCoef4096E.toString())*/
     }
 
     override fun onPause() {
@@ -129,59 +175,142 @@ class SettingsFragment : Fragment() {
         }?.uppercase()
     }
 
-    // TODO: Перевести SettingsFragment на новый код AppViewModel/AppPreferences и убрать зависимость от GO.
     private fun persistAppSettingsFromView() {
         val settingsView = view ?: return
+        val currentSettings = appViewModel.state.value.appSettings
+        val currentGraph = currentSettings.graph
+        val smoothingWindow = settingsView.findViewById<EditText>(R.id.editTextSMAWindow)
+            .text.toString().toIntOrNull()
+            ?.let { (it / 2) * 2 + 1 }
+            ?.coerceAtLeast(3)
+            ?: currentGraph.smoothingWindow
+        val zoom = settingsView.findViewById<EditText>(R.id.editTextXZoom)
+            .text.toString().toFloatOrNull()
+            ?.takeIf { it > 0f }
+            ?: currentGraph.spectrumZoom
+        val batteryPercent = settingsView
+            .findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.bzSwitchBatteryPercent)
+            .isChecked
 
-        GO.rejectChann = GO.editRejectChann.text.toString().toIntOrNull() ?: GO.rejectChann
-        GO.editSMA.text.toString().toIntOrNull()?.let { value ->
-            GO.windowSMA = (value / 2) * 2 + 1
-        }
-        GO.appLogLevel = GO.textAppLogLevel.text.toString().toIntOrNull() ?: GO.appLogLevel
-        GO.textXZoom.text.toString().toFloatOrNull()?.takeIf { it > 0f }?.let { GO.xZoom = it }
-        paddingTextLeft.text.toString().toIntOrNull()?.let { GO.paddingLeft = it }
-        paddingTextRight.text.toString().toIntOrNull()?.let { GO.paddingRight = it }
-        GO.fullScrn = GO.cbFullScrn.isChecked
-        GO.unitsMess = if (rbuSvh.isChecked) 1 else 0
-        GO.saveSpecterType = if (GO.rbSpctTypeSPE.isChecked) 1 else 0
-        GO.saveTrackType = if (GO.rbGPXType.isChecked) 1 else 0
-        GO.specterGraphType = if (GO.rbGistogramSpectr.isChecked) 1 else 0
-        GO.showBatteryPercent = settingsView.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.bzSwitchBatteryPercent).isChecked
-
-        val activity = activity as? MainActivity ?: return
-        val currentSettings = activity.appViewModel.state.value.appSettings
-        activity.appViewModel.updateAppSettings(
+        appViewModel.updateAppSettings(
             currentSettings.copy(
-                selectedDeviceAddress = GO.LEMAC,
-                doseUnitMode = if (GO.unitsMess == 1) DoseUnitMode.MICRO_SIEVERT else DoseUnitMode.MICRO_ROENTGEN,
-                showBatteryPercent = GO.showBatteryPercent,
-                fullScreen = GO.fullScrn,
-                graph = currentSettings.graph.copy(
-                    colors = GraphColors(
-                        dosimeter = GO.ColorDosimeter,
-                        dosimeterSma = GO.ColorDosimeterSMA,
-                        spectrumLineLinear = GO.ColorLin,
-                        spectrumLineLogarithmic = GO.ColorLog,
-                        spectrumLineBackgroundLinear = GO.ColorFone,
-                        spectrumLineBackgroundLogarithmic = GO.ColorFoneLg,
-                        spectrumBarLinear = GO.ColorLinGisto,
-                        spectrumBarLogarithmic = GO.ColorLogGisto,
-                        spectrumBarBackgroundLinear = GO.ColorFoneGisto,
-                        spectrumBarBackgroundLogarithmic = GO.ColorFoneLgGisto,
-                    ),
-                    spectrumType = if (GO.specterGraphType == 1) SpectrumGraphType.HISTOGRAM else SpectrumGraphType.LINE,
-                    smoothingWindow = GO.windowSMA,
-                    rejectedChannels = GO.rejectChann,
-                    spectrumZoom = GO.xZoom,
-                    paddingLeft = GO.paddingLeft,
-                    paddingRight = GO.paddingRight,
+                doseUnitMode = if (rbuSvh.isChecked) DoseUnitMode.MICRO_SIEVERT else DoseUnitMode.MICRO_ROENTGEN,
+                showBatteryPercent = batteryPercent,
+                fullScreen = settingsView.findViewById<CheckBox>(R.id.CBFullScreen).isChecked,
+                graph = currentGraph.copy(
+                    spectrumType = if (settingsView.findViewById<RadioButton>(R.id.rbGistogram).isChecked) {
+                        SpectrumGraphType.HISTOGRAM
+                    } else {
+                        SpectrumGraphType.LINE
+                    },
+                    smoothingWindow = smoothingWindow,
+                    rejectedChannels = settingsView.findViewById<EditText>(R.id.editTextRejectCann)
+                        .text.toString().toIntOrNull() ?: currentGraph.rejectedChannels,
+                    spectrumZoom = zoom,
+                    paddingLeft = paddingTextLeft.text.toString().toIntOrNull() ?: currentGraph.paddingLeft,
+                    paddingRight = paddingTextRight.text.toString().toIntOrNull() ?: currentGraph.paddingRight,
                 ),
-                spectrumExportFormat = if (GO.saveSpecterType == 1) SpectrumExportFormat.SPE else SpectrumExportFormat.BQMON,
-                trackExportFormat = if (GO.saveTrackType == 1) TrackExportFormat.GPX else TrackExportFormat.KML,
-                applicationLogLevel = GO.appLogLevel,
-                selectedDetectorId = GO.currentDetector.takeIf { it > 0L },
+                spectrumExportFormat = if (settingsView.findViewById<RadioButton>(R.id.rbSPE).isChecked) {
+                    SpectrumExportFormat.SPE
+                } else {
+                    SpectrumExportFormat.BQMON
+                },
+                trackExportFormat = if (settingsView.findViewById<RadioButton>(R.id.rbGPX).isChecked) {
+                    TrackExportFormat.GPX
+                } else {
+                    TrackExportFormat.KML
+                },
+                applicationLogLevel = settingsView.findViewById<EditText>(R.id.editTextApplucationLog)
+                    .text.toString().toIntOrNull() ?: currentSettings.applicationLogLevel,
             )
         )
+    }
+
+    private fun ensureGraphColorDefaults() {
+        val currentSettings = appViewModel.state.value.appSettings
+        val colors = currentSettings.graph.colors
+        val resolvedColors = colors.copy(
+            dosimeter = colors.dosimeter ?: ContextCompat.getColor(requireContext(), R.color.ColorDosimeter),
+            dosimeterSma = colors.dosimeterSma ?: ContextCompat.getColor(requireContext(), R.color.ColorDosimeterSMA),
+            spectrumLineLinear = colors.spectrumLineLinear ?: ContextCompat.getColor(requireContext(), R.color.specterColorLin),
+            spectrumLineLogarithmic = colors.spectrumLineLogarithmic ?: ContextCompat.getColor(requireContext(), R.color.specterColorLog),
+            spectrumLineBackgroundLinear = colors.spectrumLineBackgroundLinear ?: ContextCompat.getColor(requireContext(), R.color.specterColorFone),
+            spectrumLineBackgroundLogarithmic = colors.spectrumLineBackgroundLogarithmic ?: ContextCompat.getColor(requireContext(), R.color.specterColorFoneLg),
+            spectrumBarLinear = colors.spectrumBarLinear ?: ContextCompat.getColor(requireContext(), R.color.specterColorLinGisto),
+            spectrumBarLogarithmic = colors.spectrumBarLogarithmic ?: ContextCompat.getColor(requireContext(), R.color.specterColorLogGisto),
+            spectrumBarBackgroundLinear = colors.spectrumBarBackgroundLinear ?: ContextCompat.getColor(requireContext(), R.color.specterColorFoneGisto),
+            spectrumBarBackgroundLogarithmic = colors.spectrumBarBackgroundLogarithmic ?: ContextCompat.getColor(requireContext(), R.color.specterColorFoneLgGisto),
+        )
+        if (resolvedColors != colors) {
+            appViewModel.updateAppSettings(
+                currentSettings.copy(graph = currentSettings.graph.copy(colors = resolvedColors)),
+                persist = false,
+            )
+        }
+    }
+
+    private fun selectedGraphColor(spectrumType: SpectrumGraphType? = null): Int? {
+        val currentSettings = appViewModel.state.value.appSettings
+        val colors = currentSettings.graph.colors
+        val isHistogram = (spectrumType ?: currentSettings.graph.spectrumType) == SpectrumGraphType.HISTOGRAM
+        return when {
+            isHistogram && rbLine.isChecked -> colors.spectrumBarLinear
+            isHistogram && rbLg.isChecked -> colors.spectrumBarLogarithmic
+            isHistogram && rbFoneLin.isChecked -> colors.spectrumBarBackgroundLinear
+            isHistogram && rbFoneLg.isChecked -> colors.spectrumBarBackgroundLogarithmic
+            !isHistogram && rbLine.isChecked -> colors.spectrumLineLinear
+            !isHistogram && rbLg.isChecked -> colors.spectrumLineLogarithmic
+            !isHistogram && rbFoneLin.isChecked -> colors.spectrumLineBackgroundLinear
+            !isHistogram && rbFoneLg.isChecked -> colors.spectrumLineBackgroundLogarithmic
+            else -> null
+        }
+    }
+
+    private fun selectedGraphColorLayer(): Int = when {
+        rbLine.isChecked -> 0
+        rbLg.isChecked -> 1
+        rbFoneLin.isChecked -> 2
+        rbFoneLg.isChecked -> 3
+        else -> 0
+    }
+
+    private fun updateSelectedGraphColorChannel(channel: Int, progress: Int): Int? {
+        val currentSettings = appViewModel.state.value.appSettings
+        val currentColors = currentSettings.graph.colors
+        val isHistogram = currentSettings.graph.spectrumType == SpectrumGraphType.HISTOGRAM
+        val selectedLayer = selectedGraphColorLayer()
+        val selectedColor = selectedGraphColor() ?: return null
+        val updatedColor = when (channel) {
+            0 -> Color.argb(progress, Color.red(selectedColor), Color.green(selectedColor), Color.blue(selectedColor))
+            1 -> Color.argb(Color.alpha(selectedColor), progress, Color.green(selectedColor), Color.blue(selectedColor))
+            2 -> Color.argb(Color.alpha(selectedColor), Color.red(selectedColor), progress, Color.blue(selectedColor))
+            else -> Color.argb(Color.alpha(selectedColor), Color.red(selectedColor), Color.green(selectedColor), progress)
+        }
+        val updatedColors = if (isHistogram) {
+            when (selectedLayer) {
+                0 -> currentColors.copy(spectrumBarLinear = updatedColor)
+                1 -> currentColors.copy(spectrumBarLogarithmic = updatedColor)
+                2 -> currentColors.copy(spectrumBarBackgroundLinear = updatedColor)
+                else -> currentColors.copy(spectrumBarBackgroundLogarithmic = updatedColor)
+            }
+        } else {
+            when (selectedLayer) {
+                0 -> currentColors.copy(spectrumLineLinear = updatedColor)
+                1 -> currentColors.copy(spectrumLineLogarithmic = updatedColor)
+                2 -> currentColors.copy(spectrumLineBackgroundLinear = updatedColor)
+                else -> currentColors.copy(spectrumLineBackgroundLogarithmic = updatedColor)
+            }
+        }
+        appViewModel.updateAppSettings(
+            currentSettings.copy(graph = currentSettings.graph.copy(colors = updatedColors)),
+            persist = false,
+        )
+        return updatedColor
+    }
+
+    private fun applySelectedGraphColorToLegacyPreview(color: Int) {
+        val isHistogram = appViewModel.state.value.appSettings.graph.spectrumType == SpectrumGraphType.HISTOGRAM
+        app.applySettingsPreviewColor(selectedGraphColorLayer(), isHistogram, color)
     }
 
     private val chiFileLauncher = registerForActivityResult(
@@ -198,60 +327,16 @@ class SettingsFragment : Fragment() {
     @SuppressLint("ClickableViewAccessibility", "MissingPermission")
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        settingsViews = SettingsViews(view)
+        ensureGraphColorDefaults()
 
-        GO.rbGistogramSpectr = view.findViewById(R.id.rbGistogram)
-        GO.rbLineSpectr = view.findViewById(R.id.rbLine)
-        GO.rbClickNone = view.findViewById(R.id.rbClickNone)
-        GO.rbClick1 = view.findViewById(R.id.rbClick1)
-        GO.rbClick10 = view.findViewById(R.id.rbClick10)
-        GO.rbLedNone = view.findViewById(R.id.rbLedNone)
-        GO.rbLed1 = view.findViewById(R.id.rbLed1)
-        GO.rbLed10 = view.findViewById(R.id.rbLed10)
-        GO.editPolinomA = view.findViewById(R.id.editPolA)
-        GO.editPolinomB = view.findViewById(R.id.editPolB)
-        GO.editPolinomC = view.findViewById(R.id.editPolC)
-        GO.editPolinomD = view.findViewById(R.id.editPolD)
-        GO.editPolinomE = view.findViewById(R.id.editPolE)
-        GO.editLevel1 = view.findViewById(R.id.editLevel1)
-        GO.editLevel2 = view.findViewById(R.id.editLevel2)
-        GO.editLevel3 = view.findViewById(R.id.editLevel3)
-        GO.cbSoundLevel1 = view.findViewById(R.id.CBSoudLevel1)
-        GO.cbSoundLevel2 = view.findViewById(R.id.CBSoudLevel2)
-        GO.cbSoundLevel3 = view.findViewById(R.id.CBSoudLevel3)
-        GO.cbVibroLevel1 = view.findViewById(R.id.CBVibroLevel1)
-        GO.cbVibroLevel2 = view.findViewById(R.id.CBVibroLevel2)
-        GO.cbVibroLevel3 = view.findViewById(R.id.CBVibroLevel3)
-        GO.editCPS2Rh = view.findViewById(R.id.editCPS2RH)
-        GO.rbResolution1024 = view.findViewById(R.id.RBResol1024)
-        GO.rbResolution2048 = view.findViewById(R.id.RBResol2048)
-        GO.rbResolution4096 = view.findViewById(R.id.RBResol4096)
-        GO.editHVoltage = view.findViewById(R.id.editHvoltage)
-        GO.editHVTempCoef = view.findViewById(R.id.editHVTempCoef)
-        GO.textHVActual = view.findViewById(R.id.textHVActual)
         val hvActualWatcher = object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) { GO.updateHvActual() }
+            override fun afterTextChanged(s: Editable?) { updateHvActual() }
         }
-        GO.editHVoltage.addTextChangedListener(hvActualWatcher)
-        GO.editHVTempCoef.addTextChangedListener(hvActualWatcher)
-        GO.editComparator = view.findViewById(R.id.editComparator)
-        GO.cbSpectrometr = view.findViewById(R.id.CBSpectrometer)
-        GO.editSMA = view.findViewById(R.id.editTextSMAWindow)
-        GO.editRejectChann = view.findViewById(R.id.editTextRejectCann)
-        GO.rbSpctTypeBq = view.findViewById(R.id.rbBqMon)
-        GO.rbSpctTypeSPE = view.findViewById(R.id.rbSPE)
-        GO.rbSpctType = view.findViewById(R.id.rbSpctType)
-        GO.textMACADR = view.findViewById(R.id.textMACADDR)
-        GO.aqureEdit = view.findViewById(R.id.editAquracy)
-        GO.cbFullScrn = view.findViewById(R.id.CBFullScreen)
-        GO.rbGPXType = view.findViewById(R.id.rbGPX)
-        GO.rbKMLType = view.findViewById(R.id.rbKML)
-        GO.rbTrackFmt = view.findViewById(R.id.RGTrackFormat)
-        GO.sampleTimeEdit = view.findViewById(R.id.editSampleTime)
-        GO.textAppLogLevel = view.findViewById(R.id.editTextApplucationLog)
-        GO.textXZoom = view.findViewById(R.id.editTextXZoom)
-        GO.buttonAlarmOff = view.findViewById(R.id.buttonAlarmOff)
+        settingsViews.editHVoltage.addTextChangedListener(hvActualWatcher)
+        settingsViews.editHVTempCoef.addTextChangedListener(hvActualWatcher)
 
         paddingTextLeft = view.findViewById(R.id.editTextPaddingLeft)
         paddingTextRight = view.findViewById(R.id.editTextPaddingRight)
@@ -260,27 +345,26 @@ class SettingsFragment : Fragment() {
         val buttomLoadDetect: Button = view.findViewById(R.id.buttonLoadDetector)
         val buttonSelectDetect: Button = view.findViewById(R.id.buttonSelectDetector)
         textDetectName = view.findViewById(R.id.textDetectorName)
-
-        /* Включение/выключение тревоги */
-        GO.buttonAlarmOff.setOnClickListener {
-            if (GO.BTT.connected) {
-                if (GO.inhibitAlarm) {
-                    GO.buttonAlarmOff.setText(R.string.setup_alarm_off)
-                } else {
-                    GO.buttonAlarmOff.setText(R.string.setup_alarm_on)
-                }
-                GO.BTT.sendCommand(9u)
+        viewLifecycleOwner.lifecycleScope.launch {
+            appViewModel.state.collect { state ->
+                textDetectName.text = state.detector.available
+                    .firstOrNull { it.id == state.appSettings.selectedDetectorId }
+                    ?.name.orEmpty()
             }
         }
-        //GO.editPolinomA.post {
-        //    if (GO.focusSetVw == 1) {
-        //        val rect =
-        //            android.graphics.Rect(0, 0, GO.editPolinomA.width, GO.editPolinomA.height)
-        //        GO.editPolinomA.requestRectangleOnScreen(rect, true)
-        //        GO.focusSetVw = 0
-        //    }
-        //}
 
+        /* Включение/выключение тревоги */
+        settingsViews.buttonAlarmOff.setOnClickListener {
+            val state = appViewModel.state.value
+            if (state.connection.deviceReady) {
+                if (state.measurements.alarmInhibited == true) {
+                    settingsViews.buttonAlarmOff.setText(R.string.setup_alarm_off)
+                } else {
+                    settingsViews.buttonAlarmOff.setText(R.string.setup_alarm_on)
+                }
+                appViewModel.sendDeviceCommand(9u)
+            }
+        }
         buttomLoadDetect.setOnClickListener {
             val bluZDir = File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
@@ -298,7 +382,8 @@ class SettingsFragment : Fragment() {
 
         /* Диалог для редактирования детектора */
         textDetectName.setOnClickListener {
-            if (textDetectName.text.isNotEmpty()) {
+            val detectorId = appViewModel.state.value.appSettings.selectedDetectorId
+            if (textDetectName.text.isNotEmpty() && detectorId != null) {
                 val context = requireContext()
                 val input = EditText(context)
                 input.setText(textDetectName.text)
@@ -311,30 +396,15 @@ class SettingsFragment : Fragment() {
                             Toast.makeText(context, getString(R.string.msg_name_empty), Toast.LENGTH_SHORT).show()
                             return@setPositiveButton
                         }
-                        lifecycleScope.launch {
-                            try {
-                                GO.dao.editDetector(GO.currentDetector, name)
-                                GO.curretnDetectorName = name
-                                textDetectName.text = name
-                            } catch (e: Exception) {
-                                Log.e("DetectorDialog", "Error edit detector", e)
-                            }
-                        }
+                        appViewModel.renameDetector(detectorId, name)
+                        textDetectName.text = name
                         dialog.dismiss()
                     }
                     .setNegativeButton(R.string.action_close) { dialog, _ -> dialog.cancel() }
                     .setNeutralButton(R.string.action_delete) { _, _ ->
-                        if (GO.currentDetector > 1) {
-                            lifecycleScope.launch {
-                                try {
-                                    GO.dao.deleteDetector(GO.currentDetector)
-                                    GO.currentDetector = 0
-                                    GO.curretnDetectorName = ""
-                                    textDetectName.text = ""
-                                } catch (e: Exception) {
-                                    Log.e("DetectorDialog", "Error delete detector", e)
-                                }
-                            }
+                        if (detectorId > 1) {
+                            appViewModel.deleteDetector(detectorId)
+                            textDetectName.text = ""
                         }
                     }
                     .show()
@@ -343,40 +413,35 @@ class SettingsFragment : Fragment() {
 
         /* Выбор детектора из базы */
         buttonSelectDetect.setOnClickListener {
-            lifecycleScope.launch {
-                val detect = GO.dao.getAllDetector()
-                val names = detect.map { it.name }.toTypedArray()
-                val adapter = object : ArrayAdapter<String>(requireContext(), R.layout.item_track_dialog, names) {
-                    override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                        val v = super.getView(position, convertView, parent)
-                        val textView = v.findViewById<TextView>(R.id.textView)
-                        val fullText = names[position]
-                        val dateLength = 20
-                        if (fullText.length >= dateLength) {
-                            val spannable = SpannableString(fullText)
-                            val dateColor = ContextCompat.getColor(requireContext(), R.color.labelTextColor2)
-                            spannable.setSpan(ForegroundColorSpan(dateColor), 0, dateLength, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-                            textView.text = spannable
-                        } else {
-                            textView.text = fullText
-                        }
-                        return v
+            val detect = appViewModel.state.value.detector.available
+            if (detect.isEmpty()) appViewModel.reloadDetectors()
+            val names = detect.map { it.name }.toTypedArray()
+            val adapter = object : ArrayAdapter<String>(requireContext(), R.layout.item_track_dialog, names) {
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                    val v = super.getView(position, convertView, parent)
+                    val textView = v.findViewById<TextView>(R.id.textView)
+                    val fullText = names[position]
+                    val dateLength = 20
+                    if (fullText.length >= dateLength) {
+                        val spannable = SpannableString(fullText)
+                        val dateColor = ContextCompat.getColor(requireContext(), R.color.labelTextColor2)
+                        spannable.setSpan(ForegroundColorSpan(dateColor), 0, dateLength, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        textView.text = spannable
+                    } else {
+                        textView.text = fullText
                     }
+                    return v
                 }
-                AlertDialog.Builder(requireContext())
-                    .setTitle(R.string.setup_detector_select)
-                    .setAdapter(adapter) { _, which ->
-                        val selectedDet = detect[which]
-                        GO.curretnDetectorName = selectedDet.name
-                        textDetectName.text = selectedDet.name
-                        GO.currentDetector = selectedDet.id
-                        lifecycleScope.launch {
-                            GO.dao.activateDetector(selectedDet.id)
-                        }
-                    }
-                    .setNegativeButton(R.string.action_close, null)
-                    .show()
             }
+            AlertDialog.Builder(requireContext())
+                .setTitle(R.string.setup_detector_select)
+                .setAdapter(adapter) { _, which ->
+                    val selectedDetector = detect[which]
+                    appViewModel.selectDetector(selectedDetector.id)
+                    textDetectName.text = selectedDetector.name
+                }
+                .setNegativeButton(R.string.action_close, null)
+                .show()
         }
 
         /* Создание нового детектора */
@@ -393,23 +458,8 @@ class SettingsFragment : Fragment() {
                         Toast.makeText(context, getString(R.string.msg_name_empty), Toast.LENGTH_SHORT).show()
                         return@setPositiveButton
                     }
-                    lifecycleScope.launch {
-                        try {
-                            val newDetector = DetectorType(
-                                id = 0,
-                                name = name,
-                                changeAt = System.currentTimeMillis() / 1000,
-                                chiVector = DoubleArray(1024),
-                                curActive = false
-                            )
-                            GO.currentDetector = GO.dao.insertDetector(newDetector)
-                            GO.curretnDetectorName = name
-                            textDetectName.text = name
-                            GO.dao.activateDetector(GO.currentDetector)
-                        } catch (e: Exception) {
-                            Log.e("DetectorDialog", "Error create detector", e)
-                        }
-                    }
+                    appViewModel.createDetector(name)
+                    textDetectName.text = name
                     dialog.dismiss()
                 }
                 .setNegativeButton(R.string.action_close) { dialog, _ -> dialog.cancel() }
@@ -433,8 +483,9 @@ class SettingsFragment : Fragment() {
             }
         }
 
-        GO.cbFullScrn.setOnCheckedChangeListener { _, isChecked ->
-            GO.fullScrn = isChecked
+        settingsViews.cbFullScrn.setOnCheckedChangeListener { _, isChecked ->
+            val currentSettings = appViewModel.state.value.appSettings
+            appViewModel.updateAppSettings(currentSettings.copy(fullScreen = isChecked))
             val window = requireActivity().window
             WindowCompat.setDecorFitsSystemWindows(window, !isChecked)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -447,76 +498,6 @@ class SettingsFragment : Fragment() {
             // Don't override them here — that breaks day/night theme switching.
         }
 
-        GO.editPolinomA.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                if (noChange) {
-                    if (GO.editPolinomA.text.isNotEmpty()) {
-                        try {
-                            GO.propCoef4096A = GO.editPolinomA.text.toString().toFloat()
-                        } catch (e: NumberFormatException) {}
-                    }
-                }
-            }
-        })
-
-        GO.editPolinomB.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                if (noChange) {
-                    if (GO.editPolinomB.text.isNotEmpty()) {
-                        try {
-                            GO.propCoef4096B = GO.editPolinomB.text.toString().toFloat()
-                        } catch (e: NumberFormatException) {}
-                    }
-                }
-            }
-        })
-
-        GO.editPolinomC.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                if (noChange) {
-                    if (GO.editPolinomC.text.isNotEmpty()) {
-                        try {
-                            GO.propCoef4096C = GO.editPolinomC.text.toString().toFloat()
-                        } catch (e: NumberFormatException) {}
-                    }
-                }
-            }
-        })
-
-        GO.editPolinomD.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                if (noChange) {
-                    if (GO.editPolinomD.text.isNotEmpty()) {
-                        try {
-                            GO.propCoef4096D = GO.editPolinomD.text.toString().toFloat()
-                        } catch (e: NumberFormatException) {}
-                    }
-                }
-            }
-        })
-
-        GO.editPolinomE.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                if (noChange) {
-                    if (GO.editPolinomE.text.isNotEmpty()) {
-                        try {
-                            GO.propCoef4096E = GO.editPolinomE.text.toString().toFloat()
-                        } catch (e: NumberFormatException) {}
-                    }
-                }
-            }
-        })
-
         // TODO: Restore all application and device settings from a user-selected file via the Storage Access Framework.
         // TODO: Export all application and device settings to a user-selected file via the Storage Access Framework.
         setControlsEnabled(
@@ -524,12 +505,10 @@ class SettingsFragment : Fragment() {
             enabled = false
         )
 
-        GO.scanButton = view.findViewById(R.id.buttonScanBT)
-        GO.scanButton.setOnClickListener { startDeviceDiscovery() }
+        settingsViews.scanButton.setOnClickListener { startDeviceDiscovery() }
 
-        GO.btnWriteToDevice = view.findViewById(R.id.buttonWriteToDevice)
         val deviceActionButtons = listOf(
-            GO.buttonAlarmOff,
+            settingsViews.buttonAlarmOff,
             view.findViewById<Button>(R.id.buttonFind),
             view.findViewById<Button>(R.id.buttonCalibrateBatt),
             view.findViewById<Button>(R.id.buttonAutoCalibrate),
@@ -537,90 +516,104 @@ class SettingsFragment : Fragment() {
         )
 
         val deviceSettingViews = listOf<View>(
-            GO.rbClickNone, GO.rbClick1, GO.rbClick10,
-            GO.rbLedNone, GO.rbLed1, GO.rbLed10, GO.cbSpectrometr,
-            GO.editLevel1, GO.editLevel2, GO.editLevel3,
-            GO.cbSoundLevel1, GO.cbSoundLevel2, GO.cbSoundLevel3,
-            GO.cbVibroLevel1, GO.cbVibroLevel2, GO.cbVibroLevel3,
-            GO.editCPS2Rh, GO.rbResolution1024, GO.rbResolution2048, GO.rbResolution4096,
-            GO.editPolinomA, GO.editPolinomB, GO.editPolinomC, GO.editPolinomD, GO.editPolinomE,
-            GO.editHVoltage, GO.editHVTempCoef, GO.editComparator,
-            GO.aqureEdit, GO.sampleTimeEdit
+            settingsViews.rbClickNone, settingsViews.rbClick1, settingsViews.rbClick10,
+            settingsViews.rbLedNone, settingsViews.rbLed1, settingsViews.rbLed10, settingsViews.cbSpectrometr,
+            settingsViews.editLevel1, settingsViews.editLevel2, settingsViews.editLevel3,
+            settingsViews.cbSoundLevel1, settingsViews.cbSoundLevel2, settingsViews.cbSoundLevel3,
+            settingsViews.cbVibroLevel1, settingsViews.cbVibroLevel2, settingsViews.cbVibroLevel3,
+            settingsViews.editCPS2Rh, settingsViews.rbResolution1024, settingsViews.rbResolution2048, settingsViews.rbResolution4096,
+            settingsViews.editPolinomA, settingsViews.editPolinomB, settingsViews.editPolinomC, settingsViews.editPolinomD, settingsViews.editPolinomE,
+            settingsViews.editHVoltage, settingsViews.editHVTempCoef, settingsViews.editComparator,
+            settingsViews.aqureEdit, settingsViews.sampleTimeEdit
         )
         bindBleAvailability(
-            deviceSettingViews + listOf(GO.btnWriteToDevice) + deviceActionButtons
+            deviceSettingViews + listOf(settingsViews.btnWriteToDevice) + deviceActionButtons
         )
 
         viewLifecycleOwner.lifecycleScope.launch {
-            GO.deviceConfigUpdates.collect {
-                reloadDeviceConfigParameters()
+            var lastConfigFrameAt: Long? = null
+            appViewModel.state.collect { state ->
+                val frameAt = state.hardwareConfig.latestObserved?.receivedAtElapsedRealtimeMs
+                if (frameAt != null && frameAt != lastConfigFrameAt) {
+                    lastConfigFrameAt = frameAt
+                    reloadDeviceConfigParameters()
+                }
             }
         }
 
-        GO.btnWriteToDevice.setOnClickListener {
-            if (!GO.deviceReady) return@setOnClickListener
-
-            if (GO.rbClickNone.isChecked) {
-                GO.propSoundKvant = 0
-            } else if (GO.rbClick1.isChecked) {
-                GO.propSoundKvant = 1
-            } else if (GO.rbClick10.isChecked) {
-                GO.propSoundKvant = 2
-            }
-            if (GO.rbLedNone.isChecked) {
-                GO.propLedKvant = 0
-            } else {
-                if (GO.rbLed1.isChecked) {
-                    GO.propLedKvant = 1
-                } else {
-                    GO.propLedKvant = 2
-                }
-            }
-            GO.propAutoStartSpectrometr = GO.cbSpectrometr.isChecked
-            // Безопасный парсинг — пустые поля → 0 (а не NumberFormatException).
-            GO.propLevel1 = textToLevel(GO.editLevel1.text.toString(), GO.isSievert)
-            GO.propLevel2 = textToLevel(GO.editLevel2.text.toString(), GO.isSievert)
-            GO.propLevel3 = textToLevel(GO.editLevel3.text.toString(), GO.isSievert)
-            GO.propSoundLevel1 = GO.cbSoundLevel1.isChecked
-            GO.propSoundLevel2 = GO.cbSoundLevel2.isChecked
-            GO.propSoundLevel3 = GO.cbSoundLevel3.isChecked
-            GO.propVibroLevel1 = GO.cbVibroLevel1.isChecked
-            GO.propVibroLevel2 = GO.cbVibroLevel2.isChecked
-            GO.propVibroLevel3 = GO.cbVibroLevel3.isChecked
-            GO.propCPS2UR = GO.editCPS2Rh.text.toString().trim().replace(',', '.').toFloatOrNull() ?: 0f
-            GO.propHVoltage = (GO.editHVoltage.text.toString().trim().toIntOrNull() ?: 0).toUShort()
-            GO.propHVTempCoef = (GO.editHVTempCoef.text.toString().trim().toIntOrNull() ?: 0).coerceIn(-32768, 32767)
-            GO.propComparator = (GO.editComparator.text.toString().trim().toIntOrNull() ?: 0).toUShort()
-            if (GO.rbResolution1024.isChecked) {
-                GO.spectrResolution = 0
-            } else if (GO.rbResolution2048.isChecked) {
-                GO.spectrResolution = 1
-            } else if (GO.rbResolution4096.isChecked) {
-                GO.spectrResolution = 2
-            } else {
-                GO.spectrResolution = 0
-            }
-
-            // aqure — uint16, sampleTime — 3 бита в прошивке.
-            GO.aqureValue = (GO.aqureEdit.text.toString().trim().toIntOrNull() ?: 0).coerceIn(0, 65535)
-            GO.sampleTime = (GO.sampleTimeEdit.text.toString().trim().toIntOrNull() ?: 0).coerceIn(0, 7)
-
-            val controls = deviceSettingViews + listOf(GO.btnWriteToDevice) + deviceActionButtons
+        settingsViews.btnWriteToDevice.setOnClickListener {
+            if (!appViewModel.state.value.connection.deviceReady) return@setOnClickListener
+            val currentState = appViewModel.state.value
+            val previousConfig = currentState.hardwareConfig.draft ?: HardwareConfigValues()
+            val isSievert = currentState.appSettings.doseUnitMode == DoseUnitMode.MICRO_SIEVERT
+            val config = previousConfig.copy(
+                soundFeedbackEnabled = !settingsViews.rbClickNone.isChecked,
+                soundFeedbackEveryTenth = settingsViews.rbClick10.isChecked,
+                ledFeedbackEnabled = !settingsViews.rbLedNone.isChecked,
+                ledFeedbackEveryTenth = settingsViews.rbLed10.isChecked,
+                level1 = textToLevel(settingsViews.editLevel1.text.toString(), isSievert),
+                level2 = textToLevel(settingsViews.editLevel2.text.toString(), isSievert),
+                level3 = textToLevel(settingsViews.editLevel3.text.toString(), isSievert),
+                soundLevel1 = settingsViews.cbSoundLevel1.isChecked,
+                soundLevel2 = settingsViews.cbSoundLevel2.isChecked,
+                soundLevel3 = settingsViews.cbSoundLevel3.isChecked,
+                vibrationLevel1 = settingsViews.cbVibroLevel1.isChecked,
+                vibrationLevel2 = settingsViews.cbVibroLevel2.isChecked,
+                vibrationLevel3 = settingsViews.cbVibroLevel3.isChecked,
+                autoStartSpectrometer = settingsViews.cbSpectrometr.isChecked,
+                cpsToMicroRoentgenPerHour = settingsViews.editCPS2Rh.text.toString().trim().replace(',', '.')
+                    .toFloatOrNull() ?: previousConfig.cpsToMicroRoentgenPerHour,
+                highVoltage = (settingsViews.editHVoltage.text.toString().trim().toIntOrNull() ?: previousConfig.highVoltage)
+                    .coerceIn(0, 65535),
+                highVoltageTemperatureCoefficient = (settingsViews.editHVTempCoef.text.toString().trim().toIntOrNull()
+                    ?: previousConfig.highVoltageTemperatureCoefficient).coerceIn(-32768, 32767),
+                comparator = (settingsViews.editComparator.text.toString().trim().toIntOrNull() ?: previousConfig.comparator)
+                    .coerceIn(0, 65535),
+                calCoefficientA = settingsViews.editPolinomA.text.toString().trim().replace(',', '.')
+                    .toFloatOrNull() ?: previousConfig.calCoefficientA,
+                calCoefficientB = settingsViews.editPolinomB.text.toString().trim().replace(',', '.')
+                    .toFloatOrNull() ?: previousConfig.calCoefficientB,
+                calCoefficientC = settingsViews.editPolinomC.text.toString().trim().replace(',', '.')
+                    .toFloatOrNull() ?: previousConfig.calCoefficientC,
+                calCoefficientD = settingsViews.editPolinomD.text.toString().trim().replace(',', '.')
+                    .toFloatOrNull() ?: previousConfig.calCoefficientD,
+                calCoefficientE = settingsViews.editPolinomE.text.toString().trim().replace(',', '.')
+                    .toFloatOrNull() ?: previousConfig.calCoefficientE,
+                resolution = when {
+                    settingsViews.rbResolution2048.isChecked -> SpectrumResolution.CHANNELS_2048
+                    settingsViews.rbResolution4096.isChecked -> SpectrumResolution.CHANNELS_4096
+                    else -> SpectrumResolution.CHANNELS_1024
+                },
+                acquireValue = (settingsViews.aqureEdit.text.toString().trim().toIntOrNull() ?: previousConfig.acquireValue)
+                    .coerceIn(0, 65535),
+                sampleTime = (settingsViews.sampleTimeEdit.text.toString().trim().toIntOrNull() ?: previousConfig.sampleTime)
+                    .coerceIn(0, 7),
+            )
+            appViewModel.updateHardwareConfigDraft(config, persist = true)
+            val controls = deviceSettingViews + listOf(settingsViews.btnWriteToDevice) + deviceActionButtons
             setControlsEnabled(controls, enabled = false)
-            GO.BTT.sendConfig(
+            val writeStarted = appViewModel.writeHardwareConfig(
+                config = config,
                 onResponse = {
                     context?.let {
                         Toast.makeText(it, R.string.settings_toast_write_response, Toast.LENGTH_SHORT).show()
                     }
-                    if (view != null) setControlsEnabled(controls, enabled = GO.deviceReady)
+                    if (view != null) {
+                        setControlsEnabled(controls, enabled = appViewModel.state.value.connection.deviceReady)
+                    }
                 },
                 onFailure = {
                     context?.let {
                         Toast.makeText(it, R.string.settings_toast_write_timeout, Toast.LENGTH_SHORT).show()
                     }
-                    if (view != null) setControlsEnabled(controls, enabled = GO.deviceReady)
+                    if (view != null) {
+                        setControlsEnabled(controls, enabled = appViewModel.state.value.connection.deviceReady)
+                    }
                 }
             )
+            if (!writeStarted) {
+                setControlsEnabled(controls, enabled = appViewModel.state.value.connection.deviceReady)
+            }
         }
 
         rbLine = view.findViewById(R.id.RBLin)
@@ -631,32 +624,25 @@ class SettingsFragment : Fragment() {
         rgTypeSpec.setOnCheckedChangeListener { _, checkedId ->
             view.findViewById<RadioButton>(checkedId)?.apply {
                 noChange = false
-                if (checkedId == GO.rbLineSpectr.id) {
-                    GO.specterGraphType = 0
-                    val color = when {
-                        rbLine.isChecked -> GO.ColorLin
-                        rbLg.isChecked -> GO.ColorLog
-                        rbFoneLin.isChecked -> GO.ColorFone
-                        else -> GO.ColorFoneLg
-                    }
-                    selA.setProgress(Color.alpha(color), false)
-                    selR.setProgress(Color.red(color), false)
-                    selG.setProgress(Color.green(color), false)
-                    selB.setProgress(Color.blue(color), false)
-                } else if (checkedId == GO.rbGistogramSpectr.id) {
-                    GO.specterGraphType = 1
-                    val color = when {
-                        rbLine.isChecked -> GO.ColorLinGisto
-                        rbLg.isChecked -> GO.ColorLogGisto
-                        rbFoneLin.isChecked -> GO.ColorFoneGisto
-                        else -> GO.ColorFoneLgGisto
-                    }
+                val spectrumType = if (checkedId == R.id.rbGistogram) {
+                    SpectrumGraphType.HISTOGRAM
+                } else {
+                    SpectrumGraphType.LINE
+                }
+                val currentSettings = appViewModel.state.value.appSettings
+                appViewModel.updateAppSettings(
+                    currentSettings.copy(
+                        graph = currentSettings.graph.copy(spectrumType = spectrumType)
+                    ),
+                    persist = false,
+                )
+                selectedGraphColor(spectrumType)?.let { color ->
                     selA.setProgress(Color.alpha(color), false)
                     selR.setProgress(Color.red(color), false)
                     selG.setProgress(Color.green(color), false)
                     selB.setProgress(Color.blue(color), false)
                 }
-                GO.drawExamp.exampRedraw()
+                app.settingsPreviewRenderer.exampRedraw()
                 noChange = true
             }
         }
@@ -670,22 +656,11 @@ class SettingsFragment : Fragment() {
         }
 
         selA = view.findViewById(R.id.seekBarA)
-        selA.setProgress(Color.alpha(GO.ColorLin), false)
+        selA.setProgress(Color.alpha(selectedGraphColor() ?: Color.WHITE), false)
         selA.setOnSeekBarChangeListener(object : OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                 if (noChange) {
-                    if (GO.rbLineSpectr.isChecked) {
-                        if (rbLine.isChecked) GO.ColorLin = GO.bColor.setSpecterColor(0, progress, GO.ColorLin)
-                        else if (rbLg.isChecked) GO.ColorLog = GO.bColor.setSpecterColor(0, progress, GO.ColorLog)
-                        else if (rbFoneLin.isChecked) GO.ColorFone = GO.bColor.setSpecterColor(0, progress, GO.ColorFone)
-                        else if (rbFoneLg.isChecked) GO.ColorFoneLg = GO.bColor.setSpecterColor(0, progress, GO.ColorFoneLg)
-                    } else if (GO.rbGistogramSpectr.isChecked) {
-                        if (rbLine.isChecked) GO.ColorLinGisto = GO.bColor.setSpecterColor(0, progress, GO.ColorLinGisto)
-                        else if (rbLg.isChecked) GO.ColorLogGisto = GO.bColor.setSpecterColor(0, progress, GO.ColorLogGisto)
-                        else if (rbFoneLin.isChecked) GO.ColorFoneGisto = GO.bColor.setSpecterColor(0, progress, GO.ColorFoneGisto)
-                        else if (rbFoneLg.isChecked) GO.ColorFoneLgGisto = GO.bColor.setSpecterColor(0, progress, GO.ColorFoneLgGisto)
-                    }
-                    GO.drawExamp.exampRedraw()
+                    updateSelectedGraphColorChannel(0, progress)?.let(::applySelectedGraphColorToLegacyPreview)
                 }
             }
             override fun onStartTrackingTouch(seekBar: SeekBar) {}
@@ -693,22 +668,11 @@ class SettingsFragment : Fragment() {
         })
 
         selR = view.findViewById(R.id.seekBarR)
-        selR.setProgress(Color.red(GO.ColorLin), false)
+        selR.setProgress(Color.red(selectedGraphColor() ?: Color.WHITE), false)
         selR.setOnSeekBarChangeListener(object : OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                 if (noChange) {
-                    if (GO.rbLineSpectr.isChecked) {
-                        if (rbLine.isChecked) GO.ColorLin = GO.bColor.setSpecterColor(1, progress, GO.ColorLin)
-                        else if (rbLg.isChecked) GO.ColorLog = GO.bColor.setSpecterColor(1, progress, GO.ColorLog)
-                        else if (rbFoneLin.isChecked) GO.ColorFone = GO.bColor.setSpecterColor(1, progress, GO.ColorFone)
-                        else if (rbFoneLg.isChecked) GO.ColorFoneLg = GO.bColor.setSpecterColor(1, progress, GO.ColorFoneLg)
-                    } else if (GO.rbGistogramSpectr.isChecked) {
-                        if (rbLine.isChecked) GO.ColorLinGisto = GO.bColor.setSpecterColor(1, progress, GO.ColorLinGisto)
-                        else if (rbLg.isChecked) GO.ColorLogGisto = GO.bColor.setSpecterColor(1, progress, GO.ColorLogGisto)
-                        else if (rbFoneLin.isChecked) GO.ColorFoneGisto = GO.bColor.setSpecterColor(1, progress, GO.ColorFoneGisto)
-                        else if (rbFoneLg.isChecked) GO.ColorFoneLgGisto = GO.bColor.setSpecterColor(1, progress, GO.ColorFoneLgGisto)
-                    }
-                    GO.drawExamp.exampRedraw()
+                    updateSelectedGraphColorChannel(1, progress)?.let(::applySelectedGraphColorToLegacyPreview)
                 }
             }
             override fun onStartTrackingTouch(seekBar: SeekBar) {}
@@ -716,22 +680,11 @@ class SettingsFragment : Fragment() {
         })
 
         selG = view.findViewById(R.id.seekBarG)
-        selG.setProgress(Color.green(GO.ColorLin), false)
+        selG.setProgress(Color.green(selectedGraphColor() ?: Color.WHITE), false)
         selG.setOnSeekBarChangeListener(object : OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                 if (noChange) {
-                    if (GO.rbLineSpectr.isChecked) {
-                        if (rbLine.isChecked) GO.ColorLin = GO.bColor.setSpecterColor(2, progress, GO.ColorLin)
-                        else if (rbLg.isChecked) GO.ColorLog = GO.bColor.setSpecterColor(2, progress, GO.ColorLog)
-                        else if (rbFoneLin.isChecked) GO.ColorFone = GO.bColor.setSpecterColor(2, progress, GO.ColorFone)
-                        else if (rbFoneLg.isChecked) GO.ColorFoneLg = GO.bColor.setSpecterColor(2, progress, GO.ColorFoneLg)
-                    } else if (GO.rbGistogramSpectr.isChecked) {
-                        if (rbLine.isChecked) GO.ColorLinGisto = GO.bColor.setSpecterColor(2, progress, GO.ColorLinGisto)
-                        else if (rbLg.isChecked) GO.ColorLogGisto = GO.bColor.setSpecterColor(2, progress, GO.ColorLogGisto)
-                        else if (rbFoneLin.isChecked) GO.ColorFoneGisto = GO.bColor.setSpecterColor(2, progress, GO.ColorFoneGisto)
-                        else if (rbFoneLg.isChecked) GO.ColorFoneLgGisto = GO.bColor.setSpecterColor(2, progress, GO.ColorFoneLgGisto)
-                    }
-                    GO.drawExamp.exampRedraw()
+                    updateSelectedGraphColorChannel(2, progress)?.let(::applySelectedGraphColorToLegacyPreview)
                 }
             }
             override fun onStartTrackingTouch(seekBar: SeekBar) {}
@@ -739,42 +692,31 @@ class SettingsFragment : Fragment() {
         })
 
         selB = view.findViewById(R.id.seekBarB)
-        selB.setProgress(Color.blue(GO.ColorLin), false)
+        selB.setProgress(Color.blue(selectedGraphColor() ?: Color.WHITE), false)
         selB.setOnSeekBarChangeListener(object : OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                 if (noChange) {
-                    if (GO.rbLineSpectr.isChecked) {
-                        if (rbLine.isChecked) GO.ColorLin = GO.bColor.setSpecterColor(3, progress, GO.ColorLin)
-                        else if (rbLg.isChecked) GO.ColorLog = GO.bColor.setSpecterColor(3, progress, GO.ColorLog)
-                        else if (rbFoneLin.isChecked) GO.ColorFone = GO.bColor.setSpecterColor(3, progress, GO.ColorFone)
-                        else if (rbFoneLg.isChecked) GO.ColorFoneLg = GO.bColor.setSpecterColor(3, progress, GO.ColorFoneLg)
-                    } else if (GO.rbGistogramSpectr.isChecked) {
-                        if (rbLine.isChecked) GO.ColorLinGisto = GO.bColor.setSpecterColor(3, progress, GO.ColorLinGisto)
-                        else if (rbLg.isChecked) GO.ColorLogGisto = GO.bColor.setSpecterColor(3, progress, GO.ColorLogGisto)
-                        else if (rbFoneLin.isChecked) GO.ColorFoneGisto = GO.bColor.setSpecterColor(3, progress, GO.ColorFoneGisto)
-                        else if (rbFoneLg.isChecked) GO.ColorFoneLgGisto = GO.bColor.setSpecterColor(3, progress, GO.ColorFoneLgGisto)
-                    }
-                    GO.drawExamp.exampRedraw()
+                    updateSelectedGraphColorChannel(3, progress)?.let(::applySelectedGraphColorToLegacyPreview)
                 }
             }
             override fun onStartTrackingTouch(seekBar: SeekBar) {}
             override fun onStopTrackingTouch(seekBar: SeekBar) {}
         })
 
-        GO.drawExamp.exampleImgView = view.findViewById(R.id.tvColor)
-        GO.drawExamp.exampleImgView.viewTreeObserver.addOnGlobalLayoutListener(
+        app.settingsPreviewRenderer.exampleImgView = view.findViewById(R.id.tvColor)
+        app.settingsPreviewRenderer.exampleImgView.viewTreeObserver.addOnGlobalLayoutListener(
             object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
                 override fun onGlobalLayout() {
-                    GO.drawExamp.exampleImgView.viewTreeObserver.removeOnGlobalLayoutListener(this)
-                    GO.drawExamp.init()
-                    GO.drawExamp.exampRedraw()
+                    app.settingsPreviewRenderer.exampleImgView.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    app.settingsPreviewRenderer.init()
+                    app.settingsPreviewRenderer.exampRedraw()
                 }
             }
         )
 
         val buttonFnd = view.findViewById<Button>(R.id.buttonFind)
         buttonFnd.setOnClickListener {
-            if (GO.BTT.connected) GO.BTT.sendCommand(6u)
+            appViewModel.sendDeviceCommand(6u)
         }
 
         val buttonLogs = view.findViewById<Button>(R.id.buttonLogs)
@@ -798,10 +740,13 @@ class SettingsFragment : Fragment() {
         }
 
         val switchDayTheme = view.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.bzSwitchDayTheme)
-        switchDayTheme.isChecked = ThemePrefs.isDayTheme(requireContext())
+        switchDayTheme.isChecked = appViewModel.state.value.appSettings.themeMode == ThemeMode.DAY
         switchDayTheme.setOnCheckedChangeListener { _, isChecked ->
             Log.d("BluZ-Theme", "Switching dayTheme=$isChecked")
-            ThemePrefs.setDayTheme(requireContext(), isChecked)
+            val currentSettings = appViewModel.state.value.appSettings
+            appViewModel.updateAppSettings(
+                currentSettings.copy(themeMode = if (isChecked) ThemeMode.DAY else ThemeMode.NIGHT)
+            )
             view.post {
                 Log.d("BluZ-Theme", "Recreating activity")
                 requireActivity().recreate()
@@ -809,12 +754,11 @@ class SettingsFragment : Fragment() {
         }
 
         val switchBatteryPercent = view.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.bzSwitchBatteryPercent)
-        switchBatteryPercent.isChecked = GO.showBatteryPercent
+        switchBatteryPercent.isChecked = appViewModel.state.value.appSettings.showBatteryPercent
         switchBatteryPercent.setOnCheckedChangeListener { _, isChecked ->
-            GO.showBatteryPercent = isChecked
-            val activity = activity as? MainActivity ?: return@setOnCheckedChangeListener
-            activity.appViewModel.updateAppSettings(
-                activity.appViewModel.state.value.appSettings.copy(showBatteryPercent = isChecked)
+            val currentSettings = appViewModel.state.value.appSettings
+            appViewModel.updateAppSettings(
+                currentSettings.copy(showBatteryPercent = isChecked)
             )
         }
     }
@@ -878,7 +822,7 @@ class SettingsFragment : Fragment() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
             filters = arrayOf(InputFilter.LengthFilter(17))
             setSingleLine(true)
-            setText(GO.LEMAC)
+            setText(appViewModel.state.value.appSettings.selectedDeviceAddress)
             setSelection(text.length)
         }
         val dialog = AlertDialog.Builder(context)
@@ -944,7 +888,8 @@ class SettingsFragment : Fragment() {
 
         scanJob = viewLifecycleOwner.lifecycleScope.launch {
             // BluetoothInterface.scanForDevices сам уже возвращает Job, но удобнее обернуть.
-            val innerJob = GO.BTT.scanForDevices(scanDurationMs,
+            val bluetooth = app.bluetoothInterface ?: return@launch
+            val innerJob = bluetooth.scanForDevices(scanDurationMs,
                 onFound = { mac ->
                     if (!isAdded) return@scanForDevices
                     addDeviceRow(listContainer, mac)
@@ -992,9 +937,11 @@ class SettingsFragment : Fragment() {
      *  BLE-связь приложение→прибор всегда через GATT-write. Если мы уже подключены к этому MAC,
      *  повторное нажатие шлёт команду мгновенно, без переподключения. */
     private fun pingDevice(mac: String) {
+        val bluetooth = app.bluetoothInterface ?: return
+        val selectedAddress = appViewModel.state.value.appSettings.selectedDeviceAddress
         // Быстрый путь: уже подключены к нужному прибору — просто шлём команду.
-        if (GO.BTT.connected && GO.LEMAC == mac) {
-            GO.BTT.sendCommand(6u)
+        if (bluetooth.connected && selectedAddress == mac) {
+            bluetooth.sendCommand(6u)
             Toast.makeText(requireContext(), getString(R.string.scan_toast_ping, mac), Toast.LENGTH_SHORT).show()
             return
         }
@@ -1003,26 +950,26 @@ class SettingsFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             // Меняем MAC — рвём текущее GATT-соединение (если есть) и автореконнект-таймер,
             // чтобы потом гарантированно подключиться к новому MAC.
-            GO.tmFull.stopTimer()
-            GO.BTT.destroyDevice()
-            GO.LEMAC = mac
+            app.stopBluetoothReconnectTimer()
+            bluetooth.destroyDevice()
+            app.setLegacyBluetoothAddress(mac)
             persistSelectedDeviceAddress(mac)
 
             // Ждём, пока StateFlow покинет состояние Connected (последствие destroyDevice).
             // Этот шаг исключает ложное срабатывание `first { Connected }` ниже от
             // предыдущего, ещё не разорванного соединения.
             kotlinx.coroutines.withTimeoutOrNull(2_000L) {
-                GO.BTT.status.first { it !is BleStatus.Connected }
+                bluetooth.status.first { it !is BleStatus.Connected }
             }
 
-            GO.BTT.initLeDevice()
-            GO.tmFull.startTimer()
+            bluetooth.initLeDevice()
+            app.startBluetoothReconnectTimer()
 
             val ok = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
-                GO.BTT.status.first { it is BleStatus.Connected }
+                bluetooth.status.first { it is BleStatus.Connected }
             }
             if (ok != null) {
-                GO.BTT.sendCommand(6u)
+                bluetooth.sendCommand(6u)
             } else if (isAdded) {
                 Toast.makeText(requireContext(), getString(R.string.scan_toast_connect_failed, mac), Toast.LENGTH_LONG).show()
             }
@@ -1030,22 +977,23 @@ class SettingsFragment : Fragment() {
     }
 
     private fun applySelectedMac(mac: String) {
-        val changed = !GO.LEMAC.equals(mac, ignoreCase = true)
+        val currentAddress = appViewModel.state.value.appSettings.selectedDeviceAddress
+        val changed = !currentAddress.equals(mac, ignoreCase = true)
         if (changed) {
-            GO.tmFull.stopTimer()
-            GO.BTT.destroyDevice()
+            app.stopBluetoothReconnectTimer()
+            app.bluetoothInterface?.destroyDevice()
         }
-        GO.LEMAC = mac
-        GO.textMACADR.setText(mac)
+        app.setLegacyBluetoothAddress(mac)
+        settingsViews.textMACADR.setText(mac)
         persistSelectedDeviceAddress(mac)
         Toast.makeText(requireContext(), getString(R.string.settings_toast_mac_saved, mac), Toast.LENGTH_SHORT).show()
-        GO.tmFull.startTimer()
+        app.startBluetoothReconnectTimer()
     }
 
     private fun persistSelectedDeviceAddress(mac: String) {
-        val activity = activity as? MainActivity ?: return
-        activity.appViewModel.updateAppSettings(
-            activity.appViewModel.state.value.appSettings.copy(selectedDeviceAddress = mac)
+        val currentSettings = appViewModel.state.value.appSettings
+        appViewModel.updateAppSettings(
+            currentSettings.copy(selectedDeviceAddress = mac)
         )
     }
 
@@ -1056,14 +1004,15 @@ class SettingsFragment : Fragment() {
      *
      * **UX:**
      *  - Заголовок «Калибровка АКБ»
-     *  - Текст «Напряжение: %.2f В» (текущее `GO.battLevel`)
+    *  - Текст с последним напряжением из measurement state
      *  - EditText с hint «введите измеренное», `DigitsKeyListener("0123456789.,")` — принимает оба разделителя
      *  - Диапазон 2.00..5.00 В; вне — Toast с ошибкой
      *
      * Не открывается если прибор не подключён.
      */
     private fun showBatteryCalibrationDialog() {
-        if (!GO.BTT.connected) {
+        val state = appViewModel.state.value
+        if (!state.connection.deviceReady || app.bluetoothInterface?.connected != true) {
             Toast.makeText(requireContext(), getString(R.string.msg_device_not_connected), Toast.LENGTH_SHORT).show()
             return
         }
@@ -1076,7 +1025,7 @@ class SettingsFragment : Fragment() {
         }
 
         val currentVoltageText = TextView(ctx).apply {
-            text = getString(R.string.batt_voltage, GO.battLevel)
+            text = getString(R.string.batt_voltage, state.measurements.batteryVoltage ?: 0f)
             textSize = 14f
             setTextColor(ContextCompat.getColor(ctx, R.color.bz_text))
         }
@@ -1110,15 +1059,11 @@ class SettingsFragment : Fragment() {
                     return@setPositiveButton
                 }
                 /* Передача напряжения в прибор (команда 7) */
-                val convVal = ByteBuffer.allocate(4).putFloat(value).array()
-                GO.BTT.sendBuffer[4] = convVal[0].toUByte()
-                GO.BTT.sendBuffer[5] = convVal[1].toUByte()
-                GO.BTT.sendBuffer[6] = convVal[2].toUByte()
-                GO.BTT.sendBuffer[7] = convVal[3].toUByte()
-                GO.BTT.sendCommand(7u)
-                GO.battLevel = value
-                GO.showStatistics()
-                Toast.makeText(ctx, getString(R.string.batt_sent, value), Toast.LENGTH_SHORT).show()
+                if (appViewModel.sendBatteryCalibration(value)) {
+                    Toast.makeText(ctx, getString(R.string.batt_sent, value), Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(ctx, getString(R.string.msg_device_not_connected), Toast.LENGTH_SHORT).show()
+                }
             }
             .setNegativeButton(R.string.action_cancel) { dialog, _ -> dialog.cancel() }
             .show()
@@ -1165,7 +1110,7 @@ class SettingsFragment : Fragment() {
      * режима показывается универсальный инструктаж ([showAutoCalibrationInstructionAndStart]).
      */
     private fun showAutoCalibrationModeDialog() {
-        if (!GO.BTT.connected) {
+        if (app.bluetoothInterface?.connected != true) {
             Toast.makeText(requireContext(), getString(R.string.msg_device_not_connected), Toast.LENGTH_SHORT).show()
             return
         }
@@ -1250,7 +1195,7 @@ class SettingsFragment : Fragment() {
 
     /** Standalone подбор только компаратора при текущих ВВ и полиноме. */
     private fun showStandaloneComparatorTuningDialog() {
-        if (!GO.BTT.connected) {
+        if (app.bluetoothInterface?.connected != true) {
             Toast.makeText(requireContext(), getString(R.string.msg_device_not_connected), Toast.LENGTH_SHORT).show()
             return
         }
@@ -1460,75 +1405,25 @@ class SettingsFragment : Fragment() {
 
     /**
      * Обработчик переключения стиля графика спектра (линия / гистограмма) в SeekBar-ах
-     * настройки цветов. Подменяет соответствующий цвет в `GO.Color*` и перерисовывает
+    * настройки цветов. Обновляет выбранный цвет в settings state и перерисовывает
      * превью через [drawExmple.exampRedraw].
      *
      * @param checkedId ID выбранного RadioButton (rbLine / rbHistogram).
      */
     private fun changeSpectrType(checkedId: Int) {
         noChange = false
-        if (GO.rbLineSpectr.isChecked) {
-            when (checkedId) {
-                rbLine.id -> {
-                    selA.setProgress(Color.alpha(GO.ColorLin), false)
-                    selR.setProgress(Color.red(GO.ColorLin), false)
-                    selG.setProgress(Color.green(GO.ColorLin), false)
-                    selB.setProgress(Color.blue(GO.ColorLin), false)
-                }
-                rbLg.id -> {
-                    selA.setProgress(Color.alpha(GO.ColorLog), false)
-                    selR.setProgress(Color.red(GO.ColorLog), false)
-                    selG.setProgress(Color.green(GO.ColorLog), false)
-                    selB.setProgress(Color.blue(GO.ColorLog), false)
-                }
-                rbFoneLin.id -> {
-                    selA.setProgress(Color.alpha(GO.ColorFone), false)
-                    selR.setProgress(Color.red(GO.ColorFone), false)
-                    selG.setProgress(Color.green(GO.ColorFone), false)
-                    selB.setProgress(Color.blue(GO.ColorFone), false)
-                }
-                rbFoneLg.id -> {
-                    selA.setProgress(Color.alpha(GO.ColorFoneLg), false)
-                    selR.setProgress(Color.red(GO.ColorFoneLg), false)
-                    selG.setProgress(Color.green(GO.ColorFoneLg), false)
-                    selB.setProgress(Color.blue(GO.ColorFoneLg), false)
-                }
-            }
-        } else if (GO.rbGistogramSpectr.isChecked) {
-            when (checkedId) {
-                rbLine.id -> {
-                    selA.setProgress(Color.alpha(GO.ColorLinGisto), false)
-                    selR.setProgress(Color.red(GO.ColorLinGisto), false)
-                    selG.setProgress(Color.green(GO.ColorLinGisto), false)
-                    selB.setProgress(Color.blue(GO.ColorLinGisto), false)
-                }
-                rbLg.id -> {
-                    selA.setProgress(Color.alpha(GO.ColorLogGisto), false)
-                    selR.setProgress(Color.red(GO.ColorLogGisto), false)
-                    selG.setProgress(Color.green(GO.ColorLogGisto), false)
-                    selB.setProgress(Color.blue(GO.ColorLogGisto), false)
-                }
-                rbFoneLin.id -> {
-                    selA.setProgress(Color.alpha(GO.ColorFoneGisto), false)
-                    selR.setProgress(Color.red(GO.ColorFoneGisto), false)
-                    selG.setProgress(Color.green(GO.ColorFoneGisto), false)
-                    selB.setProgress(Color.blue(GO.ColorFoneGisto), false)
-                }
-                rbFoneLg.id -> {
-                    selA.setProgress(Color.alpha(GO.ColorFoneLgGisto), false)
-                    selR.setProgress(Color.red(GO.ColorFoneLgGisto), false)
-                    selG.setProgress(Color.green(GO.ColorFoneLgGisto), false)
-                    selB.setProgress(Color.blue(GO.ColorFoneLgGisto), false)
-                }
-            }
+        selectedGraphColor()?.let { color ->
+            selA.setProgress(Color.alpha(color), false)
+            selR.setProgress(Color.red(color), false)
+            selG.setProgress(Color.green(color), false)
+            selB.setProgress(Color.blue(color), false)
         }
-        GO.drawExamp.exampRedraw()
+        app.settingsPreviewRenderer.exampRedraw()
         noChange = true
     }
 
     /**
-     * Обновляет все UI-элементы настроек (EditText, CheckBox, RadioButton) значениями
-     * из `GO.prop*` и `GO.HW*` полей.
+    * Обновляет app-настройки и аппаратные контролы значениями из ViewModel state.
      *
      * Вызывается:
      *  - В [onViewCreated] для начального заполнения
@@ -1536,83 +1431,79 @@ class SettingsFragment : Fragment() {
      * Также дёргает [globalObj.updateSpecSubtitle] — коэффициенты могли измениться.
      */
     fun reloadConfigParameters() {
-        GO.propButtonInit = false
-        if (GO.LEMAC.isNotEmpty()) {
-            GO.textMACADR.setText(GO.LEMAC)
+        val settings = appViewModel.state.value.appSettings
+        val graph = settings.graph
+        if (settings.selectedDeviceAddress.isNotEmpty()) {
+            settingsViews.textMACADR.setText(settings.selectedDeviceAddress)
         }
-        // Коэффициенты калибровки и разрешение могли измениться — обновляем subtitle на Spectrum tab.
-        GO.updateSpecSubtitle()
-        when (GO.saveTrackType) {
-            0 -> GO.rbKMLType.isChecked = true
-            1 -> GO.rbGPXType.isChecked = true
+        when (settings.trackExportFormat) {
+            TrackExportFormat.KML -> settingsViews.rbKMLType.isChecked = true
+            TrackExportFormat.GPX -> settingsViews.rbGPXType.isChecked = true
         }
-        when (GO.saveSpecterType) {
-            0 -> GO.rbSpctTypeBq.isChecked = true
-            1 -> GO.rbSpctTypeSPE.isChecked = true
+        when (settings.spectrumExportFormat) {
+            SpectrumExportFormat.BQMON -> settingsViews.rbSpctTypeBq.isChecked = true
+            SpectrumExportFormat.SPE -> settingsViews.rbSpctTypeSPE.isChecked = true
         }
-        when (GO.specterGraphType) {
-            0 -> GO.rbLineSpectr.isChecked = true
-            1 -> GO.rbGistogramSpectr.isChecked = true
+        when (graph.spectrumType) {
+            SpectrumGraphType.LINE -> settingsViews.rbLineSpectr.isChecked = true
+            SpectrumGraphType.HISTOGRAM -> settingsViews.rbGistogramSpectr.isChecked = true
         }
         reloadDeviceConfigParameters()
-        GO.editRejectChann.setText(GO.rejectChann.toString())
-        GO.editSMA.setText(GO.windowSMA.toString())
-        GO.cbFullScrn.isChecked = GO.fullScrn
-        GO.textAppLogLevel.setText(GO.appLogLevel.toString())
-        paddingTextLeft.setText(GO.paddingLeft.toString())
-        paddingTextRight.setText(GO.paddingRight.toString())
-        GO.textXZoom.setText(GO.xZoom.toString())
-        rgUnit.check(if (GO.isSievert) rbuSvh.id else rbuRh.id)
-        textDetectName.text = GO.curretnDetectorName
+        settingsViews.editRejectChann.setText(graph.rejectedChannels.toString())
+        settingsViews.editSMA.setText(graph.smoothingWindow.toString())
+        settingsViews.cbFullScrn.isChecked = settings.fullScreen
+        settingsViews.textAppLogLevel.setText(settings.applicationLogLevel.toString())
+        paddingTextLeft.setText(graph.paddingLeft.toString())
+        paddingTextRight.setText(graph.paddingRight.toString())
+        settingsViews.textXZoom.setText(graph.spectrumZoom.toString())
+        rgUnit.check(if (settings.doseUnitMode == DoseUnitMode.MICRO_SIEVERT) rbuSvh.id else rbuRh.id)
+        textDetectName.text = appViewModel.state.value.detector.available
+            .firstOrNull { it.id == settings.selectedDetectorId }
+            ?.name.orEmpty()
     }
 
     private fun reloadDeviceConfigParameters() {
-        GO.propButtonInit = false
-        when (GO.propSoundKvant) {
-            0 -> GO.rbClickNone.isChecked = true
-            1 -> GO.rbClick1.isChecked = true
-            2 -> GO.rbClick10.isChecked = true
-            else -> GO.rbClickNone.isChecked = true
+        val config = appViewModel.state.value.hardwareConfig.draft ?: return
+        val isSievert = appViewModel.state.value.appSettings.doseUnitMode == DoseUnitMode.MICRO_SIEVERT
+        when {
+            !config.soundFeedbackEnabled -> settingsViews.rbClickNone.isChecked = true
+            config.soundFeedbackEveryTenth -> settingsViews.rbClick10.isChecked = true
+            else -> settingsViews.rbClick1.isChecked = true
         }
-        when (GO.propLedKvant) {
-            0 -> GO.rbLedNone.isChecked = true
-            1 -> GO.rbLed1.isChecked = true
-            2 -> GO.rbLed10.isChecked = true
-            else -> GO.rbLedNone.isChecked = true
+        when {
+            !config.ledFeedbackEnabled -> settingsViews.rbLedNone.isChecked = true
+            config.ledFeedbackEveryTenth -> settingsViews.rbLed10.isChecked = true
+            else -> settingsViews.rbLed1.isChecked = true
         }
-        GO.cbSpectrometr.isChecked = GO.propAutoStartSpectrometr
-        Log.d("BluZ-BT", "spectrResolution: ${GO.spectrResolution}, HWspectrResolution: ${GO.HWspectrResolution}")
-        when (GO.spectrResolution) {
-            0 -> GO.rbResolution1024.isChecked = true
-            1 -> GO.rbResolution2048.isChecked = true
-            2 -> GO.rbResolution4096.isChecked = true
-            else -> GO.rbResolution1024.isChecked = true
+        settingsViews.cbSpectrometr.isChecked = config.autoStartSpectrometer
+        when (config.resolution) {
+            SpectrumResolution.CHANNELS_1024 -> settingsViews.rbResolution1024.isChecked = true
+            SpectrumResolution.CHANNELS_2048 -> settingsViews.rbResolution2048.isChecked = true
+            SpectrumResolution.CHANNELS_4096 -> settingsViews.rbResolution4096.isChecked = true
         }
 
-        GO.editLevel1.setText(levelToText(GO.propLevel1, GO.isSievert))
-        GO.editLevel2.setText(levelToText(GO.propLevel2, GO.isSievert))
-        GO.editLevel3.setText(levelToText(GO.propLevel3, GO.isSievert))
+        settingsViews.editLevel1.setText(levelToText(config.level1, isSievert))
+        settingsViews.editLevel2.setText(levelToText(config.level2, isSievert))
+        settingsViews.editLevel3.setText(levelToText(config.level3, isSievert))
         updateLevelUnitLabels()
-        GO.cbSoundLevel1.isChecked = GO.propSoundLevel1
-        GO.cbSoundLevel2.isChecked = GO.propSoundLevel2
-        GO.cbSoundLevel3.isChecked = GO.propSoundLevel3
-        GO.cbVibroLevel1.isChecked = GO.propVibroLevel1
-        GO.cbVibroLevel2.isChecked = GO.propVibroLevel2
-        GO.cbVibroLevel3.isChecked = GO.propVibroLevel3
-        val df = DecimalFormat(GO.acuricyPatern, DecimalFormatSymbols(Locale.US))
-        val hardwareDraft = (activity as? MainActivity)?.appViewModel?.state?.value?.hardwareConfig?.draft
-        GO.editPolinomA.setText(df.format(hardwareDraft?.calCoefficientA ?: GO.propCoef4096A))
-        GO.editPolinomB.setText(df.format(hardwareDraft?.calCoefficientB ?: GO.propCoef4096B))
-        GO.editPolinomC.setText(df.format(hardwareDraft?.calCoefficientC ?: GO.propCoef4096C))
-        GO.editPolinomD.setText(df.format(hardwareDraft?.calCoefficientD ?: GO.propCoef4096D))
-        GO.editPolinomE.setText(df.format(hardwareDraft?.calCoefficientE ?: GO.propCoef4096E))
-        GO.editCPS2Rh.setText(GO.propCPS2UR.toString())
-        GO.editHVoltage.setText(GO.propHVoltage.toString())
-        GO.editHVTempCoef.setText(GO.propHVTempCoef.toString())
-        GO.editComparator.setText(GO.propComparator.toString())
-        GO.propButtonInit = true
-        GO.aqureEdit.setText(GO.aqureValue.toString())
-        GO.sampleTimeEdit.setText(GO.sampleTime.toString())
+        settingsViews.cbSoundLevel1.isChecked = config.soundLevel1
+        settingsViews.cbSoundLevel2.isChecked = config.soundLevel2
+        settingsViews.cbSoundLevel3.isChecked = config.soundLevel3
+        settingsViews.cbVibroLevel1.isChecked = config.vibrationLevel1
+        settingsViews.cbVibroLevel2.isChecked = config.vibrationLevel2
+        settingsViews.cbVibroLevel3.isChecked = config.vibrationLevel3
+        val df = DecimalFormat("###0.##################", DecimalFormatSymbols(Locale.US))
+        settingsViews.editPolinomA.setText(df.format(config.calCoefficientA))
+        settingsViews.editPolinomB.setText(df.format(config.calCoefficientB))
+        settingsViews.editPolinomC.setText(df.format(config.calCoefficientC))
+        settingsViews.editPolinomD.setText(df.format(config.calCoefficientD))
+        settingsViews.editPolinomE.setText(df.format(config.calCoefficientE))
+        settingsViews.editCPS2Rh.setText(config.cpsToMicroRoentgenPerHour.toString())
+        settingsViews.editHVoltage.setText(config.highVoltage.toString())
+        settingsViews.editHVTempCoef.setText(config.highVoltageTemperatureCoefficient.toString())
+        settingsViews.editComparator.setText(config.comparator.toString())
+        settingsViews.aqureEdit.setText(config.acquireValue.toString())
+        settingsViews.sampleTimeEdit.setText(config.sampleTime.toString())
     }
 
     /** Порог из прибора (целые мкР/ч) → текст поля: мкР/ч целым или мкЗв/ч с двумя знаками (1 мкЗв/ч = 100 мкР/ч). */
@@ -1626,21 +1517,37 @@ class SettingsFragment : Fragment() {
     }
 
     private fun updateLevelUnitLabels() {
-        val label = getString(if (GO.isSievert) R.string.setup_unit_usvh else R.string.setup_unit_urh)
+        val isSievert = appViewModel.state.value.appSettings.doseUnitMode == DoseUnitMode.MICRO_SIEVERT
+        val label = getString(if (isSievert) R.string.setup_unit_usvh else R.string.setup_unit_urh)
         tvLevelUnits.forEach { it.text = label }
         // Прибор хранит целые мкР/ч: десятичная точка нужна только в мкЗв/ч
-        val inputType = if (GO.isSievert)InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-                        else InputType.TYPE_CLASS_NUMBER
-        listOf(GO.editLevel1, GO.editLevel2, GO.editLevel3).forEach { it.inputType = inputType }
+        val inputType = if (isSievert) InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        else InputType.TYPE_CLASS_NUMBER
+        view?.let { root ->
+            listOf(R.id.editLevel1, R.id.editLevel2, R.id.editLevel3)
+                .map { root.findViewById<EditText>(it) }
+                .forEach { it.inputType = inputType }
+        }
     }
 
     /** Смена единиц: введённый текст порогов разбирается в старых единицах (до записи в unitsMess) и показывается в новых. */
     private fun switchLevelUnits(newUnits: Int) {
-        if (newUnits == GO.unitsMess) return
-        val edits = listOf(GO.editLevel1, GO.editLevel2, GO.editLevel3)
-        val levels = edits.map { textToLevel(it.text.toString(), GO.isSievert) }
-        GO.unitsMess = newUnits
-        edits.forEachIndexed { i, e -> e.setText(levelToText(levels[i], GO.isSievert)) }
+        val currentSettings = appViewModel.state.value.appSettings
+        val oldMode = currentSettings.doseUnitMode
+        val newMode = if (newUnits == 1) DoseUnitMode.MICRO_SIEVERT else DoseUnitMode.MICRO_ROENTGEN
+        if (newMode == oldMode) return
+        val edits = view?.let { root ->
+            listOf(R.id.editLevel1, R.id.editLevel2, R.id.editLevel3)
+                .map { root.findViewById<EditText>(it) }
+        } ?: return
+        val wasSievert = oldMode == DoseUnitMode.MICRO_SIEVERT
+        val isSievert = newMode == DoseUnitMode.MICRO_SIEVERT
+        val levels = edits.map { textToLevel(it.text.toString(), wasSievert) }
+        appViewModel.updateAppSettings(
+            currentSettings.copy(doseUnitMode = newMode),
+            persist = false,
+        )
+        edits.forEachIndexed { index, edit -> edit.setText(levelToText(levels[index], isSievert)) }
         updateLevelUnitLabels()
     }
 
@@ -1675,25 +1582,18 @@ class SettingsFragment : Fragment() {
                 if (chiVector.size != 1024) {
                     Toast.makeText(requireContext(), getString(R.string.setup_toast_chi_illegal, chiVector.size), Toast.LENGTH_LONG).show()
                 } else {
-                    lifecycleScope.launch(Dispatchers.IO) {
-                        try {
-                            val buffBlob = ByteBuffer.allocate(chiVector.size * 8).order(ByteOrder.LITTLE_ENDIAN)
-                            chiVector.forEach { buffBlob.putDouble(it) }
-                            val chiBlob = buffBlob.array()
-                            val rowsAffect = GO.dao.editDetectorCHI(GO.currentDetector, chiBlob)
-                            if (rowsAffect == 1) {
-                                DoseCalculator.chiVectorOrg = chiVector
-                                kotlinx.coroutines.withContext(Dispatchers.Main) {
-                                    Toast.makeText(requireContext(), getString(R.string.setup_toast_chi_saved), Toast.LENGTH_SHORT).show()
-                                }
+                    val detectorId = appViewModel.state.value.appSettings.selectedDetectorId
+                    if (detectorId == null) {
+                        Toast.makeText(requireContext(), getString(R.string.setup_toast_chi_update_error), Toast.LENGTH_LONG).show()
+                    } else {
+                        appViewModel.updateDetectorChi(detectorId, chiVector) { saved ->
+                            if (!isAdded) return@updateDetectorChi
+                            val message = if (saved) {
+                                getString(R.string.setup_toast_chi_saved)
                             } else {
-                                Toast.makeText(requireContext(), getString(R.string.setup_toast_chi_update_error), Toast.LENGTH_LONG).show()
+                                getString(R.string.setup_toast_chi_update_error)
                             }
-                        } catch (e: Exception) {
-                            kotlinx.coroutines.withContext(Dispatchers.Main) {
-                                Log.e("BluZ-BT", "Error: ${e.message}", e)
-                                Toast.makeText(requireContext(), getString(R.string.setup_toast_chi_save_error, e.localizedMessage), Toast.LENGTH_LONG).show()
-                            }
+                            Toast.makeText(requireContext(), message, if (saved) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
                         }
                     }
                 }

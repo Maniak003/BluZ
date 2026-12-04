@@ -885,68 +885,121 @@ class BluetoothInterface {
     @Synchronized
     fun sendCommand(cmd: UByte) = sendPacket(cmd, sendBuffer)
 
+    @OptIn(ExperimentalUnsignedTypes::class)
+    @Synchronized
+    fun sendBatteryCalibration(voltage: Float) {
+        val bytes = ByteBuffer.allocate(4).putFloat(voltage).array()
+        for (index in bytes.indices) sendBuffer[4 + index] = bytes[index].toUByte()
+        sendCommand(7u)
+    }
+
     /**
      * Заполняет `sendBuffer` из текущих `GO.prop*` и шлёт `cmd_setup` (0u).
      * Раскладка соответствует прошивке (`bluz_app.c`, cmd_setup).
      */
+    @OptIn(ExperimentalUnsignedTypes::class)
     @Synchronized
-    fun sendConfig() {
+    fun sendConfig() = sendConfig(legacyHardwareConfig())
+
+    @OptIn(ExperimentalUnsignedTypes::class)
+    @Synchronized
+    fun sendConfig(config: HardwareConfigValues) {
         val buf = sendBuffer
         fun put(offset: Int, bytes: ByteArray) { for (i in bytes.indices) buf[offset + i] = bytes[i].toUByte() }
         fun putInt(offset: Int, v: Int) = put(offset, ByteBuffer.allocate(4).putInt(v).array())
         fun putFloat(offset: Int, v: Float) = put(offset, ByteBuffer.allocate(4).putFloat(v).array())
+        fun putUShort(offset: Int, value: Int) {
+            val safeValue = value.coerceIn(0, 65535)
+            buf[offset] = (safeValue and 255).toUByte()
+            buf[offset + 1] = ((safeValue shr 8) and 255).toUByte()
+        }
 
-        putInt(4, GO.propLevel1)
-        putInt(8, GO.propLevel2)
-        putInt(12, GO.propLevel3)
-        putFloat(16, GO.propCPS2UR)
+        putInt(4, config.level1)
+        putInt(8, config.level2)
+        putInt(12, config.level3)
+        putFloat(16, config.cpsToMicroRoentgenPerHour)
 
-        var bits: UByte = 0u
-        if (GO.propLedKvant != 0) bits = 1u
-        if (GO.propSoundKvant != 0) bits = bits or 0b00000010u
-        if (GO.propSoundLevel1) bits = bits or 0b00000100u
-        if (GO.propSoundLevel2) bits = bits or 0b00001000u
-        if (GO.propSoundLevel3) bits = bits or 0b00010000u
-        if (GO.propVibroLevel1) bits = bits or 0b00100000u
-        if (GO.propVibroLevel2) bits = bits or 0b01000000u
-        if (GO.propVibroLevel3) bits = bits or 0b10000000u
-        buf[20] = bits
+        var bits = 0
+        if (config.ledFeedbackEnabled) bits = bits or 0b00000001
+        if (config.soundFeedbackEnabled) bits = bits or 0b00000010
+        if (config.soundLevel1) bits = bits or 0b00000100
+        if (config.soundLevel2) bits = bits or 0b00001000
+        if (config.soundLevel3) bits = bits or 0b00010000
+        if (config.vibrationLevel1) bits = bits or 0b00100000
+        if (config.vibrationLevel2) bits = bits or 0b01000000
+        if (config.vibrationLevel3) bits = bits or 0b10000000
+        buf[20] = bits.toUByte()
 
-        putFloat(43, GO.propCoef4096D)
-        putFloat(47, GO.propCoef4096E)
-        putFloat(51, GO.propCoef4096A)
-        putFloat(55, GO.propCoef4096B)
-        putFloat(59, GO.propCoef4096C)
+        putFloat(43, config.calCoefficientD)
+        putFloat(47, config.calCoefficientE)
+        putFloat(51, config.calCoefficientA)
+        putFloat(55, config.calCoefficientB)
+        putFloat(59, config.calCoefficientC)
 
-        // uint16 LE; .toShort() допускает значения >32767
-        val aqure = GO.aqureValue.toShort().toInt()
-        buf[63] = (aqure and 255).toUByte()
-        buf[64] = ((aqure shr 8) and 255).toUByte()
+        putUShort(63, config.acquireValue)
 
-        buf[33] = (GO.propHVoltage and 255u).toUByte()
-        buf[34] = ((GO.propHVoltage.toUInt() shr 8) and 255u).toUByte()
-        buf[35] = (GO.propComparator and 255u).toUByte()
-        buf[36] = ((GO.propComparator.toUInt() shr 8) and 255u).toUByte()
-        buf[37] = GO.spectrResolution.toUByte()
+        putUShort(33, config.highVoltage)
+        putUShort(35, config.comparator)
+        buf[37] = when (config.resolution) {
+            SpectrumResolution.CHANNELS_1024 -> 0u
+            SpectrumResolution.CHANNELS_2048 -> 1u
+            SpectrumResolution.CHANNELS_4096 -> 2u
+        }
 
-        var b38: UByte = if (GO.propAutoStartSpectrometr) 1u else 0u
-        b38 = b38 or ((GO.sampleTime.toUInt() and 7u) shl 1).toUByte()
-        if (GO.propSoundKvant == 2) b38 = b38 or 16u
-        if (GO.propLedKvant == 2) b38 = b38 or 32u
-        buf[38] = b38
+        var b38 = if (config.autoStartSpectrometer) 1 else 0
+        b38 = b38 or ((config.sampleTime.coerceIn(0, 7) and 7) shl 1)
+        if (config.soundFeedbackEveryTenth) b38 = b38 or 16
+        if (config.ledFeedbackEveryTenth) b38 = b38 or 32
+        buf[38] = b38.toUByte()
 
         // Температурная коррекция ВВ, int16 LE, 0.001 кода DAC на °C, 0 - выключена
-        buf[65] = (GO.propHVTempCoef and 255).toUByte()
-        buf[66] = ((GO.propHVTempCoef shr 8) and 255).toUByte()
+        val temperatureCoefficient = config.highVoltageTemperatureCoefficient.coerceIn(-32768, 32767)
+        buf[65] = (temperatureCoefficient and 255).toUByte()
+        buf[66] = ((temperatureCoefficient shr 8) and 255).toUByte()
 
         sendPacket(0u, buf)
     }
 
+    private fun legacyHardwareConfig(): HardwareConfigValues = HardwareConfigValues(
+        soundFeedbackEnabled = GO.propSoundKvant != 0,
+        soundFeedbackEveryTenth = GO.propSoundKvant == 2,
+        ledFeedbackEnabled = GO.propLedKvant != 0,
+        ledFeedbackEveryTenth = GO.propLedKvant == 2,
+        level1 = GO.propLevel1,
+        level2 = GO.propLevel2,
+        level3 = GO.propLevel3,
+        soundLevel1 = GO.propSoundLevel1,
+        soundLevel2 = GO.propSoundLevel2,
+        soundLevel3 = GO.propSoundLevel3,
+        vibrationLevel1 = GO.propVibroLevel1,
+        vibrationLevel2 = GO.propVibroLevel2,
+        vibrationLevel3 = GO.propVibroLevel3,
+        autoStartSpectrometer = GO.propAutoStartSpectrometr,
+        cpsToMicroRoentgenPerHour = GO.propCPS2UR,
+        highVoltage = GO.propHVoltage.toInt(),
+        highVoltageTemperatureCoefficient = GO.propHVTempCoef,
+        comparator = GO.propComparator.toInt(),
+        calCoefficientA = GO.propCoef4096A,
+        calCoefficientB = GO.propCoef4096B,
+        calCoefficientC = GO.propCoef4096C,
+        calCoefficientD = GO.propCoef4096D,
+        calCoefficientE = GO.propCoef4096E,
+        resolution = when (GO.spectrResolution) {
+            1 -> SpectrumResolution.CHANNELS_2048
+            2 -> SpectrumResolution.CHANNELS_4096
+            else -> SpectrumResolution.CHANNELS_1024
+        },
+        acquireValue = GO.aqureValue,
+        sampleTime = GO.sampleTime,
+    )
+
     /** Sends the full configuration and reports exactly one subsequent complete frame or a timeout. */
+    @OptIn(ExperimentalUnsignedTypes::class)
     fun sendConfig(
         timeoutMs: Long = CONFIG_WRITE_CONFIRM_TIMEOUT_MS,
         onResponse: () -> Unit,
-        onFailure: () -> Unit
+        onFailure: () -> Unit,
+        config: HardwareConfigValues? = null,
     ): ConfigWriteRequest {
         if (!connected) {
             callbackHandler.post { onFailure() }
@@ -971,7 +1024,7 @@ class BluetoothInterface {
         }
 
         try {
-            sendConfig()
+            sendConfig(config ?: legacyHardwareConfig())
             // Очередь GATT может задержать отправку: чужой кадр после этой метки может быть принят за ответ.
             markConfigWriteSent(pending, timeoutMs)
         } catch (error: Exception) {

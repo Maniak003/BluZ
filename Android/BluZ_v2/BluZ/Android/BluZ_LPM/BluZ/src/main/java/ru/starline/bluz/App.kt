@@ -50,11 +50,31 @@ class App : Application() {
         private set
     lateinit var logRenderer: drawLogs
         private set
+    lateinit var settingsPreviewRenderer: drawExmple
+        private set
     var bluetoothInterface: BluetoothInterface? = null
         private set
 
     fun attachBluetoothInterface(bluetooth: BluetoothInterface) {
         bluetoothInterface = bluetooth
+    }
+
+    fun stopBluetoothReconnectTimer() = GO.tmFull.stopTimer()
+
+    fun startBluetoothReconnectTimer() = GO.tmFull.startTimer()
+
+    fun setLegacyBluetoothAddress(address: String) {
+        GO.LEMAC = address
+    }
+
+    fun applySettingsPreviewColor(layer: Int, histogram: Boolean, color: Int) {
+        when (layer) {
+            0 -> if (histogram) GO.ColorLinGisto = color else GO.ColorLin = color
+            1 -> if (histogram) GO.ColorLogGisto = color else GO.ColorLog = color
+            2 -> if (histogram) GO.ColorFoneGisto = color else GO.ColorFone = color
+            else -> if (histogram) GO.ColorFoneLgGisto = color else GO.ColorFoneLg = color
+        }
+        settingsPreviewRenderer.exampRedraw()
     }
 
     override fun onCreate() {
@@ -91,7 +111,8 @@ class App : Application() {
             historyTimeSecondsProvider = { GO.historyTime },
         )
         GO.drawHistoryCURSOR = historyCursorRenderer
-        GO.drawExamp = drawExmple()
+        settingsPreviewRenderer = drawExmple()
+        GO.drawExamp = settingsPreviewRenderer
         spectrumRenderer.onSpectrogramUpdated = {
             if (spectrogramRenderer.isInitialized) spectrogramRenderer.redraw()
         }
