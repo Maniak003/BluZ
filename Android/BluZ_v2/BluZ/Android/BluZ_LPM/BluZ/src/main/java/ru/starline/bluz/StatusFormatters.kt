@@ -49,3 +49,45 @@ object ClockDisplayFormatter {
         }
     }
 }
+
+object DoseDisplayFormatter {
+    fun formatMicroRoentgenPerHour(
+        context: Context,
+        value: Float,
+        useSievert: Boolean,
+    ): Pair<String, String> {
+        var displayValue = if (useSievert) value * 0.01f else value
+        val units = if (useSievert) {
+            listOf(
+                context.getString(R.string.setup_unit_usvh),
+                context.getString(R.string.unit_msvh),
+                context.getString(R.string.unit_svh),
+            )
+        } else {
+            listOf(
+                context.getString(R.string.setup_unit_urh),
+                context.getString(R.string.unit_mrh),
+                context.getString(R.string.unit_rh),
+            )
+        }
+        val format = when {
+            displayValue >= 1_000_000f -> {
+                displayValue /= 1_000_000f
+                "%.3f"
+            }
+            displayValue >= 1_000f -> {
+                displayValue /= 1_000f
+                "%.3f"
+            }
+            useSievert -> "%.3f"
+            else -> "%.2f"
+        }
+        val microUnitValue = value * if (useSievert) 0.01f else 1f
+        val unitIndex = when {
+            microUnitValue >= 1_000_000f -> 2
+            microUnitValue >= 1_000f -> 1
+            else -> 0
+        }
+        return format.format(displayValue) to units[unitIndex]
+    }
+}

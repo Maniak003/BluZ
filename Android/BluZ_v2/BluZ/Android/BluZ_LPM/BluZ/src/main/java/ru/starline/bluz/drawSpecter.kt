@@ -13,6 +13,7 @@ import android.widget.TextView
 import androidx.annotation.RequiresApi
 import androidx.appcompat.widget.TooltipCompat
 import androidx.collection.emptyLongSet
+import androidx.core.content.ContextCompat
 import androidx.core.text.HtmlCompat
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.internal.synchronized
@@ -22,26 +23,26 @@ import java.lang.Math.round
 import java.lang.Math.sqrt
 import java.util.Locale
 import kotlin.math.ln
+import kotlin.math.pow
 import androidx.core.graphics.createBitmap
 
 
 /**
  * Отрисовка живого спектра излучения через [Canvas]/[Bitmap].
  *
- * Один экземпляр живёт в `App.onCreate` (`GO.drawSPECTER`) — переживает пересоздание Activity
+ * Один экземпляр живёт в `App.onCreate` (`App.spectrumRenderer`) — переживает пересоздание Activity
  * при повороте экрана, чтобы не терять накопленный спектр [spectrData] (4096 значений).
  *
  * **Цикл отрисовки** ([redrawSpecter]):
  *  0. Коррекция DNL ([DnlCorrector]) если [flagDNL] — применяется первой
- *  1. SMA-фильтр (окно `GO.windowSMA`) если [flagSMA]
+ *  1. SMA-фильтр с окном из `AppUiState.appSettings.graph`
  *  2. Медианный фильтр (3 точки) если [flagMEDIAN]
- *  3. Энергокомпенсация MLEM (через [DoseCalculator.calculateH10DoseSafe]) → `GO.compMED`,
+ *  3. Энергокомпенсация MLEM (через [DoseCalculator.calculateH10DoseSafe]),
  *     если [flagMLEM] и есть калибровка
  *  4. Поиск максимума → коэффициенты [koefLin] / [koefLog]
  *  5. Цикл по каналам → `canvas.drawLine` (style=line) или `drawLine` сверху-вниз (histogram)
  *
- * **Реинициализация bitmap** ([init]) — `if (GO.drawObjectInit || !specBitmap.isInitialized)`.
- * Флаг `GO.drawObjectInit` ставится в true фрагментом перед первым redraw (после layout).
+ * **Реинициализация bitmap** ([init]) выполняется при смене размеров изображения.
  *
  * @see drawHistory — то же, но для накопленного исторического спектра
  * @see drawCursor — overlay поверх специтра (вертикальная линия, информация об изотопе)
@@ -60,6 +61,9 @@ class drawSpecter {
     val colsSGramm = sGrammBuffer[0].size
     var sGrammIndex: Int = 0
     public var mlemBuffer = DoubleArray(4096)
+    private var updatingDnlCheckBox = false
+    var onSpectrogramUpdated: (() -> Unit)? = null
+    var onCompMedCalculated: ((Float) -> Unit)? = null
     public var oldSpecter = DoubleArray(4096)
     public var deltaSpectr = DoubleArray(4096)
     public var firstCompare = true
@@ -72,6 +76,7 @@ class drawSpecter {
     public var flagMARKER: Boolean = false
     public var spectrogramActive: Boolean = false
     public var ResolutionSpectr: Int = 1024;
+    private var lastViewModelSpectrumChannels: Int? = null
     public var koefLog: Double = 1.0
     public var koefLin: Double = 1.0
     public var xSize: Double = 1.0                          // Размер для одного канала.
@@ -79,33 +84,52 @@ class drawSpecter {
     private var indexMF: Int = 0
     private val dnlCorrector = DnlCorrector()
     public var cbDnl: CheckBox? = null
+    private var renderState: AppUiState? = null
+
+    fun setSpectrumSnapshot(snapshot: SpectrumSnapshot) {
+        require(snapshot.channels in setOf(1024, 2048, 4096))
+        val resolutionChanged = lastViewModelSpectrumChannels != snapshot.channels
+        val values = snapshot.counts.toDoubleArray()
+        require(values.size == snapshot.channels)
+        spectrData.fill(0.0)
+        values.copyInto(spectrData)
+        ResolutionSpectr = snapshot.channels
+        if (resolutionChanged) {
+            firstCompare = true
+            dnlCorrector.reset()
+        }
+        lastViewModelSpectrumChannels = snapshot.channels
+    }
+
+    fun setRenderState(state: AppUiState) {
+        state.liveSpectrum?.let(::setSpectrumSnapshot)
+        renderState = state
+    }
 
     /** DNL определён только для 4096 каналов: при 1024/2048 прибор суммирует соседние каналы. */
-    fun applyDnlEnabled() {
+    fun applyDnlEnabled(dnlEnabled: Boolean) {
         val box = cbDnl ?: return
         box.isEnabled = ResolutionSpectr == 4096
         box.alpha = if (box.isEnabled) 1f else 0.35f
-        /* Галочку не показываем, пока DNL не может работать; сам флаг сохраняется. */
-        val guard = GO.propButtonInit
-        GO.propButtonInit = false
-        box.isChecked = flagDNL && box.isEnabled
-        GO.propButtonInit = guard
+        updatingDnlCheckBox = true
+        box.isChecked = dnlEnabled && box.isEnabled
+        updatingDnlCheckBox = false
         TooltipCompat.setTooltipText(box, box.context.getString(R.string.hintDnl4096))
     }
 
     /**
      * Создаёт (или пересоздаёт) [specBitmap] и [specCanvas] под текущие размеры [imgView].
      *
-     * Пересоздание срабатывает если `GO.drawObjectInit == true` (фрагмент ставит флаг при
-     * повороте) или если bitmap ещё не создан. Если `imgView.width / height == 0` (layout
+    * Пересоздание срабатывает по запросу фрагмента, при изменении размеров или если bitmap ещё
+    * не создан. Если `imgView.width / height == 0` (layout
      * ещё не отработал) — просто логирует ошибку и выходит.
      */
-    fun init() {
+    fun init(forceRecreate: Boolean = false) {
         if (! this::imgView.isInitialized) {
             Log.e("BluZ-BT", "imgView not init.")
             return
         }
-        if (GO.drawObjectInit or !this::specBitmap.isInitialized) {
+        if (forceRecreate || !this::specBitmap.isInitialized || imgView.width != HSize || imgView.height != VSize) {
             HSize = imgView.width
             VSize = imgView.height
             if ((HSize == 0) or (VSize == 0)) {
@@ -114,7 +138,6 @@ class drawSpecter {
                 /* Подготавливаем bitmap для рисования */
                 specBitmap = createBitmap(HSize, VSize)
                 specCanvas = Canvas(specBitmap)
-                GO.drawObjectInit = false
             }
         } else {
             imgView.setImageBitmap(specBitmap)
@@ -126,37 +149,47 @@ class drawSpecter {
 
     /**
      * Полный цикл отрисовки спектра в [specCanvas]:
-     *  1. Применение SMA-фильтра ([flagSMA]) с окном `GO.windowSMA`
+     *  1. Применение SMA-фильтра с параметрами из [AppUiState]
      *  2. Медианного фильтра ([flagMEDIAN]) — 3-точечного
-     *  3. MLEM-компенсации ([flagMLEM]) — расчёт `GO.compMED` через [DoseCalculator.calculateH10DoseSafe]
-     *  4. Масштабирование по X ([xSize]) с учётом [GO.xZoom]
+     *  3. MLEM-компенсации ([flagMLEM]) через [DoseCalculator.calculateH10DoseSafe]
+     *  4. Масштабирование по X ([xSize]) с учётом настроек из [AppUiState]
      *  5. Цикл по каналам с двумя `drawLine` — линейная (lin) и логарифмическая (log) шкала
-     *  6. Для каждого канала индекс смещается на `GO.xPosition` (pan)
+     *  6. Для каждого канала индекс смещается по horizontalOffset из [AppUiState]
      *
-     * @param spType Тип спектра (0=1024, 1=2048, 2=4096) — не используется напрямую, но
-     *  логируется для отладки. Реальное разрешение — [ResolutionSpectr].
-     * @param offSetX Резерв на будущее, не используется в текущей реализации.
      */
     @RequiresApi(Build.VERSION_CODES.Q)
     @OptIn(ExperimentalUnsignedTypes::class)
-    fun redrawSpecter(spType: Int) {
+    fun redrawSpecter() {
         if (!this::specBitmap.isInitialized) {
             Log.w("BluZ-BT", "specBitmap not initialized, call init() first")
             return
         }
-        //Log.d("BluZ-BT", "Type: $spType HSize: $HSize VSize: $VSize, Res: $ResolutionSpectr")
+        val state = renderState ?: return
+        val hardwareConfig = state.hardwareConfig.activeConfig?.values
+            ?: state.hardwareConfig.latestObserved?.values
+        val graphSettings = state.appSettings.graph
+        val displayState = state.spectrumDisplay
+        val smoothingWindow = graphSettings.smoothingWindow.coerceIn(1, ResolutionSpectr)
+        val rejectedChannels = graphSettings.rejectedChannels.coerceAtLeast(0)
+        val zoom = graphSettings.spectrumZoom.takeIf { it > 0f } ?: 1f
+        val horizontalOffset = displayState.horizontalOffset.coerceAtLeast(0f)
+        val graphType = if (graphSettings.spectrumType == SpectrumGraphType.LINE) 0 else 1
+        val colors = graphSettings.colors
+        val context = imgView.context
+        val colorLinear = colors.spectrumLineLinear ?: ContextCompat.getColor(context, R.color.specterColorLin)
+        val colorLog = colors.spectrumLineLogarithmic ?: ContextCompat.getColor(context, R.color.specterColorLog)
+        val colorHistogramLinear = colors.spectrumBarLinear ?: ContextCompat.getColor(context, R.color.specterColorLinGisto)
+        val colorHistogramLog = colors.spectrumBarLogarithmic ?: ContextCompat.getColor(context, R.color.specterColorLogGisto)
+        val colorBackgroundLinear = colors.spectrumLineBackgroundLinear ?: ContextCompat.getColor(context, R.color.specterColorFone)
+        val colorBackgroundLog = colors.spectrumLineBackgroundLogarithmic ?: ContextCompat.getColor(context, R.color.specterColorFoneLg)
+        val colorHistogramBackgroundLinear = colors.spectrumBarBackgroundLinear ?: ContextCompat.getColor(context, R.color.specterColorFoneGisto)
+        val colorHistogramBackgroundLog = colors.spectrumBarBackgroundLogarithmic ?: ContextCompat.getColor(context, R.color.specterColorFoneLgGisto)
         Log.i("BluZ-BT", "Draw specter.")
         val paintMarker = Paint()
-        val hasCoef = GO.propCPS2UR > 0f
-        val doze: Float
-        if (hasCoef) {
-            doze = DoseRateCalculator.cpsToMicroRoentgenPerHour(
-                GO.pulsePerSec.toFloat(),
-                GO.propCPS2UR,
-            )
-        } else {
-            doze = GO.pulsePerSec.toFloat()
-        }
+        val hasCoef = (hardwareConfig?.cpsToMicroRoentgenPerHour ?: 0f) > 0f
+        val doze = state.dose.currentRateMicroRoentgenPerHour
+            ?: state.measurements.cp1s?.toFloat()
+            ?: 0f
         /*
          *  Подготовка массива для отрисовки данных
          *  Функии фильтрации
@@ -167,9 +200,9 @@ class drawSpecter {
             MF[idx] = 0.0
         }
         indexMF = 0
-        applyDnlEnabled()
+        applyDnlEnabled(displayState.dnlEnabled)
         /* DNL работает только с полным 4096-канальным спектром */
-        val source = if (flagDNL && ResolutionSpectr == 4096) {
+        val source = if (displayState.dnlEnabled && ResolutionSpectr == 4096) {
             dnlCorrector.apply(spectrData)
         } else {
             dnlCorrector.reset()    // копия спектра устарела, пока коррекция не применялась
@@ -195,18 +228,17 @@ class drawSpecter {
         }
 
 
-        for (ttt: Int in 0 until ResolutionSpectr - GO.windowSMA) {
-            if (ttt > GO.rejectChann) {
+        for (ttt: Int in 0 until ResolutionSpectr - smoothingWindow) {
+            if (ttt > rejectedChannels) {
                 /* SMA фильтр */
-                if (flagSMA) {
+                if (displayState.smaEnabled) {
                     /* SMA */
                     tmpSM = 0.0
-                    for (k in 0 until GO.windowSMA) {
+                    for (k in 0 until smoothingWindow) {
                         tmpSM += source[ttt + k]
                     }
-                    tmpSpecterData[ttt] = tmpSM / GO.windowSMA
+                    tmpSpecterData[ttt] = tmpSM / smoothingWindow
                 } else {
-                    /* Без преобразования */
                     tmpSpecterData[ttt] = source[ttt]
                 }
                 /* Медианный фильтр */
@@ -226,7 +258,7 @@ class drawSpecter {
                     deltaSpectr[ttt] = source[ttt] - oldSpecter[ttt]
                     oldSpecter[ttt] = source[ttt]
                     /* Запись спектрограммы */
-                    if (GO.drawSGinit) {
+                    if (onSpectrogramUpdated != null) {
                         summChan += deltaSpectr[ttt]
                         if (ttt % convert1024 == 0) {
                             sGrammBuffer[sGrammIndex][ttt / convert1024] = summChan
@@ -247,21 +279,19 @@ class drawSpecter {
             if (sGrammIndex >= rowsSGramm) {
                 sGrammIndex = 0
             }
-            if (GO.drawSGinit) {
-                GO.drawSG.redraw()
-            }
+            onSpectrogramUpdated?.invoke()
         }
 
         /* Флаг первого заполнения дельты спектра */
-        if (flagMARKER) {
+        if (displayState.markerEnabled) {
             firstCompare = false
         }
 
-        xSize = HSize.toDouble() / ResolutionSpectr * GO.xZoom
+        xSize = HSize.toDouble() / ResolutionSpectr * zoom
 
         paintMarker.strokeWidth = 5.0f
 
-        val isLineGraph = GO.specterGraphType == 0
+        val isLineGraph = graphType == 0
         /* Поиск максимального значения массива MLEM */
         if (flagMLEM) { // Массив готов и можно прорисовывать
             /* Очистим младшие каналы, там всегда шум. */
@@ -274,29 +304,29 @@ class drawSpecter {
             SpectrumPlotRequest(
                 spectrum = SpectrumPlotSeries(
                     tmpSpecterData,
-                    if (isLineGraph) GO.ColorLin else GO.ColorLinGisto,
-                    if (isLineGraph) GO.ColorLog else GO.ColorLogGisto
+                    if (isLineGraph) colorLinear else colorHistogramLinear,
+                    if (isLineGraph) colorLog else colorHistogramLog
                 ),
                 // Empty until a background spectrum source is connected.
                 background = SpectrumPlotSeries(
                     SpectrumPlotRenderer.emptyBackgroundData,
-                    if (isLineGraph) GO.ColorFone else GO.ColorFoneGisto,
-                    if (isLineGraph) GO.ColorFoneLg else GO.ColorFoneLgGisto
+                    if (isLineGraph) colorBackgroundLinear else colorHistogramBackgroundLinear,
+                    if (isLineGraph) colorBackgroundLog else colorHistogramBackgroundLog
                 ),
                 resolution = ResolutionSpectr,
                 canvasWidth = HSize,
                 canvasHeight = VSize,
-                zoom = GO.xZoom,
-                xPosition = GO.xPosition,
-                rejectChannels = GO.rejectChann,
-                graphType = GO.specterGraphType,
+                zoom = zoom,
+                xPosition = horizontalOffset,
+                rejectChannels = rejectedChannels,
+                graphType = graphType,
                 onChannelRendered = { channel, sourceChannel, x, logarithmicY ->
-                    if (flagMARKER && deltaSpectr[sourceChannel] > 0) {
+                    if (displayState.markerEnabled && deltaSpectr[sourceChannel] > 0) {
                         if (hasCoef) {
                             paintMarker.color = when {
-                                doze < GO.propLevel1 -> Color.GREEN
-                                doze < GO.propLevel2 -> Color.YELLOW
-                                doze < GO.propLevel3 -> Color.RED
+                                hardwareConfig?.level1?.let { doze < it } == true -> Color.GREEN
+                                hardwareConfig?.level2?.let { doze < it } == true -> Color.YELLOW
+                                hardwareConfig?.level3?.let { doze < it } == true -> Color.RED
                                 else -> Color.MAGENTA
                             }
                         } else {
@@ -317,25 +347,35 @@ class drawSpecter {
         //saveStat2 = txtStat2.text.toString()
         //saveStat3 = txtStat3.text.toString()
         //analyzeChiVector(DoseCalculator.chiVectorOrg)
-        //debugDoseCalculation(DoseCalculator.chiVectorOrg, spectrData, GO.spectrometerTime.toDouble())
+        //debugDoseCalculation(DoseCalculator.chiVectorOrg, spectrData, state.measurements.spectrometerTimeSeconds?.toDouble() ?: 0.0)
 
         /* Проверим наличие калибровки */
-        val needCalcH10D = ((GO.propCoef4096A != 0f) || (GO.propCoef4096B != 0f) || (GO.propCoef4096C != 0f))
-
-        /* Определим максимальную отображаемую энергию */
-        val maxEnergy = GO.enrgCalc.channelToEnergy(4095, 2)
-        /* Расчет энергокомпенсированный МЕД */
-        if (needCalcH10D && maxEnergy > 0) {
-            GO.compMED = DoseCalculator.calculateH10DoseSafe(
+        val maxEnergy = hardwareConfig?.let(::maximumCalibratedEnergyKeV) ?: 0.0
+        val compensatedDose = if (
+            hardwareConfig != null &&
+            (hardwareConfig.calCoefficientA != 0f || hardwareConfig.calCoefficientB != 0f || hardwareConfig.calCoefficientC != 0f) &&
+            maxEnergy > 0
+        ) {
+            DoseCalculator.calculateH10DoseSafe(
                 DoseCalculator.chiVectorOrg,
                 spectrData,
                 false,
-                GO.spectrometerTime.toDouble(),
-                maxEnergy
+                state.measurements.spectrometerTimeSeconds?.toDouble() ?: 0.0,
+                maxEnergy.toFloat()
             ).toFloat()
         } else {
-            GO.compMED = 0f
+            0f
         }
+        onCompMedCalculated?.invoke(compensatedDose)
+    }
+
+    private fun maximumCalibratedEnergyKeV(config: HardwareConfigValues): Double {
+        val channel = 4095.0
+        return config.calCoefficientA * channel.pow(4) +
+            config.calCoefficientB * channel.pow(3) +
+            config.calCoefficientC * channel.pow(2) +
+            config.calCoefficientD * channel +
+            config.calCoefficientE
     }
 
     fun analyzeChiVector(chi: DoubleArray) {

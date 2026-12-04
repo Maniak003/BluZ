@@ -17,13 +17,14 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /**
@@ -32,7 +33,7 @@ import kotlin.math.abs
  * **Layout:** `spectr_layout.xml` (portrait), `layout-land/spectr_layout.xml` (landscape).
  *
  * **Структура:**
- *  - Title row: subtitle [globalObj.bzSpecSubtitle] + «Гамма-спектр»/«История» +
+ *  - Title row: state-backed spectrum subtitle + «Гамма-спектр»/«История» +
  *    кнопки Save / Start-Stop (в title row, не внизу)
  *  - Hero readouts: МОЩНОСТЬ ДОЗЫ / СРЕДНЯЯ (или CPS если коэф `propCPS2UR == 0`)
  *  - Chart card — FrameLayout с тремя ImageView в стеке:
@@ -55,13 +56,39 @@ import kotlin.math.abs
  * при swipe нижнего pager (см. `pager.registerOnPageChangeCallback`).
  *
  * **Привязка View** в onViewCreated, обнуление в onDestroyView — обязательно (все
- * `GO.bzSpec*`, `bzRecClock`, `bzHistIntegralValue`, `txtIsotopInfo`, `bzSpecSubtitle` nullable).
+ * View-ссылки привязываются локально и освобождаются в `onDestroyView`.
  */
 class SpectrumFragment : Fragment() {
 
+    private val app: App
+        get() = requireActivity().application as App
+    private val spectrumRenderer: drawSpecter
+        get() = app.spectrumRenderer
+    private val cursorRenderer: drawCursor
+        get() = app.cursorRenderer
+    private val historyRenderer: drawHistory
+        get() = app.historyRenderer
+    private val historyCursorRenderer: drawHistoryCursor
+        get() = app.historyCursorRenderer
+    private val appViewModel: AppViewModel by lazy(LazyThreadSafetyMode.NONE) {
+        ViewModelProvider(requireActivity())[AppViewModel::class.java]
+    }
     private var currentScaleX = 1f
-    private var bottomHistoryIntegralView: TextView? = null
-    private var bottomHistoryAverageView: TextView? = null
+    private var lastRenderedLiveRevision: Long? = null
+    private var dnlCheckbox: CheckBox? = null
+    private var smaCheckbox: CheckBox? = null
+    private var markerCheckbox: CheckBox? = null
+    private var syncingSpectrumControls = false
+    private var spectrumDoseValue: TextView? = null
+    private var spectrumAverageValue: TextView? = null
+    private var spectrumDoseUnit: TextView? = null
+    private var spectrumAverageUnit: TextView? = null
+    private var spectrumPulseCount: TextView? = null
+    private var saveSpectrumButton: Button? = null
+    private var spectrometerButton: ImageButton? = null
+    private var clearSpectrumButton: ImageButton? = null
+    private var spectrumSubtitle: TextView? = null
+    private var isotopeInfoView: TextView? = null
     private lateinit var btnCalibrate: Button
     private lateinit var btnConfirmCalibrate: Button
 
@@ -72,11 +99,8 @@ class SpectrumFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        GO.drawSPECTER.init()
-        if (GO.drawSPECTER.HSize > 0 && GO.drawSPECTER.VSize > 0) {
-            GO.drawSPECTER.clearSpecter()
-            GO.drawSPECTER.redrawSpecter(GO.specterType)
-        }
+        spectrumRenderer.init(forceRecreate = true)
+        renderLatestLiveSpectrum()
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
@@ -84,46 +108,49 @@ class SpectrumFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        GO.btnSaveBQ = view.findViewById(R.id.buttonSaveBQ)
-        GO.txtIsotopInfo = view.findViewById(R.id.textIsotopInfo)
-        GO.bzSpecSubtitle = view.findViewById(R.id.bzSpecSubtitle)
-        GO.bzSpecPageIsHistory = false
-        GO.updateSpecSubtitle()
+        viewLifecycleOwner.lifecycleScope.launch {
+            appViewModel.state.collect { state ->
+                renderSpectrumReadouts(state)
+                renderSpectrumSubtitle(state)
+                renderSpectrometerButton(state)
+                renderSpectrumAvailability(state)
+                if (state.liveSpectrum != null) {
+                    syncSpectrumControls(state)
+                    renderLiveSpectrum(state)
+                }
+            }
+        }
 
-        GO.drawCURSOR.cursorView = view.findViewById(R.id.cursorView)
-        GO.drawSPECTER.imgView = view.findViewById(R.id.specterView)
+        saveSpectrumButton = view.findViewById(R.id.buttonSaveBQ)
+        isotopeInfoView = view.findViewById(R.id.textIsotopInfo)
+        spectrumSubtitle = view.findViewById(R.id.bzSpecSubtitle)
+        cursorRenderer.isotopeInfoView = isotopeInfoView
 
-        //GO.drawSPECTER.imgView.apply {
-        //    scaleType = ImageView.ScaleType.MATRIX
-        //    imageMatrix = Matrix()
-        //    isClickable = false
-        //}
+        cursorRenderer.cursorView = view.findViewById(R.id.cursorView)
+        spectrumRenderer.imgView = view.findViewById(R.id.specterView)
 
-        GO.drawSPECTER.imgView.viewTreeObserver.addOnGlobalLayoutListener(
+        spectrumRenderer.imgView.viewTreeObserver.addOnGlobalLayoutListener(
             object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
                 override fun onGlobalLayout() {
-                    GO.drawSPECTER.imgView.viewTreeObserver.removeOnGlobalLayoutListener(this)
-                    GO.drawObjectInit = true
-                    GO.drawSPECTER.init()
-                    GO.drawSPECTER.clearSpecter()
-                    GO.drawSPECTER.redrawSpecter(GO.specterType)
+                    spectrumRenderer.imgView.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    spectrumRenderer.init(forceRecreate = true)
+                    renderLatestLiveSpectrum()
                 }
             }
         )
 
-        GO.drawCURSOR.cursorView.apply {
+        cursorRenderer.cursorView.apply {
             isClickable = true
             isFocusable = true
         }
 
         // Пересоздание bitmap курсора под текущие размеры cursorView (важно после поворота:
         // у нового view другие width/height, старый bitmap не подходит — курсор рисуется криво).
-        GO.drawCURSOR.cursorView.viewTreeObserver.addOnGlobalLayoutListener(
+        cursorRenderer.cursorView.viewTreeObserver.addOnGlobalLayoutListener(
             object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
                 override fun onGlobalLayout() {
-                    GO.drawCURSOR.cursorView.viewTreeObserver.removeOnGlobalLayoutListener(this)
-                    GO.drawCursorObjectInit = true
-                    GO.drawCURSOR.init()
+                    cursorRenderer.cursorView.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    cursorRenderer.init(forceRecreate = true)
                 }
             }
         )
@@ -132,34 +159,32 @@ class SpectrumFragment : Fragment() {
         var resizeKf = 0.0f
         var xPos = 0.0f
 
-        GO.drawCURSOR.cursorView.setOnTouchListener { _, event ->
+        cursorRenderer.cursorView.setOnTouchListener { _, event ->
             when {
                 event.pointerCount == 2 -> {
                     val x1 = event.getX(0)
                     val x2 = event.getX(1)
                     val dist = kotlin.math.hypot(x1 - x2, x2 - x1)
+                    val viewState = appViewModel.state.value
                     if (xPos > 0) {
-                        GO.xPosition += (xPos - x1) * 0.5f
-                        if (GO.xPosition < 0) {
-                            GO.xPosition = 0.0f
-                        } else if (0 > GO.drawSPECTER.ResolutionSpectr * GO.drawSPECTER.xSize - GO.drawSPECTER.HSize - GO.xPosition) {
-                            GO.xPosition = (GO.drawSPECTER.ResolutionSpectr * GO.drawSPECTER.xSize - GO.drawSPECTER.HSize).toFloat()
-                        }
+                        val maxOffset = (spectrumRenderer.ResolutionSpectr * spectrumRenderer.xSize - spectrumRenderer.HSize)
+                            .toFloat().coerceAtLeast(0f)
+                        val offset = (viewState.spectrumDisplay.horizontalOffset + (xPos - x1) * 0.5f)
+                            .coerceIn(0f, maxOffset)
+                        appViewModel.updateSpectrumDisplay(viewState.spectrumDisplay.copy(horizontalOffset = offset))
                     }
                     if (lastDist > 0) {
                         resizeKf = kotlin.math.abs(dist / lastDist)
-                        GO.xZoom = GO.xZoom * resizeKf
-                        if (GO.xZoom < 1) {
-                            GO.xZoom = 1.0f
-                        } else if (GO.xZoom > 5) {
-                            GO.xZoom = 5.0f
-                        }
-                        GO.drawSPECTER.clearSpecter()
-                        GO.drawSPECTER.redrawSpecter(GO.specterType)
+                        val currentState = appViewModel.state.value
+                        val graph = currentState.appSettings.graph
+                        val zoom = (graph.spectrumZoom * resizeKf).coerceIn(1f, 5f)
+                        appViewModel.updateAppSettings(
+                            currentState.appSettings.copy(graph = graph.copy(spectrumZoom = zoom)),
+                            persist = event.action == MotionEvent.ACTION_POINTER_UP || event.action == MotionEvent.ACTION_UP,
+                        )
                     }
                     lastDist = dist
                     xPos = x1
-                    //Log.i("BluZ-BT", "X1: $x1, Resol: ${GO.drawSPECTER.ResolutionSpectr}, HSize: ${GO.drawSPECTER.HSize}, xSize: ${GO.drawSPECTER.xSize}, Xpos: ${GO.xPosition}, Scale: ${GO.xZoom}")
                     true
                 }
                 event.pointerCount == 1 -> {
@@ -170,8 +195,8 @@ class SpectrumFragment : Fragment() {
                     if (event.action == MotionEvent.ACTION_DOWN ||
                         event.action == MotionEvent.ACTION_MOVE) {
                         val correctedX = rawX / currentScaleX.coerceAtLeast(0.001f)
-                        if (GO.drawCURSOR.oldX != correctedX) {
-                            GO.drawCURSOR.showCorsor(correctedX, rawY)
+                        if (cursorRenderer.oldX != correctedX) {
+                            cursorRenderer.showCorsor(correctedX, rawY)
                         }
                     }
                     true
@@ -184,85 +209,75 @@ class SpectrumFragment : Fragment() {
         val CBSMA: CheckBox = view.findViewById(R.id.cbSMA)
         //val CBMEDIAN: CheckBox = view.findViewById(R.id.cbMED)
         val CBMARKER: CheckBox = view.findViewById(R.id.cbMarker)
+        dnlCheckbox = CBDNL
+        smaCheckbox = CBSMA
+        markerCheckbox = CBMARKER
+        syncSpectrumControls(appViewModel.state.value)
         var calState: Int = 0
         //val matrx = Mtrx()
 
         /* Событие окончания калибровки и расчета СЛАУ */
         btnConfirmCalibrate = view.findViewById(R.id.buttonConfirmCalibrate)
         btnConfirmCalibrate.setOnClickListener {
-            /* Тест */
-            //GO.enrgCalc.addCalibrationPoint(21.0, 37.0)
-            //GO.enrgCalc.addCalibrationPoint(61.0, 100.0)
-            //GO.enrgCalc.addCalibrationPoint(95.0, 200.0)
-            //GO.enrgCalc.addCalibrationPoint(199.0, 500.0)
-            //GO.enrgCalc.addCalibrationPoint(278.0, 662.0)
-
             if (btnConfirmCalibrate.text == "V") {
-                /* Данные приняты выполняем расчет и переходим на страницу настроек */
-                val points = GO.enrgCalc.getCalibrationPoints()  // Получаем список
-                val result = GO.enrgCalc.fitCalibration(points, calState - 1)
+                val points = appViewModel.spectrumCalibrationPoints()
+                val result = appViewModel.fitSpectrumCalibration(calState - 1)
                 if (result.isValid) {
-                    GO.propCoef4096A = 0f
-                    GO.propCoef4096B = 0f
-                    when (calState) {
+                    val currentConfig = appViewModel.state.value.hardwareConfig.draft
+                        ?: appViewModel.state.value.hardwareConfig.activeConfig?.values
+                        ?: HardwareConfigValues()
+                    val coefficients = when (calState) {
                         3 -> {
-                            GO.propCoef4096C = result.coefficients[2].toFloat()
-                            GO.propCoef4096D = result.coefficients[1].toFloat()
-                            GO.propCoef4096E = result.coefficients[0].toFloat()
+                            currentConfig.copy(
+                                calCoefficientA = 0f,
+                                calCoefficientB = 0f,
+                                calCoefficientC = result.coefficients[2].toFloat(),
+                                calCoefficientD = result.coefficients[1].toFloat(),
+                                calCoefficientE = result.coefficients[0].toFloat(),
+                            )
                         }
                         4 -> {
-                            GO.propCoef4096B = result.coefficients[3].toFloat()
-                            GO.propCoef4096C = result.coefficients[2].toFloat()
-                            GO.propCoef4096D = result.coefficients[1].toFloat()
-                            GO.propCoef4096E = result.coefficients[0].toFloat()
+                            currentConfig.copy(
+                                calCoefficientA = 0f,
+                                calCoefficientB = result.coefficients[3].toFloat(),
+                                calCoefficientC = result.coefficients[2].toFloat(),
+                                calCoefficientD = result.coefficients[1].toFloat(),
+                                calCoefficientE = result.coefficients[0].toFloat(),
+                            )
                         }
-                        5 -> {
-                            GO.propCoef4096A = result.coefficients[4].toFloat()
-                            GO.propCoef4096B = result.coefficients[3].toFloat()
-                            GO.propCoef4096C = result.coefficients[2].toFloat()
-                            GO.propCoef4096D = result.coefficients[1].toFloat()
-                            GO.propCoef4096E = result.coefficients[0].toFloat()
-                        }
+                        else -> currentConfig.copy(
+                            calCoefficientA = result.coefficients[4].toFloat(),
+                            calCoefficientB = result.coefficients[3].toFloat(),
+                            calCoefficientC = result.coefficients[2].toFloat(),
+                            calCoefficientD = result.coefficients[1].toFloat(),
+                            calCoefficientE = result.coefficients[0].toFloat(),
+                        )
                     }
-                    GO.enrgCalc.init(GO.propCoef4096A, GO.propCoef4096B, GO.propCoef4096C, GO.propCoef4096D, GO.propCoef4096E, GO.specterType)
-                    if (result.isValid) {
-                        Log.d("BluZ-BT", "=== ПРОВЕРКА КАЛИБРОВКИ ===")
-                        for ((ch, enExpected) in points) {
-                            val enCalc = GO.enrgCalc.channelToEnergy(ch.toInt(),GO.spectrResolution)
-                            val err = abs(enCalc - enExpected.toFloat())
-                            Log.d("BluZ-BT", "Канал ${ch.toInt()}: ожидаемо=${enExpected}%.1f, получено=${enCalc}%.1f, ошибка=${err}%.3f кэВ")
-                        }
-                        Log.d("BluZ-BT", "RMS ошибка: ${result.rmsError}%.3f кэВ")
+                    appViewModel.updateHardwareConfigDraft(coefficients)
+                    for ((channel, expectedEnergy) in points) {
+                        val calculatedEnergy = appViewModel.spectrumEnergyAt(channel.toInt(), coefficients.resolution) ?: continue
+                        val error = abs(calculatedEnergy - expectedEnergy.toFloat())
+                        Log.d("BluZ-BT", "Канал ${channel.toInt()}: ожидаемо=${expectedEnergy}%.1f, получено=${calculatedEnergy}%.1f, ошибка=${error}%.3f кэВ")
                     }
+                    Log.d("BluZ-BT", "RMS ошибка: ${result.rmsError}%.3f кэВ")
                 } else {
                     Log.e("BluZ-BT", "Калибровка не удалась: плохая сходимость или мало точек")
                 }
-                GO.needCalibrate = true
-                GO.txtStat1.visibility = View.INVISIBLE
-                GO.txtStat2.visibility = View.INVISIBLE
-                GO.txtStat3.visibility = View.INVISIBLE
-                GO.txtCompMED.visibility = View.INVISIBLE
-                //val fragment = parentFragmentManager.findFragmentByTag("android:switcher:${GO.viewPager.id}:4") as? SettingsFragment
-                //val fragment = requireActivity().supportFragmentManager.findFragmentByTag("android:switcher:${GO.viewPager.id}:4") as? SettingsFragment
-
-                //val fragment = supportFragmentManager.findFragmentByTag("android:switcher:${GO.viewPager.id}:4") as? SettingsFragment
-                //fragment?.updateData()
-                GO.focusSetVw = 1   // Выбираем первую строку коэффициентов полинома.
-                GO.viewPager.setCurrentItem(4, false)
+                (activity as? MainActivity)?.openCalibrationSettings()
             }
             btnConfirmCalibrate.text = "X"
             btnCalibrate.text = "1"
             calState = 0
-            GO.enrgCalc.clearCalibration()
+            appViewModel.clearSpectrumCalibrationPoints()
         }
 
         /* Ввод данных для калибровки, от 3, до 5 значений */
         btnCalibrate = view.findViewById(R.id.buttonCalibrate)
         btnCalibrate.setOnClickListener {
             btnConfirmCalibrate.text = "X"
-            if (GO.drawCURSOR.drawCursorInit) {
+            if (cursorRenderer.drawCursorInit) {
                 val builder: AlertDialog.Builder = AlertDialog.Builder(it.context)
-                builder.setTitle(getString(R.string.spec_dlg_enter_energy, GO.drawCURSOR.curChan, calState + 1))
+                builder.setTitle(getString(R.string.spec_dlg_enter_energy, cursorRenderer.curChan, calState + 1))
                 val inEnergy = EditText(context)
                 inEnergy.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
                 inEnergy.inputType = InputType.TYPE_CLASS_NUMBER
@@ -270,11 +285,11 @@ class SpectrumFragment : Fragment() {
                 builder.setPositiveButton(R.string.action_add) { _, _ ->
                     if (inEnergy.text.isNotEmpty()) {
                         if (calState == 0) {
-                            GO.enrgCalc.clearCalibration()
+                            appViewModel.clearSpectrumCalibrationPoints()
                         }
-                        val channel = GO.drawCURSOR.curChan.toDouble()
+                        val channel = cursorRenderer.curChan.toDouble()
                         val energy = inEnergy.text.toString().toDouble()
-                        GO.enrgCalc.addCalibrationPoint(channel, energy)
+                        appViewModel.addSpectrumCalibrationPoint(channel, energy)
                         calState++
                         if (calState > 2 && calState < 5) {         // Если 3 и более значения, можно начинать расчитывать коэффициенты
                             btnConfirmCalibrate.text = "V"
@@ -293,100 +308,52 @@ class SpectrumFragment : Fragment() {
             }
         }
 
-        GO.propButtonInit = false
-        CBDNL.isChecked = GO.drawSPECTER.flagDNL
-        GO.drawSPECTER.cbDnl = CBDNL
-        GO.drawSPECTER.applyDnlEnabled()
-        CBSMA.isChecked = GO.drawSPECTER.flagSMA
-        //CBMEDIAN.isChecked = GO.drawSPECTER.flagMEDIAN
-        GO.propButtonInit = true
-
         CBDNL.setOnCheckedChangeListener { _, isChecked ->
-            if (GO.propButtonInit) {
-                GO.drawSPECTER.flagDNL = isChecked
-                GO.drawSPECTER.firstCompare = true
-                if (GO.drawSPECTER.VSize > 0 && GO.drawSPECTER.HSize > 0) {
-                    GO.drawSPECTER.clearSpecter()
-                    GO.drawSPECTER.redrawSpecter(GO.specterType)
-                } else {
-                    Log.e("BluZ-BT", "drawSPEC is null")
-                }
+            if (!syncingSpectrumControls) {
+                appViewModel.updateSpectrumDisplay(
+                    appViewModel.state.value.spectrumDisplay.copy(dnlEnabled = isChecked)
+                )
             }
         }
 
         CBSMA.setOnCheckedChangeListener { _, isChecked ->
-            if (GO.propButtonInit) {
-                GO.drawSPECTER.flagSMA = isChecked
-                GO.drawSPECTER.firstCompare = true
-                if (GO.drawSPECTER.VSize > 0 && GO.drawSPECTER.HSize > 0) {
-                    GO.drawSPECTER.clearSpecter()
-                    GO.drawSPECTER.redrawSpecter(GO.specterType)
-                } else {
-                    Log.e("BluZ-BT", "drawSPEC is null")
-                }
+            if (!syncingSpectrumControls) {
+                appViewModel.updateSpectrumDisplay(
+                    appViewModel.state.value.spectrumDisplay.copy(smaEnabled = isChecked)
+                )
             }
         }
-
-        /*
-        CBMEDIAN.setOnCheckedChangeListener { _, isChecked ->
-            if (GO.propButtonInit) {
-                GO.drawSPECTER.flagMEDIAN = isChecked
-                GO.drawSPECTER.firstCompare = true
-                if (GO.drawSPECTER.VSize > 0 && GO.drawSPECTER.HSize > 0) {
-                    GO.drawSPECTER.clearSpecter()
-                    GO.drawSPECTER.redrawSpecter(GO.specterType)
-                } else {
-                    Log.e("BluZ-BT", "drawSPEC is null")
-                }
-            }
-        }*/
 
         CBMARKER.setOnCheckedChangeListener { _, isChecked ->
-            if (GO.propButtonInit) {
-                GO.drawSPECTER.flagMARKER = isChecked
-                GO.drawSPECTER.firstCompare = true
+            if (!syncingSpectrumControls) {
+                appViewModel.updateSpectrumDisplay(
+                    appViewModel.state.value.spectrumDisplay.copy(markerEnabled = isChecked)
+                )
             }
         }
 
 
-        GO.btnSpecterSS = view.findViewById(R.id.buttonSpecterSS)
-        GO.btnSpecterSSisInit = true
-
-        // Рендер по кэшированному состоянию (переживает поворот). Не ждём первого BLE-фрейма.
-        (activity as? MainActivity)?.applySpecterButton()
-
-        if (GO.initBT) {
-            GO.drawSPECTER.init()
-        } else {
-            GO.initBT = true
+        spectrometerButton = view.findViewById(R.id.buttonSpecterSS)
+        clearSpectrumButton = view.findViewById(R.id.buttonClearSpectr)
+        spectrometerButton?.setOnClickListener {
+            appViewModel.sendDeviceCommand(2u)
         }
 
-        GO.btnSpecterSS.setOnClickListener {
-            if (!GO.deviceReady) return@setOnClickListener
-            GO.BTT.sendCommand(2u)
-            GO.specterRunning = !GO.specterRunning
-            (activity as? MainActivity)?.applySpecterButton()
-        }
-
-        GO.btnSaveBQ.setOnClickListener {
+        saveSpectrumButton?.setOnClickListener {
             val saveBqMon = SaveBqMon()
             saveBqMon.saveSpecter()
-            Toast.makeText(GO.mainContext, R.string.saveComplete, Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), R.string.saveComplete, Toast.LENGTH_SHORT).show()
         }
 
         /* Очистка спектра */
         val btnClearSpecter: ImageButton = view.findViewById(R.id.buttonClearSpectr)
-        bindBleAvailability(listOf(GO.btnSpecterSS, btnClearSpecter))
         btnClearSpecter.setOnClickListener {
-            //GO.BTT.sendCommand(1u)
-            //GO.drawSPECTER.resetSpecter()
             AlertDialog.Builder(view.context)
                 .setTitle(R.string.spec_dlg_clear_title)
                 .setMessage(R.string.history_dlg_message)
                 .setPositiveButton(R.string.action_clear) { dialog, _ ->
-                    if (GO.deviceReady) {
-                        GO.BTT.sendCommand(1u)
-                        GO.drawSPECTER.resetSpecter()
+                    if (appViewModel.sendDeviceCommand(1u)) {
+                        spectrumRenderer.resetSpecter()
                     }
                 }
                 .setNegativeButton(R.string.action_cancel, null) // null автоматически закрывает диалог
@@ -395,21 +362,18 @@ class SpectrumFragment : Fragment() {
         }
 
         // Phase C: register legacy hero readouts
-        GO.bzSpecDoseValue = view.findViewById(R.id.bzSpecDoseValue)
-        GO.bzSpecAvgValue = view.findViewById(R.id.bzSpecAvgValue)
-        GO.bzSpecDoseUnit = view.findViewById(R.id.bzSpecDoseUnit)
-        GO.bzSpecAvgUnit = view.findViewById(R.id.bzSpecAvgUnit)
-        GO.bzTotalSpectrPulses = view.findViewById(R.id.textTotalCounter)
+        spectrumDoseValue = view.findViewById(R.id.bzSpecDoseValue)
+        spectrumAverageValue = view.findViewById(R.id.bzSpecAvgValue)
+        spectrumDoseUnit = view.findViewById(R.id.bzSpecDoseUnit)
+        spectrumAverageUnit = view.findViewById(R.id.bzSpecAvgUnit)
+        spectrumPulseCount = view.findViewById(R.id.textTotalCounter)
         val toggleUnits = View.OnClickListener {
             (activity as? MainActivity)?.toggleDoseUnits()
         }
-        GO.bzSpecDoseValue?.setOnClickListener(toggleUnits)
-        GO.bzSpecAvgValue?.setOnClickListener(toggleUnits)
-        GO.bzSpecDoseUnit?.setOnClickListener(toggleUnits)
-        GO.bzSpecAvgUnit?.setOnClickListener(toggleUnits)
-        GO.bzTotalSpectrPulses?.text = getString(R.string.spec_counts_fmt, GO.spectrometerPulse.toString())
-        applySpecUnitLabels()
-        GO.applyDoseReadouts()
+        spectrumDoseValue?.setOnClickListener(toggleUnits)
+        spectrumAverageValue?.setOnClickListener(toggleUnits)
+        spectrumDoseUnit?.setOnClickListener(toggleUnits)
+        spectrumAverageUnit?.setOnClickListener(toggleUnits)
 
 
         // Bottom swipe pager: страница 0 — таймер измерения, страница 1 — данные истории
@@ -418,148 +382,126 @@ class SpectrumFragment : Fragment() {
 
         // При свайпе нижнего pager переключаем верхний chart card: спектр <-> история
         val specToolbar = view.findViewById<View>(R.id.specToolbar)
-        val cursorView = GO.drawCURSOR.cursorView
-        val specterView = GO.drawSPECTER.imgView
-        //val historyView = GO.drawHISTORY.imgView
-        val btnSS = GO.btnSpecterSS
+        val cursorView = cursorRenderer.cursorView
+        val specterView = spectrumRenderer.imgView
+        val btnSS = spectrometerButton
         // В landscape-варианте title/subtitle нет (компактный header), findViewById вернёт null —
         // используем safe-call ниже, иначе при повороте NPE в onPageSelected.
         val subtitleTv: TextView? = view.findViewById(R.id.bzSpecSubtitle)
         //val titleTv: TextView? = view.findViewById(R.id.bzSpecTitle)
-        GO.drawSPECTER.clearSpecter()
-        GO.drawSPECTER.redrawSpecter(GO.specterType)
+        renderLatestLiveSpectrum()
+    }
+
+    private fun renderLatestLiveSpectrum() {
+        val state = appViewModel.state.value
+        if (state.liveSpectrum != null) renderLiveSpectrum(state)
+    }
+
+    private fun syncSpectrumControls(state: AppUiState) {
+        val channels = state.liveSpectrum?.channels
+        syncingSpectrumControls = true
+        dnlCheckbox?.let { checkbox ->
+            checkbox.isEnabled = channels == 4096
+            checkbox.alpha = if (checkbox.isEnabled) 1f else 0.35f
+            checkbox.isChecked = state.spectrumDisplay.dnlEnabled && checkbox.isEnabled
+        }
+        smaCheckbox?.isChecked = state.spectrumDisplay.smaEnabled
+        markerCheckbox?.isChecked = state.spectrumDisplay.markerEnabled
+        syncingSpectrumControls = false
+    }
+
+    private fun renderLiveSpectrum(state: AppUiState) {
+        spectrumRenderer.setRenderState(state)
+        spectrumRenderer.onCompMedCalculated = appViewModel::updateCompensatedDose
+        if (spectrumRenderer.HSize <= 0 || spectrumRenderer.VSize <= 0) return
+        spectrumRenderer.clearSpecter()
+        spectrumRenderer.redrawSpecter()
     }
 
     override fun onDestroyView() {
-        GO.bzSpecDoseValue = null
-        GO.bzSpecAvgValue = null
-        GO.bzSpecDoseUnit = null
-        GO.bzSpecAvgUnit = null
-        GO.bzTotalSpectrPulses = null
-        GO.bzRecClock = null
-        GO.bzRecLabel = null
-        if (GO.bzHistIntegralValue === bottomHistoryIntegralView) GO.bzHistIntegralValue = null
-        if (GO.bzHistAvgCpsValue === bottomHistoryAverageView) GO.bzHistAvgCpsValue = null
-        bottomHistoryIntegralView = null
-        bottomHistoryAverageView = null
-        GO.txtIsotopInfo = null
-        GO.bzSpecSubtitle = null
-        GO.bzSpecPageIsHistory = false
+        spectrumDoseValue = null
+        spectrumAverageValue = null
+        spectrumDoseUnit = null
+        spectrumAverageUnit = null
+        spectrumPulseCount = null
         super.onDestroyView()
     }
 
-    /** Адаптер для нижнего ViewPager2 на вкладке Spectrum.
-     *  Page 0 — «Идёт измерение» с таймером. Page 1 — числовые показатели истории + кнопки. */
-    /**
-     * RecyclerView-адаптер для нижнего ViewPager2 (`specBottomPager`).
-     *
-     * Две страницы:
-     *  - position 0 — `bz_spec_bottom_meas.xml`: метка «ИДЁТ ИЗМЕРЕНИЕ · СВАЙП ВЛЕВО …» + clock
-     *  - position 1 — `bz_spec_bottom_history.xml`: метка «ИСТОРИЯ · СВАЙП ВПРАВО …» + Integral / Avg CPS + Load/Save/Clear
-     *
-     * При каждом биндинге заново привязывает `GO.bzRecClock` / `bzHistIntegralValue` /
-     * `bzHistAvgCpsValue` к новым view (ViewPager2 пересоздаёт holders при свайпе).
-     *
-     * См. также page change callback в [onViewCreated], который синхронно переключает chart card.
-     */
-    private inner class BottomSwipeAdapter
-        : androidx.recyclerview.widget.RecyclerView.Adapter<BottomSwipeAdapter.VH>() {
+    private fun renderSpectrumReadouts(state: AppUiState) {
+        val useSievert = state.appSettings.doseUnitMode == DoseUnitMode.MICRO_SIEVERT
+        val activeConfig = state.hardwareConfig.activeConfig?.values
+            ?: state.hardwareConfig.latestObserved?.values
+        val hasDoseCoefficient = (activeConfig?.cpsToMicroRoentgenPerHour ?: 0f) > 0f
+        val currentCps = state.measurements.cp1s
+        val currentDose = state.dose.currentRateMicroRoentgenPerHour
+        val averageCps = state.dose.spectrometerAverageCps
+        val averageDose = state.dose.spectrometerAverageRateMicroRoentgenPerHour
+        val unit = getString(if (useSievert) R.string.setup_unit_usvh else R.string.setup_unit_urh)
 
-        inner class VH(view: View) : androidx.recyclerview.widget.RecyclerView.ViewHolder(view)
-
-        override fun getItemCount(): Int = 2
-        override fun getItemViewType(position: Int): Int = position
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
-            val layoutRes = if (viewType == 0) R.layout.bz_spec_bottom_meas
-                            else R.layout.bz_spec_bottom_history
-            val v = LayoutInflater.from(parent.context).inflate(layoutRes, parent, false)
-            v.layoutParams = androidx.recyclerview.widget.RecyclerView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            return VH(v)
+        if (hasDoseCoefficient && currentDose != null) {
+            val (value, scaledUnit) = DoseDisplayFormatter.formatMicroRoentgenPerHour(requireContext(), currentDose, useSievert)
+            spectrumDoseValue?.text = value
+            spectrumDoseUnit?.text = scaledUnit
+        } else {
+            spectrumDoseValue?.text = currentCps?.toString() ?: "—"
+            spectrumDoseUnit?.text = if (currentCps == null) unit else "cps"
         }
 
-        override fun onBindViewHolder(holder: VH, position: Int) {
-            val v = holder.itemView
-            if (position == 0) {
-                GO.bzRecLabel = v.findViewById(R.id.bzRecLabel)
-                GO.bzRecClock = v.findViewById(R.id.bzRecClock)
-                GO.bzRecClock?.setOnClickListener {
-                    GO.clockShowSecondsSpec = !GO.clockShowSecondsSpec
-                    GO.showStatistics()
-                }
-                GO.showStatistics()
-            } else {
-                bottomHistoryIntegralView = v.findViewById(R.id.bzHistIntegralValue)
-                bottomHistoryAverageView = v.findViewById(R.id.bzHistAvgCpsValue)
-                GO.bzHistIntegralValue = bottomHistoryIntegralView
-                GO.bzHistAvgCpsValue = bottomHistoryAverageView
-                GO.updateHistoryReadouts()
-
-                val btnLoad: Button = v.findViewById(R.id.buttonLoadHistory)
-                val btnClear: ImageButton = v.findViewById(R.id.buttonClearHistory)
-                bindBleAvailability(listOf(btnLoad, btnClear))
-                btnLoad.setOnClickListener {
-                    if (GO.deviceReady) {
-                        GO.BTT.sendCommand(5u)
-                        Toast.makeText(GO.mainContext, R.string.historyRequest, Toast.LENGTH_LONG).show()
-                    }
-                }
-                val btnSave: Button = v.findViewById(R.id.buttonHistorySave)
-                btnSave.setOnClickListener {
-                    val saveBqMon = SaveBqMon()
-                    saveBqMon.saveSpecter()
-                    Toast.makeText(GO.mainContext, R.string.saveComplete, Toast.LENGTH_LONG).show()
-                }
-                btnClear.setOnClickListener {
-                    if (GO.deviceReady) {
-                        GO.BTT.sendCommand(8u)
-                        for (i in 0 until GO.drawHISTORY.ResolutionHistory) {
-                            GO.drawHISTORY.historyData[i] = 0.0
-                        }
-                        GO.drawHISTORY.clearHistory()
-                        GO.drawHISTORY.redrawSpecter(GO.specterType)
-                    }
-                }
-
-                v.post {
-                    Log.d("BluZ-Layout", "=== HISTORY PAGE DIAGNOSTICS ===")
-
-                    // 1. Печатаем всё дерево view для этой страницы
-                    fun printTree(view: View?, indent: String = "") {
-                        if (view == null) return
-                        val idName = try { view.resources.getResourceEntryName(view.id) } catch (e: Exception) { "unknown" }
-                        Log.d("BluZ-Layout", "${indent}${view::class.simpleName}#$idName " +
-                                "[${view.width}x${view.height}] vis=${view.visibility} alpha=${view.alpha}")
-                        if (view is ViewGroup) {
-                            for (i in 0 until view.childCount) {
-                                printTree(view.getChildAt(i), indent + "  ")
-                            }
-                        }
-                    }
-                    printTree(v)
-
-                    // 2. Конкретные проверки
-                    val histHero = v.findViewById<LinearLayout>(R.id.histHero)
-                    Log.d("BluZ-Layout", "histHero: found=${histHero != null}, height=${histHero?.height}, vis=${histHero?.visibility}")
-
-                    val btnSave = v.findViewById<Button>(R.id.buttonHistorySave)
-                    Log.d("BluZ-Layout", "buttonHistorySave: found=${btnSave != null}, vis=${btnSave?.visibility}, isShown=${btnSave?.isShown}")
-
-                    // 3. Принудительно показываем для теста
-                    btnSave?.apply {
-                        visibility = View.VISIBLE
-                        alpha = 1f
-                        bringToFront()
-                    }
-                    v.invalidate()
-                }
-
-                GO.showStatistics()
-            }
+        if (hasDoseCoefficient && averageDose != null) {
+            val (value, scaledUnit) = DoseDisplayFormatter.formatMicroRoentgenPerHour(requireContext(), averageDose, useSievert)
+            spectrumAverageValue?.text = value
+            spectrumAverageUnit?.text = scaledUnit
+        } else {
+            spectrumAverageValue?.text = averageCps?.let { "%.2f".format(it) } ?: "0.00"
+            spectrumAverageUnit?.text = if (averageCps == null) unit else "cps"
         }
+
+        val spectrometerPulses = state.measurements.spectrometerPulses
+        spectrumPulseCount?.text = getString(R.string.spec_counts_fmt, spectrometerPulses?.toString() ?: "0")
+        val overloadColor = if (state.measurements.overload == true) R.color.bz_danger else R.color.bz_accent
+        val textColor = ContextCompat.getColor(requireContext(), overloadColor)
+        spectrumDoseValue?.setTextColor(textColor)
+        spectrumAverageValue?.setTextColor(textColor)
+    }
+
+    private fun renderSpectrumSubtitle(state: AppUiState) {
+        val channels = state.liveSpectrum?.channels ?: return
+        val resolution = when (channels) {
+            1024 -> SpectrumResolution.CHANNELS_1024
+            2048 -> SpectrumResolution.CHANNELS_2048
+            else -> SpectrumResolution.CHANNELS_4096
+        }
+        val config = state.hardwareConfig.activeConfig?.values
+            ?: state.hardwareConfig.latestObserved?.values
+            ?: state.hardwareConfig.draft
+        val calibrated = config != null &&
+            (config.calCoefficientA != 0f || config.calCoefficientB != 0f || config.calCoefficientC != 0f)
+        val maximumEnergy = if (calibrated) {
+            appViewModel.spectrumEnergyAt(channels - 1, resolution)?.toInt()
+        } else {
+            null
+        }
+        spectrumSubtitle?.text = if (maximumEnergy != null && maximumEnergy in 0..10_000) {
+            getString(R.string.spec_subtitle_range, channels, 0, maximumEnergy)
+        } else {
+            getString(R.string.spec_subtitle, channels)
+        }
+    }
+
+    private fun renderSpectrometerButton(state: AppUiState) {
+        val button = spectrometerButton ?: return
+        val running = state.measurements.spectrometerRunning == true
+        button.setImageResource(if (running) R.drawable.ic_bz_stop else R.drawable.ic_bz_play)
+        button.background = ContextCompat.getDrawable(
+            requireContext(),
+            if (running) R.drawable.bg_bz_circle_danger else R.drawable.bg_bz_circle_accent,
+        )
+    }
+
+    private fun renderSpectrumAvailability(state: AppUiState) {
+        val available = state.connection.protocolReady
+        spectrometerButton?.isEnabled = available
+        clearSpectrumButton?.isEnabled = available
     }
 
 
@@ -570,10 +512,4 @@ class SpectrumFragment : Fragment() {
      * Вызывается в [onViewCreated] для начального состояния. Дальше единицы обновляются
      * через [MainActivity.applyDoseReadouts] на каждом BLE-фрейме.
      */
-    private fun applySpecUnitLabels() {
-        val unit = getString(if (GO.isSievert) R.string.setup_unit_usvh else R.string.setup_unit_urh)
-        GO.bzSpecDoseUnit?.text = unit
-        GO.bzSpecAvgUnit?.text = unit
-        //GO.bzTotalSpectrPulses?.text = GO.spectrometerPulse.toString()
-    }
 }

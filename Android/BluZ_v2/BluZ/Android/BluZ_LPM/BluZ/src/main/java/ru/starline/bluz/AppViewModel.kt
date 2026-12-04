@@ -18,10 +18,80 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     )
     val state: StateFlow<AppUiState> = _state.asStateFlow()
     private var observedBluetooth: BluetoothInterface? = null
+    private val spectrumCalibration = energyCalculator()
 
-    fun updateAppSettings(settings: AppSettings) {
-        appPreferences.saveAppSettings(settings)
+    fun clearSpectrumCalibrationPoints() = spectrumCalibration.clearCalibration()
+
+    fun addSpectrumCalibrationPoint(channel: Double, energyKeV: Double) {
+        spectrumCalibration.addCalibrationPoint(channel, energyKeV)
+    }
+
+    fun spectrumCalibrationPoints(): List<Pair<Double, Double>> =
+        spectrumCalibration.getCalibrationPoints()
+
+    fun fitSpectrumCalibration(degree: Int): energyCalculator.CalibrationResult =
+        spectrumCalibration.fitCalibration(spectrumCalibration.getCalibrationPoints(), degree)
+
+    fun spectrumEnergyAt(channel: Int, resolution: SpectrumResolution): Float? {
+        val config = _state.value.hardwareConfig.draft
+            ?: _state.value.hardwareConfig.activeConfig?.values
+            ?: return null
+        return energyCalculator().run {
+            init(
+                config.calCoefficientA,
+                config.calCoefficientB,
+                config.calCoefficientC,
+                config.calCoefficientD,
+                config.calCoefficientE,
+                when (resolution) {
+                    SpectrumResolution.CHANNELS_1024 -> 0
+                    SpectrumResolution.CHANNELS_2048 -> 1
+                    SpectrumResolution.CHANNELS_4096 -> 2
+                },
+            )
+            channelToEnergy(
+                channel,
+                when (resolution) {
+                    SpectrumResolution.CHANNELS_1024 -> 0
+                    SpectrumResolution.CHANNELS_2048 -> 1
+                    SpectrumResolution.CHANNELS_4096 -> 2
+                },
+            )
+        }
+    }
+
+    fun updateHardwareConfigDraft(config: HardwareConfigValues) {
+        _state.update { current ->
+            current.copy(hardwareConfig = current.hardwareConfig.copy(draft = config))
+        }
+    }
+
+    fun updateAppSettings(settings: AppSettings, persist: Boolean = true) {
+        if (persist) appPreferences.saveAppSettings(settings)
         _state.update { current -> current.copy(appSettings = settings) }
+    }
+
+    fun updateSpectrumDisplay(display: SpectrumDisplayState) {
+        _state.update { current -> current.copy(spectrumDisplay = display) }
+    }
+
+    fun updateCompensatedDose(rateMicroRoentgenPerHour: Float) {
+        _state.update { current ->
+            if (current.dose.compensatedRateMicroRoentgenPerHour == rateMicroRoentgenPerHour) {
+                current
+            } else {
+                current.copy(
+                    dose = current.dose.copy(compensatedRateMicroRoentgenPerHour = rateMicroRoentgenPerHour)
+                )
+            }
+        }
+    }
+
+    fun sendDeviceCommand(command: UByte): Boolean {
+        val bluetooth = observedBluetooth ?: return false
+        if (!_state.value.connection.protocolReady) return false
+        bluetooth.sendCommand(command)
+        return true
     }
 
     fun observeBle(btt: BluetoothInterface) {

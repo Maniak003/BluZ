@@ -132,6 +132,14 @@ public class MainActivity : FragmentActivity() {
 
 
     val appViewModel: AppViewModel by viewModels()
+
+    fun openCalibrationSettings() {
+        findViewById<ViewPager2>(R.id.VPMain).setCurrentItem(5, false)
+        findViewById<TextView>(R.id.textStatistic1).visibility = View.INVISIBLE
+        findViewById<TextView>(R.id.textStatistic2).visibility = View.INVISIBLE
+        findViewById<TextView>(R.id.textStatistic3).visibility = View.INVISIBLE
+        findViewById<TextView>(R.id.textCOMPMED).visibility = View.INVISIBLE
+    }
     private lateinit var statusStripView: View
     private lateinit var statusCpsValue: TextView
     private lateinit var statusClockValue: TextView

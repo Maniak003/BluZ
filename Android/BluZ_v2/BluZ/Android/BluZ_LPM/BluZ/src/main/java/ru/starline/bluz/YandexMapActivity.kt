@@ -27,6 +27,15 @@ import ru.starline.bluz.BuildConfig
  * **Имя файла:** исторически `YandexMapActivity.kt`. Реальной Activity здесь нет.
  */
 class App : Application() {
+    lateinit var spectrumRenderer: drawSpecter
+        private set
+    lateinit var historyRenderer: drawHistory
+        private set
+    lateinit var cursorRenderer: drawCursor
+        private set
+    lateinit var historyCursorRenderer: drawHistoryCursor
+        private set
+
     override fun onCreate() {
         super.onCreate()
 
@@ -35,12 +44,19 @@ class App : Application() {
         MapKitFactory.setApiKey(BuildConfig.MAPKIT_API_KEY)
         MapKitFactory.initialize(this)
 
-        GO.drawSPECTER = drawSpecter()
+        spectrumRenderer = drawSpecter()
+        GO.drawSPECTER = spectrumRenderer
         GO.drawDOZIMETER = drawDozimeter()
-        GO.drawHISTORY = drawHistory()
+        historyRenderer = drawHistory()
+        GO.drawHISTORY = historyRenderer
         GO.drawLOG = drawLogs()
-        GO.drawCURSOR = drawCursor()
-        GO.drawHistoryCURSOR = drawHistoryCursor()
+        cursorRenderer = drawCursor()
+        GO.drawCURSOR = cursorRenderer
+        historyCursorRenderer = drawHistoryCursor()
+        GO.drawHistoryCURSOR = historyCursorRenderer
         GO.drawExamp = drawExmple()
+        spectrumRenderer.onSpectrogramUpdated = {
+            if (GO.drawSGinit) GO.drawSG.redraw()
+        }
     }
 }

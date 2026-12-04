@@ -7,6 +7,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.util.Log
 import android.widget.ImageView
+import android.widget.TextView
 import java.lang.Math.log
 import kotlin.math.ln
 import kotlin.math.round
@@ -25,7 +26,7 @@ import androidx.core.graphics.createBitmap
  * видит `GO.enrgCalc.pA != 0.0f && GO.enrgCalc.pB != 0f && GO.enrgCalc.pC != 0f`):
  *  1. Канал курсора → энергия по полиному channelToEnergy(chan: Int)
  *  2. [globalObj.findIsotop] ищет ближайший по энергии в справочнике 47 изотопов
- *  3. Если найден — заполняет [globalObj.txtIsotopInfo] подсказкой
+ *  3. Если найден — заполняет [isotopeInfoView] подсказкой
  *  4. Если в справочнике указана `Activity > 0` и канал не у края массива → расчёт активности
  *     по площади пика минус фоновая по краям окна шириной `realResolution`
  *
@@ -41,6 +42,7 @@ class drawCursor {
     public var oldY: Float = 0.0f
     public var curChan: Int = 0
     public lateinit var cursorView: ImageView
+    public var isotopeInfoView: TextView? = null
     private var HSize: Int = 0
     private var VSize: Int = 0
     private lateinit var cursorBitmap: Bitmap
@@ -54,7 +56,7 @@ class drawCursor {
     /** Создаёт (или пересоздаёт при `GO.drawCursorObjectInit == true`) [cursorBitmap].
      *  При успешной инициализации сбрасывает [oldX] / [oldY] — иначе `hideCursor` в новой
      *  ориентации стирал бы пиксели по координатам прошлой. */
-    public fun init() {
+    public fun init(forceRecreate: Boolean = false) {
         if (!this::cursorView.isInitialized) {
             Log.e("BluZ-BT", "cursorView not init.")
             return
@@ -62,7 +64,7 @@ class drawCursor {
         // Пересоздаём bitmap при первом запуске или после поворота экрана (флаг GO.drawCursorObjectInit).
         // Иначе bitmap остаётся со старыми HSize/VSize, и курсор рисуется не на той позиции,
         // потому что новый cursorView имеет другие размеры.
-        if (GO.drawCursorObjectInit || !this::cursorBitmap.isInitialized) {
+        if (forceRecreate || !this::cursorBitmap.isInitialized || cursorView.width != HSize || cursorView.height != VSize) {
             HSize = cursorView.width
             VSize = cursorView.height
             if ((HSize == 0) or (VSize == 0)) {
@@ -71,7 +73,6 @@ class drawCursor {
                 cursorBitmap = createBitmap(HSize, VSize)
                 cursorCanvas = Canvas(cursorBitmap)
                 drawCursorInit = true
-                GO.drawCursorObjectInit = false
                 // Сбросим сохранённую позицию старого курсора, иначе hideCursor попытается
                 // стереть пиксели по координатам прошлой ориентации экрана.
                 oldX = 0.0f
@@ -120,7 +121,7 @@ class drawCursor {
      *  3. Вычисляет номер канала: `(x / drawSPECTER.xSize + xPosition).toInt()`
      *  4. По полиному channelToEnergy (chan: Int) энергия в кэВ (если калибровка задана)
      *  5. Рисует кружок на пересечении с логарифмическим графиком + подписи
-     *  6. Ищет изотоп в справочнике через [globalObj.findIsotop] → подсказка в [globalObj.txtIsotopInfo]
+    *  6. Ищет изотоп в справочнике через [globalObj.findIsotop] → подсказка в [isotopeInfoView]
      *
      * @param x Координата X в пикселях относительно [cursorView].
      * @param y Координата Y. Не используется напрямую — y определяется значением спектра.
@@ -183,17 +184,17 @@ class drawCursor {
             if(GO.enrgCalc.pA != 0f || GO.enrgCalc.pA != 0f || GO.enrgCalc.pC != 0f) {      // Имеет смысл только при наличии коэффициентов полинома
                 var isotop: globalObj.IsotopsCls = GO.findIsotop(tmpEnergy)
                 if (isotop.Energy == 0) {   // Изотоп в справочнике не найден
-                    GO.txtIsotopInfo?.visibility = android.view.View.INVISIBLE
-                    GO.txtIsotopInfo?.text = ""
+                    isotopeInfoView?.visibility = android.view.View.INVISIBLE
+                    isotopeInfoView?.text = ""
                 } else {
-                    GO.txtIsotopInfo?.visibility = android.view.View.VISIBLE
+                    isotopeInfoView?.visibility = android.view.View.VISIBLE
                     val low = isotop.Channel - GO.realResolution
                     val high = isotop.Channel + GO.realResolution
                     val n = GO.drawSPECTER.spectrData.size
                     // Активность считается только если окно [low..high] целиком внутри спектра
                     // и в справочнике указана энергозависимая чувствительность (Activity > 0).
                     if (isotop.Activity == 0 || low < 0 || high >= n) {
-                        GO.txtIsotopInfo?.text = GO.mainContext.getString(R.string.isotope_info, isotop.Name, isotop.Energy.toString())
+                        isotopeInfoView?.text = cursorView.context.getString(R.string.isotope_info, isotop.Name, isotop.Energy.toString())
                     } else {
                         /*
                         *   Расчитываем фоновую активность
@@ -212,12 +213,12 @@ class drawCursor {
                         if (activ < 0.0f) {     // Да, такое может быть из-за не правильного расчета фона
                             activ = 0.0f
                         }
-                        GO.txtIsotopInfo?.text = GO.mainContext.getString(R.string.isotope_info_activity, isotop.Name, isotop.Energy.toString(), round(activ).toString())
+                        isotopeInfoView?.text = cursorView.context.getString(R.string.isotope_info_activity, isotop.Name, isotop.Energy.toString(), round(activ).toString())
                     }
                 }
             } else {
                 // Калибровки нет — справочник не имеет смысла, скрываем подсказку.
-                GO.txtIsotopInfo?.visibility = android.view.View.INVISIBLE
+                isotopeInfoView?.visibility = android.view.View.INVISIBLE
             }
 
         } else {

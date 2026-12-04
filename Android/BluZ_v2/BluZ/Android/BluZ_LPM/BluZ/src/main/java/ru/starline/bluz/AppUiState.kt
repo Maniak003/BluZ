@@ -150,6 +150,8 @@ data class DoseDisplayState(
     val currentRateMicroRoentgenPerHour: Float? = null,
     val averageRateMicroRoentgenPerHour: Float? = null,
     val spectrometerAverageRateMicroRoentgenPerHour: Float? = null,
+    val spectrometerAverageCps: Float? = null,
+    val compensatedRateMicroRoentgenPerHour: Float? = null,
     val uncertaintyPercent: Float? = null,
     val alarmLevel: DoseAlarmLevel = DoseAlarmLevel.NORMAL,
 )

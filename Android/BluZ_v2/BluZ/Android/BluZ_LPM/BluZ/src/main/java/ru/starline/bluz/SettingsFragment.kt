@@ -1600,11 +1600,12 @@ class SettingsFragment : Fragment() {
         GO.cbVibroLevel2.isChecked = GO.propVibroLevel2
         GO.cbVibroLevel3.isChecked = GO.propVibroLevel3
         val df = DecimalFormat(GO.acuricyPatern, DecimalFormatSymbols(Locale.US))
-        GO.editPolinomA.setText(df.format(GO.propCoef4096A))
-        GO.editPolinomB.setText(df.format(GO.propCoef4096B))
-        GO.editPolinomC.setText(df.format(GO.propCoef4096C))
-        GO.editPolinomD.setText(df.format(GO.propCoef4096D))
-        GO.editPolinomE.setText(df.format(GO.propCoef4096E))
+        val hardwareDraft = (activity as? MainActivity)?.appViewModel?.state?.value?.hardwareConfig?.draft
+        GO.editPolinomA.setText(df.format(hardwareDraft?.calCoefficientA ?: GO.propCoef4096A))
+        GO.editPolinomB.setText(df.format(hardwareDraft?.calCoefficientB ?: GO.propCoef4096B))
+        GO.editPolinomC.setText(df.format(hardwareDraft?.calCoefficientC ?: GO.propCoef4096C))
+        GO.editPolinomD.setText(df.format(hardwareDraft?.calCoefficientD ?: GO.propCoef4096D))
+        GO.editPolinomE.setText(df.format(hardwareDraft?.calCoefficientE ?: GO.propCoef4096E))
         GO.editCPS2Rh.setText(GO.propCPS2UR.toString())
         GO.editHVoltage.setText(GO.propHVoltage.toString())
         GO.editHVTempCoef.setText(GO.propHVTempCoef.toString())
