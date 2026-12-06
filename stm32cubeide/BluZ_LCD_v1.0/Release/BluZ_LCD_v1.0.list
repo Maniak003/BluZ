@@ -12361,7 +12361,7 @@ Disassembly of section .text:
  8007cec:	8892      	ldrh	r2, [r2, #4]
  8007cee:	4ca3      	ldr	r4, [pc, #652]	@ (8007f7c <APP_BLE_Init+0x34c>)
  8007cf0:	f8ad 2034 	strh.w	r2, [sp, #52]	@ 0x34
- 8007cf4:	2237      	movs	r2, #55	@ 0x37
+ 8007cf4:	223d      	movs	r2, #61	@ 0x3d
  8007cf6:	7022      	strb	r2, [r4, #0]
  8007cf8:	2212      	movs	r2, #18
  8007cfa:	7062      	strb	r2, [r4, #1]
