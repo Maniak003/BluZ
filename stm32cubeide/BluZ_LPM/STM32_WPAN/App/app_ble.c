@@ -450,10 +450,10 @@ SVCCTL_UserEvtFlowStatus_t SVCCTL_App_Notification(void *p_Pckt)
           //hci_le_set_phy(p_enhanced_conn_complete->Connection_Handle, 0, HCI_TX_PHYS_LE_2M_PREF, HCI_RX_PHYS_LE_2M_PREF, 0);
 
           /* 50 ms, 0 latency, 500 ms timeout */
-          aci_l2cap_connection_parameter_update_req(p_enhanced_conn_complete->Connection_Handle,
-              40, 40,   // 50 ms
-              0,        // latency
-              500);     // timeout
+          //aci_l2cap_connection_parameter_update_req(p_enhanced_conn_complete->Connection_Handle,
+            //  1000, 2000,   // 50 ms
+            //  100,        // latency
+            //  5000);     // timeout
           /* USER CODE END HCI_EVT_LE_ENHANCED_CONN_COMPLETE */
           break; /* HCI_LE_ENHANCED_CONNECTION_COMPLETE_SUBEVT_CODE */
         }
@@ -497,13 +497,15 @@ SVCCTL_UserEvtFlowStatus_t SVCCTL_App_Notification(void *p_Pckt)
           /* USER CODE BEGIN HCI_EVT_LE_CONN_COMPLETE */
           /* 2 M PHY */
           //hci_le_set_phy(p_conn_complete->Connection_Handle, 0, HCI_TX_PHYS_LE_2M_PREF, HCI_RX_PHYS_LE_2M_PREF, 0);
-
+          // Запускаем таймер на 2 секунды (2000 мс)
+          //UTIL_TIMER_SetPeriod(&ConnParamUpdateTimer, 2000U);
+          //UTIL_TIMER_Start(&ConnParamUpdateTimer);
           /* 50 ms, 0 latency, 500 ms timeout */
           //aci_l2cap_connection_parameter_update_req(
           //    p_conn_complete->Connection_Handle,
-          //    40, 40,   // 50 ms
-          //    0,        // latency
-          //    500);     // timeout
+          //    1000, 1500,   // 50 ms
+          //    10,        // latency
+          //    5000);     // timeout
           /* USER CODE END HCI_EVT_LE_CONN_COMPLETE */
           break; /* HCI_LE_CONNECTION_COMPLETE_SUBEVT_CODE */
         }
@@ -1645,5 +1647,27 @@ void APP_BLE_Update_Manufacturer_Data(uint32_t data)
   // Вызов процедуры обновления рекламы
   APP_BLE_Procedure_Gap_Peripheral(PROC_GAP_PERIPH_ADVERTISE_DATA_UPDATE);
 }
+
+
+/*
+void ConnParamUpdateTimer_Callback(void *argument) {
+    // Используем правильный HCI LE команду
+    tBleStatus ret = hci_le_connection_update(
+        bleAppContext.BleApplicationContext_legacy.connectionHandle,
+        160,    // Min Interval: 40 * 1.25 = 50 ms
+        320,    // Max Interval: 60 * 1.25 = 75 ms
+        20,    // Latency: 10
+        600,   // Timeout: 100 * 10 = 1000 ms
+        0,     // Min CE Length
+        0      // Max CE Length
+    );
+
+    if (ret != BLE_STATUS_SUCCESS) {
+        LOG_INFO_APP("Failed to request connection update: 0x%02X\n", ret);
+    } else {
+        LOG_INFO_APP("Connection update requested.\n");
+    }
+}
+*/
 
 /* USER CODE END FD_WRAP_FUNCTIONS */

@@ -135,7 +135,7 @@ uint16_t HVoltage = 256, comparatorLevel = 256;						// Уровни настр�
 
 uint8_t notifyFlags = 0;											// 1 - Звук, 2 - Вибро, 4 - Led
 
-UTIL_TIMER_Object_t timerMeasureInterval, timerVibro, timerVibroOff, timerLed, timerTick;
+UTIL_TIMER_Object_t timerMeasureInterval, timerVibro, timerVibroOff, timerLed, timerTick/*, ConnParamUpdateTimer*/;
 
 /* USER CODE END PV */
 
@@ -156,6 +156,7 @@ void updateLedCb (void *arg);
 void ledActivate(void);
 void updateTickCb(void *arg);
 void tickSoundDeactivate(void);
+void ConnParamUpdateTimer_Callback(void *argument);
 
 /* USER CODE END PFP */
 
@@ -467,7 +468,8 @@ int main(void)
   UTIL_SEQ_RegTask(1<<CFG_TASK_TICK_REQ_ID, UTIL_SEQ_RFU, tickSoundDeactivate);
   UTIL_TIMER_Create(&(timerTick), TICK_PERIOD, UTIL_TIMER_ONESHOT, &updateTickCb, 0);
 
-
+  /* Запрос на обновление параметров соединения */
+  //UTIL_TIMER_Create(&ConnParamUpdateTimer, 0xFFFFFFFFU, UTIL_TIMER_ONESHOT, ConnParamUpdateTimer_Callback, NULL);
   /* Включим Sound */
   //findDevice = true;
   //NotifyAct(SOUND_NOTIFY /*| VIBRO_NOTIFY*/, 1);

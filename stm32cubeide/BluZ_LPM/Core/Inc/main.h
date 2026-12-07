@@ -133,6 +133,7 @@ extern uint8_t currentSamplingTime;
 extern bool requestHardwareInfo, requestSpectrum, requestDosimeter, requestState;
 extern uint32_t con_inter;
 extern uint16_t con_lat, con_tout;
+//extern UTIL_TIMER_Object_t ConnParamUpdateTimer;
 
 
 typedef enum commandTx {

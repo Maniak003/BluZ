@@ -31,6 +31,7 @@ extern "C" {
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include <stdbool.h>
+#include "main.h"
 //#include <main.h>
 /* USER CODE END Includes */
 
@@ -125,6 +126,7 @@ typedef enum
 /* USER CODE BEGIN EV */
 extern bool connectFlag;
 void BLE_GetConnParam(uint32_t c, uint16_t l, uint16_t t);
+
 /* USER CODE END EV */
 
 /* Exported macro ------------------------------------------------------------*/
