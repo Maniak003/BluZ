@@ -1257,10 +1257,7 @@ class SettingsFragment : Fragment() {
 
                 override fun spectrumCopy(channels: Int): DoubleArray {
                     val live = appViewModel.state.value.measurements.liveSpectrum
-                    if (live != null && live.channels >= channels) {
-                        return live.counts.toDoubleArray().copyOf(channels)
-                    }
-                    return app.spectrumRenderer.spectrData.copyOf(channels)
+                    return live?.counts?.toDoubleArray()?.copyOf(channels) ?: DoubleArray(channels)
                 }
 
                 override fun isSpectrometerRunning(): Boolean =

@@ -30,8 +30,8 @@ import androidx.core.graphics.createBitmap
 /**
  * Отрисовка живого спектра излучения через [Canvas]/[Bitmap].
  *
- * Один экземпляр живёт в `App.onCreate` (`App.spectrumRenderer`) — переживает пересоздание Activity
- * при повороте экрана, чтобы не терять накопленный спектр [spectrData] (4096 значений).
+ * Создаётся в `SpectrumFragment.onViewCreated` и данных спектра не хранит: рисует
+ * `AppUiState.measurements.liveSpectrum` из [AppViewModel.state].
  *
  * **Цикл отрисовки** ([redrawSpecter]):
  *  0. Коррекция DNL ([DnlCorrector]) если [flagDNL] — применяется первой
@@ -56,8 +56,8 @@ class drawSpecter {
     public var mlemBuffer = DoubleArray(4096)
     private var updatingDnlCheckBox = false
     var onCompMedCalculated: ((Float) -> Unit)? = null
-    public var deltaSpectr = DoubleArray(4096)
-    public var spectrData: DoubleArray = DoubleArray(4096)
+    /** Рабочий буфер отрисовки: заполняется из снапшота при каждой перерисовке, данных не хранит. */
+    private val sourceData: DoubleArray = DoubleArray(4096)
     public var tmpSpecterData: DoubleArray = DoubleArray(4096)
     public var flagDNL: Boolean = false
     public var flagSMA: Boolean = false
@@ -65,8 +65,7 @@ class drawSpecter {
     public var flagMLEM: Boolean = false
     public var flagMARKER: Boolean = false
     public var ResolutionSpectr: Int = 1024;
-    private var lastViewModelSpectrumChannels: Int? = null
-    private var lastViewModelSpectrumRevision: Long? = null
+    private var lastChannels: Int? = null
     public var koefLog: Double = 1.0
     public var koefLin: Double = 1.0
     public var xSize: Double = 1.0                          // Размер для одного канала.
@@ -74,38 +73,6 @@ class drawSpecter {
     private var indexMF: Int = 0
     private val dnlCorrector = DnlCorrector()
     public var cbDnl: CheckBox? = null
-    private var renderState: AppUiState? = null
-
-    fun setSpectrumSnapshot(snapshot: SpectrumSnapshot) {
-        if (lastViewModelSpectrumRevision == snapshot.revision) return
-
-        require(snapshot.channels in setOf(1024, 2048, 4096))
-        val resolutionChanged = lastViewModelSpectrumChannels != snapshot.channels
-        val values = snapshot.counts.toDoubleArray()
-        require(values.size == snapshot.channels)
-        spectrData.fill(0.0)
-        values.copyInto(spectrData)
-        ResolutionSpectr = snapshot.channels
-        if (resolutionChanged) {
-            dnlCorrector.reset()
-        }
-        lastViewModelSpectrumChannels = snapshot.channels
-        lastViewModelSpectrumRevision = snapshot.revision
-
-        /* Дельта относительно предыдущего кадра приходит из снапшота: один раз на кадр */
-        val delta = snapshot.delta
-        deltaSpectr.fill(0.0)
-        if (delta != null) {
-            for (channel in 0 until delta.size) {
-                deltaSpectr[channel] = delta[channel]
-            }
-        }
-    }
-
-    fun setRenderState(state: AppUiState) {
-        renderState = state
-        state.measurements.liveSpectrum?.let(::setSpectrumSnapshot)
-    }
 
     /** DNL определён только для 4096 каналов: при 1024/2048 прибор суммирует соседние каналы. */
     fun applyDnlEnabled(dnlEnabled: Boolean) {
@@ -160,12 +127,25 @@ class drawSpecter {
      */
     @RequiresApi(Build.VERSION_CODES.Q)
     @OptIn(ExperimentalUnsignedTypes::class)
-    fun redrawSpecter() {
+    fun redrawSpecter(state: AppUiState) {
         if (!this::specBitmap.isInitialized) {
             Log.w("BluZ-BT", "specBitmap not initialized, call init() first")
             return
         }
-        val state = renderState ?: return
+        val snapshot = state.measurements.liveSpectrum ?: return
+        require(snapshot.channels in setOf(1024, 2048, 4096))
+        require(snapshot.counts.size == snapshot.channels)
+        if (lastChannels != snapshot.channels) {
+            dnlCorrector.reset()
+        }
+        lastChannels = snapshot.channels
+        ResolutionSpectr = snapshot.channels
+        sourceData.fill(0.0)
+        for (index in 0 until snapshot.channels) {
+            sourceData[index] = snapshot.counts[index]
+        }
+        /* Дельта относительно предыдущего кадра приходит из снапшота: один раз на кадр */
+        val delta = snapshot.delta
         val hardwareConfig = state.hardwareConfig.activeConfig?.values
             ?: state.hardwareConfig.latestObserved?.values
         val graphSettings = state.appSettings.graph
@@ -204,10 +184,10 @@ class drawSpecter {
         applyDnlEnabled(displayState.dnlEnabled)
         /* DNL работает только с полным 4096-канальным спектром */
         val source = if (displayState.dnlEnabled && ResolutionSpectr == 4096) {
-            dnlCorrector.apply(spectrData)
+            dnlCorrector.apply(sourceData)
         } else {
             dnlCorrector.reset()    // копия спектра устарела, пока коррекция не применялась
-            spectrData
+            sourceData
         }
         for (ttt: Int in 0 until ResolutionSpectr - smoothingWindow) {
             if (ttt > rejectedChannels) {
@@ -270,7 +250,7 @@ class drawSpecter {
                 rejectChannels = rejectedChannels,
                 graphType = graphType,
                 onChannelRendered = { channel, sourceChannel, x, logarithmicY ->
-                    if (displayState.markerEnabled && deltaSpectr[sourceChannel] > 0) {
+                    if (displayState.markerEnabled && delta != null && delta[sourceChannel] > 0) {
                         if (hasCoef) {
                             paintMarker.color = when {
                                 hardwareConfig?.level1?.let { doze < it } == true -> Color.GREEN
@@ -307,9 +287,9 @@ class drawSpecter {
         ) {
             DoseCalculator.calculateH10DoseSafe(
                 DoseCalculator.chiVectorOrg,
-                spectrData,
+                sourceData,
                 false,
-                state.measurements.liveSpectrum?.acquisitionTimeSeconds?.toDouble() ?: 0.0,
+                snapshot.acquisitionTimeSeconds.toDouble(),
                 maxEnergy.toFloat()
             ).toFloat()
         } else {
@@ -386,8 +366,7 @@ class drawSpecter {
         Log.d("DOSE_DEBUG", "===============================")
     }
 
-    /** Заливает [specCanvas] чёрным, **не** сбрасывает [spectrData]. Используется
-     *  перед перерисовкой, чтобы убрать старые штрихи. */
+    /** Заливает [specCanvas] чёрным. Используется перед перерисовкой, чтобы убрать старые штрихи. */
     fun clearSpecter() {
         //Log.d("BluZ-BT", "Clear specter.")
         if ((HSize > 0) and (VSize > 0)) {
@@ -397,14 +376,13 @@ class drawSpecter {
             Log.e("BluZ-BT", "HSize: $HSize, VSize: $VSize")
         }
     }
-    /** **Сбрасывает данные спектра** ([spectrData], [tmpSpecterData] — обнуляет все 4096
-     *  значений) и заливает canvas чёрным. Вызывается из обработчика `buttonClearSpectr` в
-     *  SpectrumFragment перед `sendCommand(1u)` (очистка в приборе). */
+    /** **Сбрасывает отрисованный спектр** ([tmpSpecterData] — обнуляет все 4096
+     *  значений, коррекцию DNL) и заливает canvas чёрным. Вызывается из обработчика
+     *  `buttonClearSpectr` в SpectrumFragment после `sendCommand(1u)` (очистка в приборе). */
     fun resetSpecter() {
         //Log.d("BluZ-BT", "Clear specter.")
         for (ttt: Int in 0 until 4096) {
             tmpSpecterData[ttt] = 0.0
-            spectrData[ttt] = 0.0
         }
         dnlCorrector.reset()
         if ((HSize > 0) and (VSize > 0)) {

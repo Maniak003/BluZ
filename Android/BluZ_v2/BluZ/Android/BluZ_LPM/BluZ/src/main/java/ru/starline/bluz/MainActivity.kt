@@ -434,12 +434,6 @@ public class MainActivity : FragmentActivity() {
     // --- Device frame side effects ---
 
     private fun observeFrameSideEffects() {
-        /* Данные спектра и строки спектрограммы копятся всегда; рисуют только видимые фрагменты */
-        lifecycleScope.launch {
-            appViewModel.state.collect { state ->
-                (application as App).spectrumRenderer.setRenderState(state)
-            }
-        }
         lifecycleScope.launch {
             bluetooth.deviceFrameUpdates.collect { update ->
                 val recordingTrackId = appViewModel.state.value.track.recordingTrackId

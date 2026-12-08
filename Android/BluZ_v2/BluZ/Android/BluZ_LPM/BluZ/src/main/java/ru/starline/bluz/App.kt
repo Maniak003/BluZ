@@ -5,7 +5,6 @@ import android.content.ContentValues
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import androidx.core.content.ContextCompat
 import com.yandex.mapkit.MapKitFactory
 import ru.starline.bluz.BuildConfig
 import java.io.PrintWriter
@@ -23,22 +22,13 @@ import java.util.Locale
  *  1. Применяет тему через [ThemePrefs.apply] — нужно ДО создания Activity, чтобы
  *     `AppCompatDelegate.setDefaultNightMode` сработал
  *  2. Инициализирует Yandex MapKit с API-ключом из `BuildConfig.MAPKIT_API_KEY`
- *  3. **Создаёт singleton draw-объекты** ([drawSpecter],
- *     [drawCursor]) и хранит их в полях `App`.
  *
- * **Почему draw-объекты живут здесь, а не в [MainActivity].** Activity пересоздаётся при
- * повороте экрана; данные спектра ([drawSpecter.spectrData], 4096 значений) и истории —
- * не должны пропадать. Application живёт всё время существования процесса.
- *
- * Bitmap-буферы внутри draw-объектов пересоздаются фрагментами при получении новых размеров view.
+ * Draw-объекты здесь не живут: каждый фрагмент создаёт свой и рисует то, что лежит в
+ * [AppViewModel] (state и [AppViewModel.spectrogram]).
  *
  * **Имя файла:** исторически `YandexMapActivity.kt`. Реальной Activity здесь нет.
  */
 class App : Application() {
-    lateinit var spectrumRenderer: drawSpecter
-        private set
-    lateinit var cursorRenderer: drawCursor
-        private set
     /** Единственное BLE-соединение приложения; создаётся при первом обращении. */
     val bluetoothInterface: BluetoothInterface by lazy { BluetoothInterface(this) }
 
@@ -49,14 +39,6 @@ class App : Application() {
 
         MapKitFactory.setApiKey(BuildConfig.MAPKIT_API_KEY)
         MapKitFactory.initialize(this)
-
-        spectrumRenderer = drawSpecter()
-        cursorRenderer = drawCursor(
-            spectrumRenderer = spectrumRenderer,
-            cursorColorProvider = { ContextCompat.getColor(this, R.color.activeColorCursor) },
-            isotopeLookup = IsotopeCatalog::find,
-            resolutionWindowProvider = { PEAK_RESOLUTION_CHANNELS },
-        )
     }
 
     private fun installCrashLogHandler() {

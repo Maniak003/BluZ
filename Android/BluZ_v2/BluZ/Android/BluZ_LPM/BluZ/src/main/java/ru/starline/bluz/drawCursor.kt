@@ -47,10 +47,9 @@ class drawCursor(
     public var curChan: Int = 0
     public lateinit var cursorView: ImageView
     public var isotopeInfoView: TextView? = null
-    /** Число каналов показанного спектра и калибровка активного конфига; ставятся фрагментом из state. */
-    public var channels: Int = 1024
+    /** Показанный снапшот живого спектра и калибровка активного конфига; ставятся фрагментом из state. */
+    public var snapshot: SpectrumSnapshot? = null
     public var calibration: EnergyCalibration = EnergyCalibration()
-    public var spectrometerTimeSeconds: UInt = 0u
     private var HSize: Int = 0
     private var VSize: Int = 0
     private lateinit var cursorBitmap: Bitmap
@@ -139,7 +138,7 @@ class drawCursor(
             val aCursor: Paint = Paint()
             aCursor.color = cursorColorProvider()
             val calibration = calibration
-            val channels = channels
+            val channels = snapshot?.channels ?: 1024
             val resolutionWindow = resolutionWindowProvider()
             aCursor.textSize = 20.0f;
             aCursor.isFilterBitmap = false;
@@ -202,22 +201,24 @@ class drawCursor(
                     val isotopChannel = calibration.energyToChannel(isotop.energy.toFloat(), channels)
                     val low = isotopChannel - resolutionWindow
                     val high = isotopChannel + resolutionWindow
-                    val n = spectrumRenderer.spectrData.size
+                    val counts = snapshot?.counts
+                    val n = counts?.size ?: 0
+                    val spectrometerTimeSeconds = snapshot?.acquisitionTimeSeconds ?: 0u
                     // Активность считается только если окно [low..high] целиком внутри спектра
                     // и в справочнике указана энергозависимая чувствительность (Activity > 0).
-                    if (isotop.activity == 0 || low < 0 || high >= n) {
+                    if (counts == null || isotop.activity == 0 || low < 0 || high >= n) {
                         isotopeInfoView?.text = cursorView.context.getString(R.string.isotope_info, isotop.name, isotop.energy.toString())
                     } else {
                         /*
                         *   Расчитываем фоновую активность
                         *   (Y[isotopChannel - resolutionWindow] + Y[isotopChannel + resolutionWindow]) / 2 * 2 * resolutionWindow
                         */
-                        var cntFon : Int = resolutionWindow * (spectrumRenderer.spectrData[low].toInt() + spectrumRenderer.spectrData[high].toInt())
+                        var cntFon : Int = resolutionWindow * (counts[low].toInt() + counts[high].toInt())
 
                         /* Получим количество импульсов в диапазоне разрешения */
                         var cntPulse: Int = 0
                         for (ixCh in low .. high) {
-                            cntPulse += spectrumRenderer.spectrData[ixCh].toInt()
+                            cntPulse += counts[ixCh].toInt()
                         }
                         /* Расчет активности */
                         cntPulse -= cntFon
