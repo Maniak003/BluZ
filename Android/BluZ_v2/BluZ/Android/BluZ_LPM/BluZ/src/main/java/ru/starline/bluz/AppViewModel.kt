@@ -609,10 +609,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 _state.update { current ->
                     val liveSpectrum = frame.spectrumData?.let { values ->
+                        val previousCounts = current.measurements.liveSpectrum
+                            ?.counts?.takeIf { it.size == values.size }
                         SpectrumSnapshot(
                             channels = values.size,
                             frameType = frame.frameType,
                             counts = ImmutableDoubleSeries.copyOf(values),
+                            delta = previousCounts?.let { previous ->
+                                ImmutableDoubleSeries.copyOf(
+                                    DoubleArray(values.size) { values[it] - previous[it] }
+                                )
+                            },
                             acquisitionTimeSeconds = frame.hardwareConfig.spectrometerTime,
                             pulseCount = frame.hardwareConfig.spectrometerPulse,
                             revision = (current.measurements.liveSpectrum?.revision ?: 0L) + 1,

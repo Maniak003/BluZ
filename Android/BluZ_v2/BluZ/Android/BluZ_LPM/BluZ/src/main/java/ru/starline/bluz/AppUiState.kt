@@ -136,6 +136,8 @@ data class SpectrumSnapshot(
     val channels: Int,
     val frameType: Int,
     val counts: ImmutableDoubleSeries,
+    /** Разница с предыдущим кадром живого спектра; null для первого кадра, смены разрешения и истории. */
+    val delta: ImmutableDoubleSeries? = null,
     val acquisitionTimeSeconds: UInt,
     val pulseCount: UInt,
     val revision: Long,

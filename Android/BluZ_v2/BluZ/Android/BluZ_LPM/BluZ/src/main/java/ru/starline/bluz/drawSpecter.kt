@@ -64,9 +64,7 @@ class drawSpecter {
     private var updatingDnlCheckBox = false
     var onSpectrogramUpdated: (() -> Unit)? = null
     var onCompMedCalculated: ((Float) -> Unit)? = null
-    public var oldSpecter = DoubleArray(4096)
     public var deltaSpectr = DoubleArray(4096)
-    public var firstCompare = true
     public var spectrData: DoubleArray = DoubleArray(4096)
     public var tmpSpecterData: DoubleArray = DoubleArray(4096)
     public var flagDNL: Boolean = false
@@ -98,31 +96,57 @@ class drawSpecter {
         values.copyInto(spectrData)
         ResolutionSpectr = snapshot.channels
         if (resolutionChanged) {
-            firstCompare = true
             dnlCorrector.reset()
         }
         lastViewModelSpectrumChannels = snapshot.channels
         lastViewModelSpectrumRevision = snapshot.revision
+
+        /* Дельта относительно предыдущего кадра приходит из снапшота: один раз на кадр */
+        val delta = snapshot.delta
+        deltaSpectr.fill(0.0)
+        if (delta != null) {
+            for (channel in 0 until delta.size) {
+                deltaSpectr[channel] = delta[channel]
+            }
+            if (spectrogramActive) {
+                writeSpectrogramRow(delta)
+            }
+        }
+    }
+
+    /** Запись строки спектрограммы: дельта, свёрнутая до [colsSGramm] колонок. */
+    private fun writeSpectrogramRow(delta: ImmutableDoubleSeries) {
+        val rejectedChannels = renderState?.appSettings?.graph?.rejectedChannels?.coerceAtLeast(0) ?: 0
+        val convert1024 = when (delta.size) {
+            2048 -> 2
+            4096 -> 4
+            else -> 1
+        }
+        var summChan = 0.0
+        for (channel in 0 until delta.size) {
+            if (channel > rejectedChannels) {
+                summChan += delta[channel]
+            }
+            if (channel % convert1024 == 0) {
+                sGrammBuffer[sGrammIndex][channel / convert1024] = summChan
+                summChan = 0.0
+            }
+        }
+        sGrammIndex++
+        if (sGrammIndex >= rowsSGramm) {
+            sGrammIndex = 0
+        }
+        onSpectrogramUpdated?.invoke()
     }
 
     fun setSpectrogramActive(active: Boolean) {
-        if (spectrogramActive != active) {
-            spectrogramActive = active
-            if (active) {
-                firstCompare = true
-            }
-        }
+        spectrogramActive = active
     }
 
     fun setRenderState(state: AppUiState) {
-        state.measurements.liveSpectrum?.let(::setSpectrumSnapshot)
         renderState = state
-        if (spectrogramActive != state.spectrogramActive) {
-            spectrogramActive = state.spectrogramActive
-            if (spectrogramActive) {
-                firstCompare = true
-            }
-        }
+        spectrogramActive = state.spectrogramActive
+        state.measurements.liveSpectrum?.let(::setSpectrumSnapshot)
     }
 
     /** DNL определён только для 4096 каналов: при 1024/2048 прибор суммирует соседние каналы. */
@@ -227,26 +251,6 @@ class drawSpecter {
             dnlCorrector.reset()    // копия спектра устарела, пока коррекция не применялась
             spectrData
         }
-        var convert1024 = 1
-        var summChan = 0.0
-        when (ResolutionSpectr) {
-            1024 -> {
-                convert1024 = 1
-            }
-
-            2048 -> {
-                convert1024 = 2
-            }
-
-            4096 -> {
-                convert1024 = 4
-            }
-            else -> {
-                convert1024 = 1
-            }
-        }
-
-
         for (ttt: Int in 0 until ResolutionSpectr - smoothingWindow) {
             if (ttt > rejectedChannels) {
                 /* SMA фильтр */
@@ -269,41 +273,9 @@ class drawSpecter {
                         indexMF = 0
                     }
                 }*/
-                /* Сохранение дельты относительно предыдущего спектра */
-                if (firstCompare) {
-                    oldSpecter[ttt] = source[ttt]
-                    deltaSpectr[ttt] = 0.0
-                } else {
-                    deltaSpectr[ttt] = source[ttt] - oldSpecter[ttt]
-                    oldSpecter[ttt] = source[ttt]
-                    /* Запись спектрограммы */
-                    if (onSpectrogramUpdated != null) {
-                        summChan += deltaSpectr[ttt]
-                        if (ttt % convert1024 == 0) {
-                            sGrammBuffer[sGrammIndex][ttt / convert1024] = summChan
-                            summChan = 0.0
-                        }
-                    }
-                }
             } else {
                 tmpSpecterData[ttt] = 0.0       // Удалим данные из не используемых каналов
             }
-        }
-
-        /* Необходимость обновления спектрограммы */
-        if (spectrogramActive) {
-            firstCompare = false
-            sGrammIndex++
-            //Log.i("BluZ-BT", "Next sGram row. ${sGrammIndex}")
-            if (sGrammIndex >= rowsSGramm) {
-                sGrammIndex = 0
-            }
-            onSpectrogramUpdated?.invoke()
-        }
-
-        /* Флаг первого заполнения дельты спектра */
-        if (displayState.markerEnabled) {
-            firstCompare = false
         }
 
         xSize = HSize.toDouble() / ResolutionSpectr * zoom
