@@ -481,16 +481,22 @@ class SpectrumFragment : Fragment() {
             spectrumDoseUnit?.text = if (currentCps == null) unit else "cps"
         }
 
+        val spectrometerPulses = state.measurements.liveSpectrum?.pulseCount
+        val accuracy = if (spectrometerPulses != null && spectrometerPulses > 0u) {
+            "(%.1f%%)".format(300.0 / kotlin.math.sqrt(spectrometerPulses.toDouble()))
+        } else {
+            ""
+        }
+
         if (hasDoseCoefficient && averageDose != null) {
             val (value, scaledUnit) = DoseDisplayFormatter.formatMicroRoentgenPerHour(requireContext(), averageDose, useSievert)
-            spectrumAverageValue?.text = value
+            spectrumAverageValue?.text = value + accuracy
             spectrumAverageUnit?.text = scaledUnit
         } else {
-            spectrumAverageValue?.text = averageCps?.let { "%.2f".format(it) } ?: "0.00"
+            spectrumAverageValue?.text = (averageCps?.let { "%.2f".format(it) } ?: "0.00") + accuracy
             spectrumAverageUnit?.text = if (averageCps == null) unit else "cps"
         }
 
-        val spectrometerPulses = state.measurements.liveSpectrum?.pulseCount
         spectrumPulseCount?.text = getString(R.string.spec_counts_fmt, spectrometerPulses?.toString() ?: "0")
         val overloadColor = if (state.measurements.overload == true) R.color.bz_danger else R.color.bz_accent
         val textColor = ContextCompat.getColor(requireContext(), overloadColor)
