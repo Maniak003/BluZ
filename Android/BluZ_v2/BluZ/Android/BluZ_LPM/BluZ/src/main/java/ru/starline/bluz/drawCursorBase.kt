@@ -50,6 +50,9 @@ abstract class drawCursorBase(
     private lateinit var cursorCanvas: Canvas
     public var drawCursorInit: Boolean = false
     private var Ylog: Float = 0.0f
+    /** Позиции подписей счётчика и энергии; сдвигаются вверх, если у низа графика не помещаются. */
+    private var countsY: Float = 0.0f
+    private var energyY: Float = 0.0f
     private var tmpCounts: Int = 0
     private var tmpEnergy: Int = 0
     private var tmpChann: Int = 0
@@ -106,10 +109,10 @@ abstract class drawCursorBase(
             hCursor.style = Paint.Style.STROKE
             cursorCanvas.drawCircle(oldX, Ylog, 10.0f, hCursor)
             hCursor.style = Paint.Style.FILL
-            cursorCanvas.drawText(tmpCounts.toString(), oldX + 10, Ylog + 4, hCursor) //Erase counts text
+            cursorCanvas.drawText(tmpCounts.toString(), oldX + 10, countsY, hCursor) //Erase counts text
             cursorCanvas.save()
-            cursorCanvas.rotate(90f, oldX + 3, Ylog + 10)
-            cursorCanvas.drawText(energyLabel(), oldX + 3, Ylog + 10, hCursor)
+            cursorCanvas.rotate(90f, oldX + 3, energyY)
+            cursorCanvas.drawText(energyLabel(), oldX + 3, energyY, hCursor)
             cursorCanvas.restore()
         }
     }
@@ -162,9 +165,18 @@ abstract class drawCursorBase(
         aCursor.style = Paint.Style.STROKE
         cursorCanvas.drawCircle(x, Ylog, 10.0f, aCursor)
         aCursor.style = Paint.Style.FILL
-        cursorCanvas.drawText(tmpCounts.toString(), x + 10, Ylog + 4, aCursor) // Counts
-        cursorCanvas.withRotation(90f, x + 3, Ylog + 10) {
-            drawText(energyLabel(), x + 3, Ylog + 10, aCursor) // Energy
+        countsY = Ylog + 4
+        energyY = Ylog + 10
+        // Подпись энергии идёт вниз от energyY; у низа графика (малые отсчёты) сдвигаем её
+        // вверх, чтобы она не обрезалась, а счётчик ставим над ней.
+        val energyBottom = energyY + aCursor.measureText(energyLabel())
+        if (energyBottom > VSize) {
+            energyY -= energyBottom - VSize
+            countsY = energyY - 4
+        }
+        cursorCanvas.drawText(tmpCounts.toString(), x + 10, countsY, aCursor) // Counts
+        cursorCanvas.withRotation(90f, x + 3, energyY) {
+            drawText(energyLabel(), x + 3, energyY, aCursor) // Energy
         }
 
         oldX = x
