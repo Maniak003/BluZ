@@ -418,14 +418,40 @@ class SpectrumFragment : Fragment() {
     private fun renderLiveSpectrumIfNeeded(state: AppUiState) {
         val renderer = liveRenderer ?: return
         val key = spectrumDrawKey(state)
-        if (key == drawnKey || !isResumed || !renderer.imgView.isLaidOut) return
+        if (key == drawnKey || !isResumed) return
+        if (renderer.imgView.width <= 0 || renderer.imgView.height <= 0) {
+            /* Размеров ещё нет (кадр пришёл до layout): дорисуем сразу после layout.
+               isLaidOut не проверяем: внутри OnLayoutChangeListener он ещё false, и повтор зациклился бы */
+            retryAfterNextLayout(renderer.imgView)
+            return
+        }
+        renderer.init()
         if (renderer.HSize <= 0 || renderer.VSize <= 0) return
         renderer.clearSpecter()
         renderer.redrawSpecter(state)
         drawnKey = key
     }
 
+    private var layoutRetryPending = false
+
+    /** Одна отложенная попытка на следующий layout; сразу не выполняется, поэтому рекурсии нет. */
+    private fun retryAfterNextLayout(view: View) {
+        if (layoutRetryPending) return
+        layoutRetryPending = true
+        view.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(
+                v: View, left: Int, top: Int, right: Int, bottom: Int,
+                oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int,
+            ) {
+                v.removeOnLayoutChangeListener(this)
+                layoutRetryPending = false
+                renderLatestLiveSpectrum()
+            }
+        })
+    }
+
     override fun onDestroyView() {
+        layoutRetryPending = false
         liveRenderer = null
         spectrumDoseValue = null
         spectrumAverageValue = null
