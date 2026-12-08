@@ -1174,7 +1174,7 @@ class globalObj {
         if (GO.oneShotBLETimer) {
             return
         }
-        GO.drawLOG.appendAppLogs("Start BLE timer.", 4)
+        AppLogStore.append("Start BLE timer.", 4)
         GO.oneShotBLETimer = true
         GO.needTerminate = false
         Log.d("BluZ-BT", "mac addr: " + GO.LEMAC + " Resolution: " + GO.spectrResolution.toString())
@@ -1183,7 +1183,7 @@ class globalObj {
             Log.d("BluZ-BT", "Start timer")
             GO.tmFull.startTimer();
         } else {                                            // MAC адрес не настроен, переходим к настройкам
-            GO.drawLOG.appendAppLogs("MAC address not set.", 0)
+            AppLogStore.append("MAC address not set.", 0)
             //GO.viewPager.setCurrentItem(0, false)
             //GO.viewPager.setCurrentItem(4, false)
             Toast.makeText(GO.mainContext, GO.mainContext.getString(R.string.mac_not_set), Toast.LENGTH_LONG ).show()

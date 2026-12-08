@@ -14,7 +14,7 @@ import java.util.Locale
  * Управление логами приложения и прибора. **Не рисует на Canvas** — работает с TextView
  * через HTML-форматирование.
  *
- * **Application log** ([appendAppLogs]) — пишет в [AppLogStore]; HTML строится при рендере.
+ * **Application log** ([AppLogStore.append]) — пишет в [AppLogStore]; HTML строится при рендере.
  * Уровень фильтрации задаётся [AppLogStore.levelThreshold] (0..5).
  *
  * **Hardware log** ([updateLogs]) — 50 последних событий прибора (массив [logData]).
@@ -36,21 +36,6 @@ class drawLogs {
     public lateinit var appLogText: TextView
     private var sdf: SimpleDateFormat = SimpleDateFormat("dd-MM-yyyy HH:mm:ss", Locale.US)
 
-    /*
-    *   События приложения
-    * lev:
-    * 0 - Ошибка
-    * 1 - Информация
-    * 2 - Предупреждение
-    * 3 - Успешно
-    * 4 - Отладка
-    * 5 - Отдадка 2
-    *
-    */
-    /** Добавляет запись в [AppLogStore]. */
-    fun appendAppLogs(evtText: String, lev: Int) {
-        AppLogStore.append(evtText, lev)
-    }
 
     /** Рисует app-log TextView из [entries] (parse HTML), автоскролл вниз. */
     fun renderAppLogs(entries: List<AppLogEntry>) {

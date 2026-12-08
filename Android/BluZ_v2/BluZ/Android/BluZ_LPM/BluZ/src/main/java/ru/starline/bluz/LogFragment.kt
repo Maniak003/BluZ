@@ -64,11 +64,11 @@ class LogFragment : Fragment() {
                 if (!direct.exists()) {
                     if (direct.mkdir()) {
                         Log.d("BluZ-BT", "SD Path: $SDPath/BluZ")
-                        logRenderer.appendAppLogs("Create ok dir: ${direct}", 3)
+                        AppLogStore.append("Create ok dir: ${direct}", 3)
                     } else {
                         Log.d("BluZ-BT", "Create dir error.")
                         Toast.makeText(context, getString(R.string.log_toast_dir_error), Toast.LENGTH_LONG).show()
-                        logRenderer.appendAppLogs("Create error dir: ${direct}", 0)
+                        AppLogStore.append("Create error dir: ${direct}", 0)
                         errFlag = true
                     }
                 }
@@ -76,7 +76,7 @@ class LogFragment : Fragment() {
                     val myFile = File("$SDPath/BluZ/$fileName.html")
                     if (myFile.createNewFile()) {
                         Log.d("BluZ-BT", "File create Ok.")
-                        logRenderer.appendAppLogs("Create ok file: ${myFile}", 3)
+                        AppLogStore.append("Create ok file: ${myFile}", 3)
                         val outputStream = FileOutputStream(myFile)
                         outputStream.write(AppLogStore.toHtml(AppLogStore.entries.value).toByteArray())
                         outputStream.close()
@@ -88,7 +88,7 @@ class LogFragment : Fragment() {
                 }
             } catch (e: Exception) {
                 Log.e("BluZ-BT", "Error: ${e.message}")
-                logRenderer.appendAppLogs("Save: ${e.message}", 0)
+                AppLogStore.append("Save: ${e.message}", 0)
             }
         }
 

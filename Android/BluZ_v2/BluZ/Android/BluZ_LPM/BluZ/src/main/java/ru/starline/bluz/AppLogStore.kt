@@ -29,6 +29,10 @@ object AppLogStore {
         .ofPattern("dd-MM-yyyy HH:mm:ss", Locale.US)
         .withZone(ZoneId.systemDefault())
 
+    /**
+     * level: 0 - Ошибка, 1 - Информация, 2 - Предупреждение, 3 - Успешно,
+     * 4 - Отладка, 5 - Отладка 2.
+     */
     fun append(message: String, level: Int) {
         if (levelThreshold < level) return
         val entry = AppLogEntry(

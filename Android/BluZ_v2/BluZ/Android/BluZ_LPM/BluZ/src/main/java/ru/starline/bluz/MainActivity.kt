@@ -206,13 +206,13 @@ public class MainActivity : FragmentActivity() {
         if (checkSerice()) {
             GO.drawObjectInit = true
             Log.d("BluZ-BT", "Service is real running")
-            GO.drawLOG.appendAppLogs("Service running.", 4)
+            AppLogStore.append("Service running.", 4)
             stopService(Intent(this, BleMonitoringService::class.java))
             getSharedPreferences("app_state", Context.MODE_PRIVATE).edit {
                 putBoolean("is_ble_service_running", false)}
         } else {
             Log.d("BluZ-BT", "Service not running")
-            GO.drawLOG.appendAppLogs("Service not running.", 4)
+            AppLogStore.append("Service not running.", 4)
         }
         /* Переключение ориентации экрана */
         //orientationListener.enable()
@@ -248,7 +248,7 @@ public class MainActivity : FragmentActivity() {
 
         if (allGranted) {
             Log.d("BluZ-BT", "All permission granted!")
-            GO.drawLOG.appendAppLogs("Permission granted.", 3)
+            AppLogStore.append("Permission granted.", 3)
             GO.allPermissionAccept = true
             GO.startBluetoothTimer()
             // initApplication()
@@ -279,7 +279,7 @@ public class MainActivity : FragmentActivity() {
         setContentView(R.layout.activity_main)
         applySystemBarsForTheme()
         if (savedInstanceState != null) {
-            GO.drawLOG.appendAppLogs("Second create !", 0)
+            AppLogStore.append("Second create !", 0)
         }
         GO.mainContext = applicationContext
         val mainLayout = findViewById<View>(R.id.main)
@@ -331,7 +331,7 @@ public class MainActivity : FragmentActivity() {
         GO.txtStat2 = findViewById(R.id.textStatistic2)
         GO.txtStat3 = findViewById(R.id.textStatistic3)
         // textIsotopInfo биндится в SpectrumFragment (живёт внутри chart card)
-        GO.drawLOG.appendAppLogs("Start app pid=${android.os.Process.myPid()} uid=${android.os.Process.myUid()}", 1)
+        AppLogStore.append("Start app pid=${android.os.Process.myPid()} uid=${android.os.Process.myUid()}", 1)
         lifecycleScope.launch {
             val dao = GO.dao
             appViewModel.observeDetectorDao(dao)
@@ -656,7 +656,7 @@ public class MainActivity : FragmentActivity() {
         } else {
             // Все разрешения уже есть
             GO.allPermissionAccept = true
-            GO.drawLOG.appendAppLogs("All permission granted.", 3)
+            AppLogStore.append("All permission granted.", 3)
             //GO.startBluetoothTimer()
         }
     }

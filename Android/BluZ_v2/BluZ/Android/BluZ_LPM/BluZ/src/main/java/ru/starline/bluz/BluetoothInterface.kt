@@ -139,12 +139,12 @@ class BluetoothInterface {
         @SuppressLint("MissingPermission")
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             super.onScanResult(callbackType, result)
-            GO.drawLOG.appendAppLogs("Scan callback.", 5)
+            AppLogStore.append("Scan callback.", 5)
             if (result.device == null || TextUtils.isEmpty(result.device.name)) return
             Log.d("BluZ-BT", "${result.device.name} ${result.device.address}")
             if (result.device.name == GO.propCfgBLEDeviceName) {
                 LEMACADDRESS = result.device.address
-                GO.drawLOG.appendAppLogs("Found MAC: $LEMACADDRESS.", 4)
+                AppLogStore.append("Found MAC: $LEMACADDRESS.", 4)
                 MainScope().launch {
                     withContext(Dispatchers.Main) {
                         txtMACADDRESS.setText(LEMACADDRESS)
@@ -168,7 +168,7 @@ class BluetoothInterface {
     @SuppressLint("MissingPermission")
     fun startScan(textMAC: EditText) {
         txtMACADDRESS = textMAC
-        GO.drawLOG.appendAppLogs("Request scan LE.", 3)
+        AppLogStore.append("Request scan LE.", 3)
         GO.tmFull.stopTimer()
         destroyDevice()
         connected = false
@@ -178,7 +178,7 @@ class BluetoothInterface {
             }
         }
         if (!BTA.isEnabled) {
-            GO.drawLOG.appendAppLogs("BLE disable.", 0)
+            AppLogStore.append("BLE disable.", 0)
             MainScope().launch {
                 withContext(Dispatchers.Main) {
                     Toast.makeText(GO.mainContext, GO.mainContext.getString(R.string.bt_toast_disabled), Toast.LENGTH_LONG).show()
@@ -191,7 +191,7 @@ class BluetoothInterface {
                 }
             }
         } else {
-            GO.drawLOG.appendAppLogs("Start scan LE.", 3)
+            AppLogStore.append("Start scan LE.", 3)
             BTS.startScan(leScanCallback)
             Log.d("BluZ-BT", "LE scanning.")
         }
@@ -201,7 +201,7 @@ class BluetoothInterface {
     @SuppressLint("MissingPermission")
     fun stopScan() {
         BTS.stopScan(leScanCallback)
-        GO.drawLOG.appendAppLogs("Stop scan.", 1)
+        AppLogStore.append("Stop scan.", 1)
     }
 
     /** Discovery-режим: ищет ВСЕ устройства с именем `BluZ` в течение `durationMs`.
@@ -222,29 +222,29 @@ class BluetoothInterface {
                 if (result.device.name == GO.propCfgBLEDeviceName) {
                     val mac = result.device.address
                     if (found.add(mac)) {
-                        GO.drawLOG.appendAppLogs("Discovery: found $mac", 4)
+                        AppLogStore.append("Discovery: found $mac", 4)
                         MainScope().launch { onFound(mac) }
                     }
                 }
             }
         }
         if (!BTA.isEnabled) {
-            GO.drawLOG.appendAppLogs("BLE disable.", 0)
+            AppLogStore.append("BLE disable.", 0)
             return MainScope().launch { onComplete() }
         }
         GO.tmFull.stopTimer()
         destroyDevice()
         connected = false
-        GO.drawLOG.appendAppLogs("Start discovery scan ($durationMs ms).", 3)
+        AppLogStore.append("Start discovery scan ($durationMs ms).", 3)
         BTS.startScan(discoveryCallback)
         val job = MainScope().launch {
             try {
                 kotlinx.coroutines.delay(durationMs)
             } finally {
                 try { BTS.stopScan(discoveryCallback) } catch (e: Exception) {
-                    GO.drawLOG.appendAppLogs("stopScan error: ${e.message}", 2)
+                    AppLogStore.append("stopScan error: ${e.message}", 2)
                 }
-                GO.drawLOG.appendAppLogs("Discovery finished. ${found.size} device(s).", 3)
+                AppLogStore.append("Discovery finished. ${found.size} device(s).", 3)
                 onComplete()
             }
         }
@@ -278,7 +278,7 @@ class BluetoothInterface {
         }
         writeBuffer = ArrayList()
         Log.d("BluZ-BT", "Accept connect...")
-        GO.drawLOG.appendAppLogs("Accept connect.", 1)
+        AppLogStore.append("Accept connect.", 1)
         if (!BTA.isEnabled) {
             MainScope().launch {
                 withContext(Dispatchers.Main) {
@@ -291,20 +291,20 @@ class BluetoothInterface {
         /* Старый GATT обязан быть закрыт: после close() его колбэки до нас не доходят */
         destroyDevice()
         device = BTA.getRemoteDevice(GO.LEMAC.uppercase())
-        GO.drawLOG.appendAppLogs("MAC:${GO.LEMAC}, Status: ${BTA.state}", 1)
+        AppLogStore.append("MAC:${GO.LEMAC}, Status: ${BTA.state}", 1)
         if (device == null) {
             Log.i("BluZ-BT", "Error: Device: ${GO.LEMAC} not connected.")
-            GO.drawLOG.appendAppLogs("Device not connect.", 0)
+            AppLogStore.append("Device not connect.", 0)
             return
         }
         Log.i("BluZ-BT", "Try gatt connect.")
-        GO.drawLOG.appendAppLogs("Try gatt connect.", 1)
+        AppLogStore.append("Try gatt connect.", 1)
         resetHandshake()
         _status.tryEmit(BleStatus.InitBLE)
         gatt = device?.connectGatt(GO.mainContext, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
         if (gatt == null) {
             Log.i("BluZ-BT", "Error: Gatt create failed.")
-            GO.drawLOG.appendAppLogs("Gatt create failed.", 0)
+            AppLogStore.append("Gatt create failed.", 0)
         }
     }
 
@@ -365,7 +365,7 @@ class BluetoothInterface {
                 rejectDevice("Device protocol version $major.$minor is not supported. Please update the device firmware.")
             else -> {
                 /* Минорная версия только для диагностики: совместимость определяет мажорная */
-                GO.drawLOG.appendAppLogs("Proto version: $major.$minor", 1)
+                AppLogStore.append("Proto version: $major.$minor", 1)
                 hwState = HwInfoState.READY
                 _status.tryEmit(BleStatus.Connected)
                 notifyRequestedAt = SystemClock.elapsedRealtime()
@@ -384,7 +384,7 @@ class BluetoothInterface {
     private fun rejectDevice(message: String) {
         hwState = HwInfoState.REJECTED
         Log.w("BluZ-BT", message)
-        GO.drawLOG.appendAppLogs(message, 0)
+        AppLogStore.append(message, 0)
         MainScope().launch {
             withContext(Dispatchers.Main) {
                 Toast.makeText(GO.mainContext, message, Toast.LENGTH_LONG).show()
@@ -421,10 +421,10 @@ class BluetoothInterface {
             when (newState) {
                 BluetoothProfile.STATE_CONNECTED -> {
                     Log.i("BluZ-BT", "Gatt connect success.")
-                    GO.drawLOG.appendAppLogs("Gatt success. pid=${android.os.Process.myPid()}", 3)
+                    AppLogStore.append("Gatt success. pid=${android.os.Process.myPid()}", 3)
                     if (!gatt.discoverServices()) {
                         Log.e("BluZ-BT", "Error: Discover service failed.")
-                        GO.drawLOG.appendAppLogs("Discover service failed.", 0)
+                        AppLogStore.append("Discover service failed.", 0)
                     }
                     if (!gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)) {
                         Log.e("BluZ-BT", "High priority set failed.")
@@ -434,7 +434,7 @@ class BluetoothInterface {
                 }
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     Log.i("BluZ-BT", "Disconnect.")
-                    GO.drawLOG.appendAppLogs("Disconnect.", 1)
+                    AppLogStore.append("Disconnect.", 1)
                     destroyDevice()
                 }
             }
@@ -443,24 +443,24 @@ class BluetoothInterface {
         @SuppressLint("MissingPermission")
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
             Log.d("BluZ-BT", "servicesDiscovered, status $status")
-            GO.drawLOG.appendAppLogs("servicesDiscovered, status $status", 1)
+            AppLogStore.append("servicesDiscovered, status $status", 1)
             writePending = false
             var charFlag = false
             for (gattService in gatt.services) {
-                GO.drawLOG.appendAppLogs("${gattService.uuid}", 4)
+                AppLogStore.append("${gattService.uuid}", 4)
                 for (ch in gattService.characteristics) {
-                    GO.drawLOG.appendAppLogs("-${ch.uuid} prop=${ch.properties}", 4)
+                    AppLogStore.append("-${ch.uuid} prop=${ch.properties}", 4)
                 }
                 if (gattService.uuid == BLUETOOTH_BLUZ_SERVICE) {
                     wrCharacteristic = gattService.getCharacteristic(BLUETOOTH_BLUZ_CHAR_W)
                     rdCharacteristic = gattService.getCharacteristic(BLUETOOTH_BLUZ_CHAR_R)
-                    GO.drawLOG.appendAppLogs("gatt Characteristics Ok.", 3)
+                    AppLogStore.append("gatt Characteristics Ok.", 3)
                     charFlag = true
                 }
             }
-            if (!charFlag) GO.drawLOG.appendAppLogs("Characteristics not found.", 0)
+            if (!charFlag) AppLogStore.append("Characteristics not found.", 0)
             if (!gatt.requestMtu(MAX_MTU)) {
-                GO.drawLOG.appendAppLogs("Error set MTU.", 0)
+                AppLogStore.append("Error set MTU.", 0)
             } else {
                 GO.initBT = true
             }
@@ -470,13 +470,13 @@ class BluetoothInterface {
             if (descriptor.characteristic !== rdCharacteristic) return
             if (status != BluetoothGatt.GATT_SUCCESS) {
                 Log.e("BluZ-BT", "Error: Write characteristic failed.")
-                GO.drawLOG.appendAppLogs("Write characteristic failed.", 0)
+                AppLogStore.append("Write characteristic failed.", 0)
             } else {
                 Log.i("BluZ-BT", "Connect success.")
-                GO.drawLOG.appendAppLogs("Write characteristic Ok.", 3)
+                AppLogStore.append("Write characteristic Ok.", 3)
                 connected = true
                 if (beginHandshake()) {
-                    GO.drawLOG.appendAppLogs("Request HW info.", 1)
+                    AppLogStore.append("Request HW info.", 1)
                     sendCommand(10u)
                 }
             }
@@ -497,48 +497,48 @@ class BluetoothInterface {
         @SuppressLint("MissingPermission")
         override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
             Log.d("BluZ-BT", "mtu size $mtu, status $status")
-            GO.drawLOG.appendAppLogs("mtu $mtu status $status", 3)
+            AppLogStore.append("mtu $mtu status $status", 3)
             if (wrCharacteristic == null) {
-                GO.drawLOG.appendAppLogs("characteristic not writable - 1", 0)
+                AppLogStore.append("characteristic not writable - 1", 0)
                 return
             }
             val writeProps = wrCharacteristic!!.properties
             if ((writeProps and (BluetoothGattCharacteristic.PROPERTY_WRITE +
                         BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)) == 0) {
-                GO.drawLOG.appendAppLogs("characteristic not writable - 2", 0)
+                AppLogStore.append("characteristic not writable - 2", 0)
                 return
             }
             if (!gatt.setCharacteristicNotification(rdCharacteristic, true)) {
-                GO.drawLOG.appendAppLogs("No notification for read characteristic", 0)
+                AppLogStore.append("No notification for read characteristic", 0)
                 return
             }
             val readDescriptor = rdCharacteristic!!.getDescriptor(BLUETOOTH_LE_CCCD) ?: run {
-                GO.drawLOG.appendAppLogs("No BLUETOOTH_LE_CCCD descriptor", 0)
+                AppLogStore.append("No BLUETOOTH_LE_CCCD descriptor", 0)
                 return
             }
             val readProps = rdCharacteristic!!.properties
             val descriptorValue = when {
                 (readProps and BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0 -> {
-                    GO.drawLOG.appendAppLogs("Enable read indication", 3)
+                    AppLogStore.append("Enable read indication", 3)
                     BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
                 }
                 (readProps and BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0 -> {
-                    GO.drawLOG.appendAppLogs("Enable read notification", 3)
+                    AppLogStore.append("Enable read notification", 3)
                     BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
                 }
                 else -> {
-                    GO.drawLOG.appendAppLogs("No ind/notify for read char ($readProps)", 0)
+                    AppLogStore.append("No ind/notify for read char ($readProps)", 0)
                     return
                 }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val result = gatt.writeDescriptor(readDescriptor, descriptorValue)
-                if (result != 0) GO.drawLOG.appendAppLogs("Failed to write descriptor", 4)
+                if (result != 0) AppLogStore.append("Failed to write descriptor", 4)
             } else {
                 @Suppress("DEPRECATION")
                 readDescriptor.value = descriptorValue
                 if (!gatt.writeDescriptor(readDescriptor)) {
-                    GO.drawLOG.appendAppLogs("Failed to write descriptor", 0)
+                    AppLogStore.append("Failed to write descriptor", 0)
                 }
             }
         }
@@ -579,7 +579,7 @@ class BluetoothInterface {
          */
         private fun processIncomingPacket(data: ByteArray, gatt: BluetoothGatt) {
             val packetReceivedAtElapsedRealtimeMs = SystemClock.elapsedRealtime()
-            GO.drawLOG.appendAppLogs("onCharacteristicChanged", 5)
+            AppLogStore.append("onCharacteristicChanged", 5)
             if (hwState == HwInfoState.REJECTED) return
             /* First packet of a new frame starts with <B> (60, 66, 62) */
             if (data[0].toUByte() == 60.toUByte()
@@ -645,10 +645,10 @@ class BluetoothInterface {
             val receivedCS = (data[242].toUByte().toUInt() or (data[243].toUByte().toUInt() shl 8)).toUShort()
             if (receivedCS != checkSum) {
                 Log.e("BluZ-BT", "CS mismatch: got $receivedCS calculated $checkSum")
-                GO.drawLOG.appendAppLogs("CS incorrect: $receivedCS vs $checkSum", 0)
+                AppLogStore.append("CS incorrect: $receivedCS vs $checkSum", 0)
                 return
             }
-            GO.drawLOG.appendAppLogs("CS correct: $checkSum", 3)
+            AppLogStore.append("CS correct: $checkSum", 3)
             if (dataType == 7) {
                 onHardwareInfo(receiveData[6].toUInt(), receiveData[7].toUInt())
                 return
@@ -689,7 +689,7 @@ class BluetoothInterface {
                     SpectrumCodec.decode(receiveData.asByteArray(), 1424, idxArray, channels, receiveData[96].toInt())
                 } catch (e: IllegalArgumentException) {
                     Log.e("BluZ-BT", "Spectrum decode error: ${e.message}")
-                    GO.drawLOG.appendAppLogs("Spectrum decode error: ${e.message}", 0)
+                    AppLogStore.append("Spectrum decode error: ${e.message}", 0)
                     return
                 }
             } else null
@@ -791,7 +791,7 @@ class BluetoothInterface {
     @SuppressLint("MissingPermission")
     @Synchronized
     fun destroyDevice() {
-        GO.drawLOG.appendAppLogs("BLE destroy.", 4)
+        AppLogStore.append("BLE destroy.", 4)
         _rssiDbm.value = null
         device = null
         connected = false
@@ -1027,7 +1027,7 @@ class BluetoothInterface {
             markConfigWriteSent(pending, timeoutMs)
         } catch (error: Exception) {
             Log.e("BluZ-BT", "Failed to send device configuration", error)
-            GO.drawLOG.appendAppLogs("Failed to send device configuration: ${error.message}", 0)
+            AppLogStore.append("Failed to send device configuration: ${error.message}", 0)
             failConfigWrite(pending)
         }
         return ConfigWriteRequest { cancelConfigWrite(pending) }
@@ -1089,7 +1089,7 @@ class BluetoothInterface {
     private fun sendPacket(cmd: UByte, buffer: UByteArray) {
         /* Отклонённому прибору команды не шлём */
         if (hwState == HwInfoState.REJECTED) {
-            GO.drawLOG.appendAppLogs("Command $cmd not sent: device is not supported.", 0)
+            AppLogStore.append("Command $cmd not sent: device is not supported.", 0)
             MainScope().launch {
                 withContext(Dispatchers.Main) {
                     Toast.makeText(GO.mainContext, GO.mainContext.getString(R.string.bt_toast_cmd_unsupported), Toast.LENGTH_SHORT).show()
