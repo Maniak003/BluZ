@@ -98,7 +98,6 @@ class App : Application() {
                 }
             },
             resolutionWindowProvider = { GO.realResolution },
-            historyTimeSecondsProvider = { GO.historyTime },
         )
         GO.drawHistoryCURSOR = historyCursorRenderer
         settingsPreviewRenderer = drawExmple()

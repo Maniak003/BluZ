@@ -43,6 +43,8 @@ class drawCursor {
     public var curChan: Int = 0
     public lateinit var cursorView: ImageView
     public var isotopeInfoView: TextView? = null
+    public var spectrumType: Int = 0
+    public var spectrometerTimeSeconds: UInt = 0u
     private var HSize: Int = 0
     private var VSize: Int = 0
     private lateinit var cursorBitmap: Bitmap
@@ -151,7 +153,7 @@ class drawCursor {
                 tmpEnergy = curChan
             } else {
                 /* Пересчет канала в энергию */
-                tmpEnergy = GO.enrgCalc.channelToEnergy(curChan, GO.specterType).toInt()
+                tmpEnergy = GO.enrgCalc.channelToEnergy(curChan, spectrumType).toInt()
             }
             tmpCounts = GO.drawSPECTER.tmpSpecterData[curChan].toInt()
             if (GO.drawSPECTER.tmpSpecterData[curChan] != 0.0) {
@@ -209,7 +211,7 @@ class drawCursor {
                         }
                         /* Расчет активности */
                         cntPulse -= cntFon
-                        var activ: Float = isotop.Activity.toFloat() * cntPulse / GO.spectrometerTime.toFloat()
+                        var activ: Float = isotop.Activity.toFloat() * cntPulse / spectrometerTimeSeconds.toFloat()
                         if (activ < 0.0f) {     // Да, такое может быть из-за не правильного расчета фона
                             activ = 0.0f
                         }

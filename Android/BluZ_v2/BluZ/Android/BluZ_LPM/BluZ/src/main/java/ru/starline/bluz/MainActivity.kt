@@ -514,7 +514,7 @@ public class MainActivity : FragmentActivity() {
 
         val clockSeconds = when (state.statusClock.source) {
             StatusClockSource.DEVICE -> measurements.totalTimeSeconds
-            StatusClockSource.SPECTROMETER -> measurements.spectrometerTimeSeconds
+            StatusClockSource.SPECTROMETER -> measurements.liveSpectrum?.acquisitionTimeSeconds
         }
         clockSeconds?.let { seconds ->
             statusClockValue.text = ClockDisplayFormatter.format(this, seconds, state.statusClock.showSeconds)
@@ -532,25 +532,6 @@ public class MainActivity : FragmentActivity() {
                 }
             }
         }
-    }
-
-    /**
-     * Рендерит иконку и фон кнопки Start/Stop записи спектра ([GO.btnSpecterSS]) на основе
-     * флага [GO.specterRunning]:
-     *  - `true` → иконка `ic_bz_stop` + фон `bg_bz_circle_danger` (красный)
-     *  - `false` → иконка `ic_bz_play` + фон `bg_bz_circle_accent` (зелёный)
-     *
-     * Безопасно вызывать многократно. Ничего не делает, если кнопка ещё не привязана
-     * (`!GO.btnSpecterSSisInit`).
-     */
-    fun applySpecterButton() {
-        if (!GO.btnSpecterSSisInit) return
-        val running = GO.specterRunning
-        GO.btnSpecterSS.setImageResource(if (running) R.drawable.ic_bz_stop else R.drawable.ic_bz_play)
-        GO.btnSpecterSS.background = ContextCompat.getDrawable(
-            this,
-            if (running) R.drawable.bg_bz_circle_danger else R.drawable.bg_bz_circle_accent
-        )
     }
 
     // --- GPS + track recording ---
@@ -787,9 +768,7 @@ public class MainActivity : FragmentActivity() {
                             GO.drawDOZIMETER.redrawDozimeter()
                         }
                     }
-                    GO.showStatistics()
                 }
-                0 -> GO.showStatistics()  // Спектр
                 else -> { /* hero readouts handled per-fragment */ }
             }
         }

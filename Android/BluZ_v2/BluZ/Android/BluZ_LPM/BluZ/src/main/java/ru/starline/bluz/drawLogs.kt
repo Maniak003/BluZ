@@ -19,7 +19,7 @@ import java.util.Locale
  *
  * **Hardware log** ([updateLogs]) — 50 последних событий прибора (массив [logData]).
  * Заполняется BluetoothInterface из [DeviceFrame.logEntries]. Время
- * записи вычисляется относительно [globalObj.messTm].
+ * записи вычисляется относительно времени измерения прибора (`measurementTimeSeconds`).
  */
 class drawLogs {
     data class LG(
@@ -75,10 +75,10 @@ class drawLogs {
      *    Start/Stop spectrometer, Clear logs, Change resolution, Change bits, Overload,
      *    Calibrate Batt, Low battery, Clear history, Need upgrade
      *
-     * Время вычисляется как `unixNow - (messTm - tm) * 1000` — конвертация относительного
+     * Время вычисляется как `unixNow - (measurementTimeSeconds - tm) * 1000` — конвертация относительного
      * timestamp прибора в абсолютный.
      */
-    fun updateLogs() {
+    fun updateLogs(measurementTimeSeconds: UInt) {
         logsText.text = ""
         //var TZ: TimeZone = TimeZone.getDefault()
         val unixTime = Date().time
@@ -110,8 +110,7 @@ class drawLogs {
                     20 -> "<font color=#FF2EE8>Timer recovered"
                     else -> "Unknown: ${logData[idx].act.toInt()}"
                 }
-                //Log.i("BluZ-BT", "LT: " + GO.messTm.toString())
-                var logTime = unixTime - (GO.messTm.toInt() - logData[idx].tm.toLong()) * 1000
+                var logTime = unixTime - (measurementTimeSeconds.toInt() - logData[idx].tm.toLong()) * 1000
                 s = s + sdf.format(logTime) + " " + eventStr + "</font><br>"
             }
         }

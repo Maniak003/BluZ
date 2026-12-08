@@ -124,8 +124,8 @@ data class MeasurementState(
     val overload: Boolean? = null,
     val alarmInhibited: Boolean? = null,
     val spectrometerRunning: Boolean? = null,
-    val spectrometerTimeSeconds: UInt? = null,
-    val spectrometerPulses: UInt? = null,
+    val liveSpectrum: SpectrumSnapshot? = null,
+    val historySpectrum: SpectrumSnapshot? = null,
     val lastFrameType: Int? = null,
     val lastFrameReceivedAtElapsedMs: Long? = null,
     val dosimeterSamples: ImmutableDoubleSeries? = null,
@@ -136,6 +136,8 @@ data class SpectrumSnapshot(
     val channels: Int,
     val frameType: Int,
     val counts: ImmutableDoubleSeries,
+    val acquisitionTimeSeconds: UInt,
+    val pulseCount: UInt,
     val revision: Long,
 )
 
@@ -299,8 +301,6 @@ data class AppUiState(
     val statusClock: StatusClockState = StatusClockState(),
     val measurements: MeasurementState = MeasurementState(),
     val dose: DoseDisplayState = DoseDisplayState(),
-    val liveSpectrum: SpectrumSnapshot? = null,
-    val historySpectrum: SpectrumSnapshot? = null,
     val spectrogramActive: Boolean = false,
     val spectrumDisplay: SpectrumDisplayState = SpectrumDisplayState(),
     val historyDisplay: HistoryDisplayState = HistoryDisplayState(),

@@ -47,11 +47,14 @@ class SaveBqMon {
      * и разрешение по [globalObj.HWspectrResolution] → вызывает [saveHistogramXML] или
      * [saveHistogramSPE] с соответствующим количеством каналов.
      */
-    fun saveSpecter() {
+    fun saveSpecter(context: Context, state: AppUiState) {
+        val snapshot = state.measurements.liveSpectrum
+        val channels = snapshot?.channels ?: 1024
+        val counts = snapshot?.counts?.toDoubleArray() ?: DoubleArray(channels)
         if (GO.saveSpecterType == 0) {
-            saveHistogramXML(GO.mainContext, GO.drawSPECTER.spectrData)
+            saveHistogramXML(context, counts, channels, state.measurements)
         } else {
-            saveHistogramSPE(GO.mainContext, GO.drawSPECTER.spectrData)
+            saveHistogramSPE(context, counts, channels)
         }
     }
 
@@ -63,13 +66,8 @@ class SaveBqMon {
      * Перед сохранением проверяет, что сумма по каналам > 0 — иначе Toast «The spectrum
      * does not contain data» и сохранение отменяется.
      */
-    fun saveHistogramSPE(context: Context, spectrData: DoubleArray) {
+    fun saveHistogramSPE(context: Context, spectrData: DoubleArray, curResolution: Int) {
         var sm: Double = 0.0
-        val curResolution = when (GO.specterType) {
-            1 -> 2048
-            2 -> 4096
-            else -> 1024
-        }
         for (i in 0 until curResolution) {
             sm += spectrData.get(i)
         }
@@ -135,17 +133,12 @@ class SaveBqMon {
      *
      * Имя файла: `yyyyMMdd_HHmmss.xml` в `/Documents/BluZ/`.
      */
-    fun saveHistogramXML(context: Context, spectrData: DoubleArray) {
+    fun saveHistogramXML(context: Context, spectrData: DoubleArray, curResolition: Int, measurements: MeasurementState) {
         var dataStr: String
         val calendar = Calendar.getInstance()
         val now = calendar.time
         var simpleDateFormat = SimpleDateFormat("yyyyMMdd'_'HHmmss", Locale.getDefault())
         val fileName = simpleDateFormat.format(now)
-        val curResolition = when (GO.specterType) {
-            1 -> 2048
-            2 -> 4096
-            else -> 1024
-        }
         Toast.makeText(context, context.getString(R.string.save_toast_saved, GO.saveSpecterType1), Toast.LENGTH_SHORT).show()
 
         // Check mount devices
@@ -208,19 +201,11 @@ class SaveBqMon {
 
 
             simpleDateFormat = SimpleDateFormat("yyyy'-'MM'-'dd'T'HH':'mm':'ss'.'SZZZZZ");
-            val sTime = System.currentTimeMillis() - GO.messTm.toFloat() * 1000.0f
+            val sTime = System.currentTimeMillis() - (measurements.totalTimeSeconds ?: 0u).toFloat() * 1000.0f
             val startTime = simpleDateFormat.format(sTime)
             val endTime = simpleDateFormat.format(now)
-            pulseSumm = GO.PCounter.toDouble()
-            val kRes = when (GO.specterType) {
-                1 -> {
-                    2.0
-                }
-                2 -> {
-                    1.0
-                }
-                else -> 4.0
-            }
+            pulseSumm = (measurements.totalPulses ?: 0u).toDouble()
+            val kRes = 4096.0 / curResolition
             var polynomialOrder = 2
             val resolutionStr =
                 "<Coefficient>${GO.propCoef4096E * kRes}</Coefficient>\n" +
@@ -264,7 +249,7 @@ class SaveBqMon {
                 "<BackgroundSpectrumFile />\n" +
                 "<StartTime>" + startTime + "</StartTime>\n" +
                 "<EndTime>" + endTime + "</EndTime>\n" +
-                "<PresetTime>" + GO.spectrometerTime.toString() + "</PresetTime>\n" +
+                "<PresetTime>" + (measurements.liveSpectrum?.acquisitionTimeSeconds ?: 0u).toString() + "</PresetTime>\n" +
                 "<EnergySpectrum>\n" +
                 "<NumberOfChannels>" +
                 "$curResolition" +
@@ -278,9 +263,9 @@ class SaveBqMon {
                 "$resolutionStr\n" +
                 "</Coefficients>\n" +
                 "</EnergyCalibration>\n" +
-                "<ValidPulseCount>" + GO.spectrometerPulse.toInt() + "</ValidPulseCount>\n" +
-                "<TotalPulseCount>" + GO.spectrometerPulse.toInt() + "</TotalPulseCount>\n" +
-                "<MeasurementTime>" + GO.spectrometerTime.toString() + "</MeasurementTime>\n" +
+                "<ValidPulseCount>" + (measurements.liveSpectrum?.pulseCount ?: 0u).toInt() + "</ValidPulseCount>\n" +
+                "<TotalPulseCount>" + (measurements.liveSpectrum?.pulseCount ?: 0u).toInt() + "</TotalPulseCount>\n" +
+                "<MeasurementTime>" + (measurements.liveSpectrum?.acquisitionTimeSeconds ?: 0u).toString() + "</MeasurementTime>\n" +
                 "<NumberOfSamples>0</NumberOfSamples>\n" +
                 "<Spectrum>\n"
             outputStream.write(dataStr.toByteArray())

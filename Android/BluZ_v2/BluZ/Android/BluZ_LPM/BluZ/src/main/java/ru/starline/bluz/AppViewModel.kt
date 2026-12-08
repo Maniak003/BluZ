@@ -524,8 +524,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearHistorySpectrum() {
         _state.update { current ->
-            if (current.historySpectrum == null) current
-            else current.copy(historySpectrum = null)
+            if (current.measurements.historySpectrum == null) current
+            else current.copy(measurements = current.measurements.copy(historySpectrum = null))
         }
     }
 
@@ -619,17 +619,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             channels = values.size,
                             frameType = frame.frameType,
                             counts = ImmutableDoubleSeries.copyOf(values),
-                            revision = (current.liveSpectrum?.revision ?: 0L) + 1,
+                            acquisitionTimeSeconds = frame.hardwareConfig.spectrometerTime,
+                            pulseCount = frame.hardwareConfig.spectrometerPulse,
+                            revision = (current.measurements.liveSpectrum?.revision ?: 0L) + 1,
                         )
-                    } ?: current.liveSpectrum
+                    } ?: current.measurements.liveSpectrum
                     val historySpectrum = frame.historyData?.let { values ->
                         SpectrumSnapshot(
                             channels = values.size,
                             frameType = frame.frameType,
                             counts = ImmutableDoubleSeries.copyOf(values),
-                            revision = (current.historySpectrum?.revision ?: 0L) + 1,
+                            // В протоколе у истории нет собственного времени и числа импульсов (байты 86..93 кадра - данные живого спектра); пока 0.
+                            acquisitionTimeSeconds = 0u,
+                            pulseCount = 0u,
+                            revision = (current.measurements.historySpectrum?.revision ?: 0L) + 1,
                         )
-                    } ?: current.historySpectrum
+                    } ?: current.measurements.historySpectrum
                     val hardwareConfig = current.hardwareConfig.copy(
                         latestObserved = ObservedHardwareConfig(
                             values = configValues,
@@ -657,8 +662,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         overload = frame.overload,
                         alarmInhibited = frame.inhibitAlarm,
                         spectrometerRunning = frame.spectrometerRunning,
-                        spectrometerTimeSeconds = frame.hardwareConfig.spectrometerTime,
-                        spectrometerPulses = frame.hardwareConfig.spectrometerPulse,
+                        liveSpectrum = liveSpectrum,
+                        historySpectrum = historySpectrum,
                         lastFrameType = frame.frameType,
                         lastFrameReceivedAtElapsedMs = frame.completedAtMs,
                         dosimeterSamples = ImmutableDoubleSeries.copyOf(frame.dosimeterData),
@@ -672,8 +677,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         ),
                         measurements = measurements,
                         dose = DoseRateCalculator.calculate(measurements, hardwareConfig.activeConfig),
-                        liveSpectrum = liveSpectrum,
-                        historySpectrum = historySpectrum,
                         hardwareConfig = hardwareConfig,
                         hardwareLog = frame.logEntries.toList(),
                     )

@@ -115,7 +115,7 @@ class drawSpecter {
     }
 
     fun setRenderState(state: AppUiState) {
-        state.liveSpectrum?.let(::setSpectrumSnapshot)
+        state.measurements.liveSpectrum?.let(::setSpectrumSnapshot)
         renderState = state
         if (spectrogramActive != state.spectrogramActive) {
             spectrogramActive = state.spectrogramActive
@@ -366,7 +366,7 @@ class drawSpecter {
         //saveStat2 = txtStat2.text.toString()
         //saveStat3 = txtStat3.text.toString()
         //analyzeChiVector(DoseCalculator.chiVectorOrg)
-        //debugDoseCalculation(DoseCalculator.chiVectorOrg, spectrData, state.measurements.spectrometerTimeSeconds?.toDouble() ?: 0.0)
+        //debugDoseCalculation(DoseCalculator.chiVectorOrg, spectrData, state.measurements.liveSpectrum?.acquisitionTimeSeconds?.toDouble() ?: 0.0)
 
         /* Проверим наличие калибровки */
         val maxEnergy = hardwareConfig?.let(::maximumCalibratedEnergyKeV) ?: 0.0
@@ -379,7 +379,7 @@ class drawSpecter {
                 DoseCalculator.chiVectorOrg,
                 spectrData,
                 false,
-                state.measurements.spectrometerTimeSeconds?.toDouble() ?: 0.0,
+                state.measurements.liveSpectrum?.acquisitionTimeSeconds?.toDouble() ?: 0.0,
                 maxEnergy.toFloat()
             ).toFloat()
         } else {

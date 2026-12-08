@@ -29,7 +29,6 @@ class drawHistoryCursor(
     private val energyCalculatorProvider: () -> energyCalculator,
     private val isotopeLookup: (Int) -> HistoryCursorIsotope,
     private val resolutionWindowProvider: () -> Int,
-    private val historyTimeSecondsProvider: () -> UInt,
 ) {
     public var oldX: Float = 0.0f
     public var oldY: Float = 0.0f
@@ -38,6 +37,7 @@ class drawHistoryCursor(
     public var historyIsotopView: TextView? = null
     public var spectrumType: Int = 0
     public var historyDisplayState: HistoryDisplayState = HistoryDisplayState()
+    public var historyTimeSeconds: UInt = 0u
     private var HSize: Int = 0
     private var VSize: Int = 0
     private lateinit var cursorBitmap: Bitmap
@@ -191,7 +191,7 @@ class drawHistoryCursor(
                     val n = historyData.size
                     // Активность считается только если окно [low..high] целиком внутри спектра
                     // и в справочнике указана энергозависимая чувствительность (Activity > 0).
-                    val historyTime = historyTimeSecondsProvider()
+                    val historyTime = historyTimeSeconds
                     if (isotope.activity == 0 || low < 0 || high >= n || historyTime == 0u) {
                         historyIsotopView?.text = historyIsotopView?.context?.getString(R.string.isotope_info, isotope.name, isotope.energy.toString())
                     } else {

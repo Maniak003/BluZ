@@ -42,8 +42,8 @@ class HistoryFragment : Fragment() {
     override fun onResume() {
         super.onResume()
             val renderer = app.historyRenderer
-            appViewModel.state.value.historySpectrum?.let { historySpecterType = historyType(it) }
-            if (appViewModel.state.value.historySpectrum == null) renderer.clearSpectrum()
+            appViewModel.state.value.measurements.historySpectrum?.let { historySpecterType = historyType(it) }
+            if (appViewModel.state.value.measurements.historySpectrum == null) renderer.clearSpectrum()
             renderer.init()
             if (renderer.HSize > 0 && renderer.VSize > 0) {
                 renderer.clearHistory()
@@ -92,7 +92,7 @@ class HistoryFragment : Fragment() {
         val btnHistorySave: Button = view.findViewById(R.id.buttonHistorySave)
         btnHistorySave.setOnClickListener {
             val saveBqMon = SaveBqMon()
-            saveBqMon.saveSpecter()
+            saveBqMon.saveSpecter(requireContext(), appViewModel.state.value)
             Toast.makeText(requireContext(), R.string.saveComplete, Toast.LENGTH_LONG).show()
         }
 
@@ -147,6 +147,7 @@ class HistoryFragment : Fragment() {
             appViewModel.state.collect { state ->
                 renderHistoryReadouts(state)
                 cursorRenderer.historyDisplayState = state.historyDisplay
+                cursorRenderer.historyTimeSeconds = state.measurements.historySpectrum?.acquisitionTimeSeconds ?: 0u
                 setControlsEnabled(
                     listOf(btnHistoryLoad, btnHistoryClear),
                     state.connection.deviceReady,
@@ -154,7 +155,7 @@ class HistoryFragment : Fragment() {
 
                 var shouldRedraw = false
                 var shouldSyncControls = false
-                val snapshot = state.historySpectrum
+                val snapshot = state.measurements.historySpectrum
                 if (snapshot == null) {
                     if (lastHistoryRevision != null) {
                         renderer.clearSpectrum()

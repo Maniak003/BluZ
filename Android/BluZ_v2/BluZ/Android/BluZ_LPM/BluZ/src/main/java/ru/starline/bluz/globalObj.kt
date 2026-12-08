@@ -52,7 +52,7 @@ import kotlin.math.round
  * **Антипаттерн с точки зрения чистой архитектуры**, но переписывать на полный DI/MVVM
  * никто не будет — слишком велик объём. Содержит:
  *  - Ссылки на [BluetoothInterface], БД-DAO, MapKit-карту
- *  - Все измерения с прибора ([cps], [tempMC], [battLevel], [PCounter], [messTm], etc)
+ *  - Все измерения с прибора ([cps], [tempMC], [battLevel], etc)
  *  - `prop*`-поля (то, что пользователь хочет — настройки в SharedPreferences `device.properties`)
  *  - `HW*`-поля (то, что прибор сейчас имеет — копируется из [DeviceFrame.hardwareConfig])
  *  - Ссылки на View (lateinit для долгоживущих в Activity, nullable для view внутри фрагментов)
@@ -73,7 +73,6 @@ import kotlin.math.round
  *
  * @see [updateSpecSubtitle] — пример типового метода-обновления UI из состояния
  * @see [formatClock] — утилита форматирования длительности с днями
- * @see [showStatistics] — центральная функция рендеринга StatusStrip + secondary stats
  */
 class globalObj {
     val deviceConfigUpdates = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -145,9 +144,6 @@ class globalObj {
     public lateinit var viewPager: ViewPager2
     public lateinit var PP: propControl
     public lateinit var scanButton: Button
-    public lateinit var btnSpecterSS: ImageButton
-    public var btnSpecterSSisInit: Boolean = false
-    public var specterRunning: Boolean = false          // true = идёт запись спектра (иконка стоп, фон red)
     public var lastFrameType: Int = 0
     public lateinit var buttonAlarmOff: Button          // Кнопка включения/выключения тревоги.
     public lateinit var btnWriteToDevice: Button
@@ -350,20 +346,13 @@ class globalObj {
     public var ColorEraseCursor: Int = 0
     public var ColorActiveCursor: Int = 0
 
-    public var specterType: Int = 0                 // Разрешение спектра полученное из прибора
     public var spectrResolution: Int = 0            // Разрешение спектра из настроек
     public var needCalibrate: Boolean = false       // Флаг для инициализации закладки настроек под текущее разрешение прибора
-    public var PCounter: UInt = 0u                  // Всего принято частиц
     public var cps: Float = 0.0f                    // Среднее cps
     // TODO: выяснить назначение накопительного среднего CPS и счётчика интервалов.
     public var cpsAVG: Float = 0.0f                 // Среднее значение за длительный интервал.
     public var cpsIntervalCount: Int = 0            // Количество интервалов для усреднения CPS
-    public var messTm:UInt = 0u                     // Время измерения
-    public var spectrometerTime:UInt = 0u           // Время работы спектрометра
-    public var historyTime: UInt = 0u               // Время набора истории
-    public var spectrometerPulse: UInt = 0u         // Количество импульсов от спектрометра
     public var battLevel: Float = 0.0f              // Уровень батареии
-    public var compMED: Float = 0.0f                // Компенсированный МЭД
     public var tempMC: Float = 0.0f                 // Температура МК
     public var pulsePerSec: UInt = 0u               // CPS за короткий интервал.
     public var realResolution: Int = 30             // Разрешение на линии 662 кЭв в каналах
@@ -539,130 +528,6 @@ class globalObj {
         }
     }
 
-    fun updateHistoryReadouts() {
-        bzHistIntegralValue?.text = String.format("%,d", PCounter.toLong()).replace(',', ' ')
-        bzHistAvgCpsValue?.text = "%.2f".format(cps)
-    }
-
-    fun applyDoseReadouts() {
-        val hasCoef = GO.propCPS2UR > 0f
-        val doze = DoseRateCalculator.cpsToMicroRoentgenPerHour(GO.pulsePerSec.toFloat(), GO.propCPS2UR)
-
-        val doseText: String; val doseUnit: String
-        val avgText:  String; val avgUnit:  String
-        val avgSpectrText: String;
-        if (hasCoef) {
-            val avgDoze = DoseRateCalculator.cpsToMicroRoentgenPerHour(GO.cps, GO.propCPS2UR)
-            var avgSpectrDoze = 0f
-            if (GO.spectrometerTime > 0u) {
-                avgSpectrDoze = DoseRateCalculator.cpsToMicroRoentgenPerHour(
-                    GO.spectrometerPulse.toFloat() / GO.spectrometerTime.toFloat(),
-                    GO.propCPS2UR,
-                )
-            }
-            val (d, du) = formatDoseScaled(doze, GO.isSievert)
-            val (a, au) = formatDoseScaled(avgDoze, GO.isSievert)
-            val (s, su) = formatDoseScaled(avgSpectrDoze, GO.isSievert)
-            doseText = d; doseUnit = du; avgText = a; avgUnit = au; avgSpectrText = s
-        } else {
-            doseText = "%d".format(GO.pulsePerSec.toLong())
-            avgSpectrText = if (GO.spectrometerTime > 0u) {
-                "%.2f".format(GO.spectrometerPulse.toFloat() / GO.spectrometerTime.toFloat())
-            } else {
-                "0.00"
-            }
-            avgText  = "%.2f".format(GO.cps)
-            doseUnit = "cps"
-            avgUnit  = "cps"
-        }
-        val accurDose = if (GO.viewPager.currentItem == 0) {
-            if (GO.spectrometerPulse == 0u) {
-                ""
-            } else {
-                "(%.1f%%)".format(300.0 / kotlin.math.sqrt(GO.spectrometerPulse.toDouble()))
-            }
-        } else {
-            "(%.1f%%)".format(300.0 / kotlin.math.sqrt(GO.PCounter.toDouble()))
-        }
-        /* Spectrum hero */
-        GO.bzTotalSpectrPulses?.text = GO.spectrometerPulse.toString()
-        GO.bzSpecDoseValue?.text = doseText
-        GO.bzSpecAvgValue?.text  = avgSpectrText + accurDose
-        GO.bzSpecDoseUnit?.text  = doseUnit
-        GO.bzSpecAvgUnit?.text   = avgUnit
-        GO.bzSpecDoseValue?.setTextColor(
-            ContextCompat.getColor(
-                GO.mainContext,
-                if (GO.overloadFlag) R.color.bz_danger else R.color.bz_accent
-            )
-        )
-
-        /* Dose hero */
-        GO.bzDoseHeroValue?.text = doseText
-        GO.bzDoseHeroUnit?.text  = doseUnit
-        GO.bzDoseAvgLabel?.text  = "$avgText $accurDose"
-        GO.bzDoseHeroUnit1?.text = avgUnit
-        GO.bzDoseHeroValue?.setTextColor(
-            ContextCompat.getColor(
-                GO.mainContext,
-                if (GO.overloadFlag) R.color.bz_danger else R.color.bz_accent
-            )
-        )
-        // Состояние тревоги: 0=норма, 1/2/3=превышение порога L1/L2/L3, 4=перегрузка.
-        // Пороги в мкР/ч (propLevel1/2/3), как в приборе; если порог == 0 или нет коэффициента, он не учитывается.
-        val alarmLvl = when {
-            GO.overloadFlag -> 4
-            GO.propLevel3 > 0 && doze > GO.propLevel3 -> 3
-            GO.propLevel2 > 0 && doze > GO.propLevel2 -> 2
-            GO.propLevel1 > 0 && doze > GO.propLevel1 -> 1
-            else -> 0
-        }
-        when (alarmLvl) {
-            4 -> {
-                GO.bzDoseStatusPill?.text = "OVERLOAD"
-                GO.bzDoseStatusPill?.setBackgroundResource(R.drawable.bg_bz_chip_danger)
-                GO.bzDoseStatusPill?.setTextColor(ContextCompat.getColor(GO.mainContext, R.color.bz_on_danger))
-                GO.bzDoseStatusTitle?.setText(R.string.dose_status_overload)
-            }
-            3 -> {
-                GO.bzDoseStatusPill?.text = "L3"
-                GO.bzDoseStatusPill?.setBackgroundResource(R.drawable.bg_bz_chip_danger)
-                GO.bzDoseStatusPill?.setTextColor(ContextCompat.getColor(GO.mainContext, R.color.bz_on_danger))
-                GO.bzDoseStatusTitle?.setText(R.string.dose_status_l3)
-            }
-            2 -> {
-                GO.bzDoseStatusPill?.text = "L2"
-                GO.bzDoseStatusPill?.setBackgroundResource(R.drawable.bg_bz_chip_accent)
-                GO.bzDoseStatusPill?.setTextColor(ContextCompat.getColor(GO.mainContext, R.color.bz_alert_l2))
-                GO.bzDoseStatusTitle?.setText(R.string.dose_status_l2)
-            }
-            1 -> {
-                GO.bzDoseStatusPill?.text = "L1"
-                GO.bzDoseStatusPill?.setBackgroundResource(R.drawable.bg_bz_chip_accent)
-                GO.bzDoseStatusPill?.setTextColor(ContextCompat.getColor(GO.mainContext, R.color.bz_warn))
-                GO.bzDoseStatusTitle?.setText(R.string.dose_status_l1)
-            }
-            else -> {
-                GO.bzDoseStatusPill?.text = "NORMAL"
-                GO.bzDoseStatusPill?.setBackgroundResource(R.drawable.bg_bz_chip_accent)
-                GO.bzDoseStatusPill?.setTextColor(ContextCompat.getColor(GO.mainContext, R.color.bz_accent))
-                GO.bzDoseStatusTitle?.setText(R.string.dose_status_normal)
-            }
-        }
-
-        /* Legacy CPS / dose line */
-        if (GO.overloadFlag) {
-            @Suppress("DEPRECATION")
-            GO.txtStat3.setText(Html.fromHtml("<font color=#FF2EE8>" + mainContext.getString(R.string.dose_status_overload)))
-        } else if (hasCoef) {
-            GO.txtStat3.text = "CPS:%d (%s %s) Avg:%s %s".format(
-                GO.pulsePerSec.toLong(), doseText, doseUnit, avgText, avgUnit
-            )
-        } else {
-            GO.txtStat3.text = "CPS:%d Avg:%.2f cps".format(GO.pulsePerSec.toLong(), GO.cps)
-        }
-    }
-
     /** Auto-scale dose-rate from base micro-unit (мкР/ч or мкЗв/ч) up to milli and base.
      *  Returns formatted value text + unit label. */
     /**
@@ -754,85 +619,6 @@ class globalObj {
             String.format("%02d:%02d:%02d:%02d", dd, hh, mm, ss)
         } else {
             String.format("%02d:%02d:%02d", hh, mm, ss)
-        }
-    }
-
-    /*
-    *   Вывод статистики для дозиметра и спектрометра
-    */
-    /**
-     * Центральный метод обновления статистических TextView приложения.
-     *
-    * **Что обновляет:**
-    *  - `bzRecClock` (нижний таймер на странице Spectrum) — время работы спектрометра
-     *    (`spectrometerTime`) с флагом `clockShowSecondsSpec`
-     *  - `txtStat1` (legacy скрытый) — температура, RSSI, заряд АКБ (цвет по уровню)
-     *  - `txtStat2` (legacy) — Total impulse + accuracy (3 sigma) + Avg
-     *  - `txtCompMED` (legacy) — компенсированный МЭД, если активна MLEM-фильтрация
-     *
-    * Вызывается для отображения legacy-кэша и из click handlers (например при переключении
-    * секундного режима таймера).
-     */
-    fun showStatistics() {
-        /*
-        *  Перевод в дни, часы, минуты, секунды
-        */
-        //var dd: Int = GO.messTm.toInt() / 86400
-        //var hh: Int = (GO.messTm.toInt() - dd * 86400) /  3600
-        //var mm: Int = GO.messTm.toInt() / 60 % 60
-        //var ss: Int = GO.messTm.toInt() / 1 % 60
-
-        //var ddS: Int = GO.spectrometerTime.toInt() / 86400
-        //var hhS: Int = (GO.spectrometerTime.toInt() - ddS * 86400) /  3600
-        //var mmS: Int = GO.spectrometerTime.toInt() / 60 % 60
-        //var ssS: Int = GO.spectrometerTime.toInt() / 1 % 60
-
-        bzRecClock?.text = formatClock(GO.spectrometerTime.toInt(), GO.clockShowSecondsSpec)
-        /*
-        *   Вывод первой строки статистики
-        */
-        /* Напряжение батареи */
-        //if (GO.battLevel < 3.0f) {  // Уровень батареи низкий
-        //    GO.txtStat1.setText(Html.fromHtml("${GO.tempMC.toInt()}&#176C ${str_rssi}<font color=#C80000> ${GO.battLevel} v </font>$tmpStr", HtmlCompat.FROM_HTML_MODE_LEGACY))
-        //} else if (GO.battLevel < 3.5f) { // Уровнь батареи ниже 50%
-        //    GO.txtStat1.setText(Html.fromHtml("${GO.tempMC.toInt()}&#176C ${str_rssi}<font color=#ffff00> ${GO.battLevel} v </font>$tmpStr", HtmlCompat.FROM_HTML_MODE_LEGACY))
-        //} else {
-        //    GO.txtStat1.setText(Html.fromHtml("${GO.tempMC.toInt()}&#176C ${str_rssi}<font color=#00ff00> ${GO.battLevel} v </font>$tmpStr", HtmlCompat.FROM_HTML_MODE_LEGACY))
-        //}
-
-        /*
-        *   Вывод второй строки статистики
-        */
-        //var aquracy3S: Double
-        //var cpsS: Float
-        //var pulseS: Int
-
-        //if (GO.viewPager.currentItem == 0) {        // Статистика для спектрометра
-            /* Расчет погрешности по трем сигмам для спектрометра */
-        //    aquracy3S = 300.0 / kotlin.math.sqrt(GO.spectrometerPulse.toDouble())
-        //    cpsS = GO.spectrometerPulse.toFloat() / GO.spectrometerTime.toFloat()
-        //    pulseS = GO.spectrometerPulse.toInt()
-        //} else { // Статистика для дозиметра
-            /* Расчет погрешности по трем сигмам для дозиметра */
-        //    aquracy3S = 300.0 / kotlin.math.sqrt(GO.PCounter.toDouble())
-        //    cpsS = GO.cps
-        //    pulseS = GO.PCounter.toInt()
-        //}
-
-        //GO.txtStat2.text = String.format("Total:%d(%.2f%%) Avg:%.2f", pulseS, aquracy3S, cpsS)
-
-        /* Вывод энергокомпенсированной дозы */
-        if (GO.drawSPECTER.flagMLEM) {
-            GO.txtCompMED.text = when (GO.unitsMess) {
-                1 -> {
-                    "EDR: %.3f uSv/h".format(GO.compMED * 0.01f)
-                }
-                else -> {
-                    "EDR: %.2f uR/h".format(GO.compMED)
-                }
-            }
-        } else {
-            GO.txtCompMED.text = ""
         }
     }
 
@@ -1056,16 +842,14 @@ class globalObj {
         HWCoef4096E = config.coef4096E
         HWAqureValue = config.acquireValue
         HWSampleTime = config.sampleTime
-        spectrometerTime = config.spectrometerTime
-        spectrometerPulse = config.spectrometerPulse
 
         when (frameType) {
-            1 -> { specterType = 0; drawSPECTER.ResolutionSpectr = 1024; HWspectrResolution = 0 }
-            2 -> { specterType = 1; drawSPECTER.ResolutionSpectr = 2048; HWspectrResolution = 1 }
-            3 -> { specterType = 2; drawSPECTER.ResolutionSpectr = 4096; HWspectrResolution = 2 }
-            4 -> { specterType = 0; drawHISTORY.ResolutionHistory = 1024; HWspectrResolution = 0 }
-            5 -> { specterType = 1; drawHISTORY.ResolutionHistory = 2048; HWspectrResolution = 1 }
-            6 -> { specterType = 2; drawHISTORY.ResolutionHistory = 4096; HWspectrResolution = 2 }
+            1 -> { drawSPECTER.ResolutionSpectr = 1024; HWspectrResolution = 0 }
+            2 -> { drawSPECTER.ResolutionSpectr = 2048; HWspectrResolution = 1 }
+            3 -> { drawSPECTER.ResolutionSpectr = 4096; HWspectrResolution = 2 }
+            4 -> { drawHISTORY.ResolutionHistory = 1024; HWspectrResolution = 0 }
+            5 -> { drawHISTORY.ResolutionHistory = 2048; HWspectrResolution = 1 }
+            6 -> { drawHISTORY.ResolutionHistory = 4096; HWspectrResolution = 2 }
         }
     }
     /**

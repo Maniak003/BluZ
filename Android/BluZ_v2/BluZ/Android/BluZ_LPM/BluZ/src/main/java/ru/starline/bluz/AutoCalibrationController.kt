@@ -75,7 +75,7 @@ import kotlin.math.roundToInt
  *    задержку ~1 сек до прихода обновлённого фрейма; см. [clearAndAccumulateByTime]
  *    и [accumulateByCounts] которые ждут реального опустошения.
  *  - `cmd_startup_spectrometer` (2u) — toggle старт/стоп. Шлём только если
- *    `!GO.specterRunning`.
+ *    `!host.isSpectrometerRunning()`.
  *  - `cmd_find_device` (6u) — звук/вибро на приборе. Шлём перед каждым
  *    [UserPrompt] чтобы привлечь внимание пользователя.
  *

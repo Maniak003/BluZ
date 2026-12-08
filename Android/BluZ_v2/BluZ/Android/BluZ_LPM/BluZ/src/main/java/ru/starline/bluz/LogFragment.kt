@@ -126,7 +126,7 @@ class LogFragment : Fragment() {
         }
 
         if (!logRenderer.logsDrawIsInit) {
-            logRenderer.updateLogs()
+            logRenderer.updateLogs(appViewModel.state.value.measurements.totalTimeSeconds ?: 0u)
             logRenderer.logsDrawIsInit = true
         }
 
@@ -134,7 +134,7 @@ class LogFragment : Fragment() {
             object : ViewTreeObserver.OnGlobalLayoutListener {
                 override fun onGlobalLayout() {
                     logRenderer.appLogView.viewTreeObserver.removeOnGlobalLayoutListener(this)
-                    logRenderer.updateLogs()
+                    logRenderer.updateLogs(appViewModel.state.value.measurements.totalTimeSeconds ?: 0u)
                 }
             }
         )

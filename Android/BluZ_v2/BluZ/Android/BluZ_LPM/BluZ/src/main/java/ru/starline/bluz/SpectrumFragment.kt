@@ -111,10 +111,16 @@ class SpectrumFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             appViewModel.state.collect { state ->
                 renderSpectrumReadouts(state)
+                cursorRenderer.spectrometerTimeSeconds = state.measurements.liveSpectrum?.acquisitionTimeSeconds ?: 0u
+                cursorRenderer.spectrumType = when (state.measurements.liveSpectrum?.channels) {
+                    2048 -> 1
+                    4096 -> 2
+                    else -> 0
+                }
                 renderSpectrumSubtitle(state)
                 renderSpectrometerButton(state)
                 renderSpectrumAvailability(state)
-                if (state.liveSpectrum != null) {
+                if (state.measurements.liveSpectrum != null) {
                     syncSpectrumControls(state)
                     renderLiveSpectrum(state)
                 }
@@ -341,7 +347,7 @@ class SpectrumFragment : Fragment() {
 
         saveSpectrumButton?.setOnClickListener {
             val saveBqMon = SaveBqMon()
-            saveBqMon.saveSpecter()
+            saveBqMon.saveSpecter(requireContext(), appViewModel.state.value)
             Toast.makeText(requireContext(), R.string.saveComplete, Toast.LENGTH_SHORT).show()
         }
 
@@ -394,11 +400,11 @@ class SpectrumFragment : Fragment() {
 
     private fun renderLatestLiveSpectrum() {
         val state = appViewModel.state.value
-        if (state.liveSpectrum != null) renderLiveSpectrum(state)
+        if (state.measurements.liveSpectrum != null) renderLiveSpectrum(state)
     }
 
     private fun syncSpectrumControls(state: AppUiState) {
-        val channels = state.liveSpectrum?.channels
+        val channels = state.measurements.liveSpectrum?.channels
         syncingSpectrumControls = true
         dnlCheckbox?.let { checkbox ->
             checkbox.isEnabled = channels == 4096
@@ -456,7 +462,7 @@ class SpectrumFragment : Fragment() {
             spectrumAverageUnit?.text = if (averageCps == null) unit else "cps"
         }
 
-        val spectrometerPulses = state.measurements.spectrometerPulses
+        val spectrometerPulses = state.measurements.liveSpectrum?.pulseCount
         spectrumPulseCount?.text = getString(R.string.spec_counts_fmt, spectrometerPulses?.toString() ?: "0")
         val overloadColor = if (state.measurements.overload == true) R.color.bz_danger else R.color.bz_accent
         val textColor = ContextCompat.getColor(requireContext(), overloadColor)
@@ -465,7 +471,7 @@ class SpectrumFragment : Fragment() {
     }
 
     private fun renderSpectrumSubtitle(state: AppUiState) {
-        val channels = state.liveSpectrum?.channels ?: return
+        val channels = state.measurements.liveSpectrum?.channels ?: return
         val resolution = when (channels) {
             1024 -> SpectrumResolution.CHANNELS_1024
             2048 -> SpectrumResolution.CHANNELS_2048

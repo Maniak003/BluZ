@@ -1248,7 +1248,7 @@ class SettingsFragment : Fragment() {
                     appViewModel.sendDeviceCommand(command)
 
                 override fun spectrumCopy(channels: Int): DoubleArray {
-                    val live = appViewModel.state.value.liveSpectrum
+                    val live = appViewModel.state.value.measurements.liveSpectrum
                     if (live != null && live.channels >= channels) {
                         return live.counts.toDoubleArray().copyOf(channels)
                     }

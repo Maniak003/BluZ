@@ -9,7 +9,7 @@ import androidx.room.PrimaryKey
  * Сущность Room — детектор (NaI, CsI, ...) с χ-вектором для расчёта эквивалентной дозы.
  *
  * Активный детектор используется [ru.starline.bluz.DoseCalculator] для MLEM-расчёта
- * мощности дозы (`GO.compMED`). Активным может быть только один — управляется
+ * мощности дозы (`DoseDisplayState.compensatedRateMicroRoentgenPerHour`). Активным может быть только один — управляется
  * [ru.starline.bluz.data.dao.DosimeterDao.activateDetector] (атомарный CASE-update).
  *
  * **Кастомные `equals` / `hashCode`** — `DoubleArray` сравнивается через `contentEquals`,

@@ -16,10 +16,10 @@ object DoseRateCalculator {
         val averageRate = measurements.totalAvgCps?.takeIf { hasCoefficient }
             ?.let { cpsToMicroRoentgenPerHour(it, coefficient!!) }
         val spectrometerAverageCps = if (
-            measurements.spectrometerTimeSeconds != null && measurements.spectrometerPulses != null
+            measurements.liveSpectrum != null
         ) {
-            if (measurements.spectrometerTimeSeconds > 0u) {
-                measurements.spectrometerPulses.toFloat() / measurements.spectrometerTimeSeconds.toFloat()
+            if (measurements.liveSpectrum.acquisitionTimeSeconds > 0u) {
+                measurements.liveSpectrum.pulseCount.toFloat() / measurements.liveSpectrum.acquisitionTimeSeconds.toFloat()
             } else {
                 0f
             }
