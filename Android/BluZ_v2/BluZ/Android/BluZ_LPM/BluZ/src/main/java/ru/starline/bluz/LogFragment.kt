@@ -6,7 +6,6 @@ import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewTreeObserver
 import android.widget.Button
 import android.widget.Toast
 import androidx.fragment.app.Fragment
@@ -14,6 +13,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
@@ -38,8 +39,6 @@ class LogFragment : Fragment() {
 
     private val app: App
         get() = requireActivity().application as App
-    private val logRenderer: drawLogs
-        get() = app.logRenderer
     private val appViewModel: AppViewModel by lazy(LazyThreadSafetyMode.NONE) {
         ViewModelProvider(requireActivity())[AppViewModel::class.java]
     }
@@ -112,31 +111,25 @@ class LogFragment : Fragment() {
             }
         }
 
-        logRenderer.logView = view.findViewById(R.id.logScrolView)
-        logRenderer.logsText = view.findViewById(R.id.logsText)
-        logRenderer.appLogView = view.findViewById(R.id.appScrolView)
-        logRenderer.appLogText = view.findViewById(R.id.appLogText)
+        val renderer = drawLogs()
+        renderer.logView = view.findViewById(R.id.logScrolView)
+        renderer.logsText = view.findViewById(R.id.logsText)
+        renderer.appLogView = view.findViewById(R.id.appScrolView)
+        renderer.appLogText = view.findViewById(R.id.appLogText)
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                AppLogStore.entries.collect { entries ->
-                    logRenderer.renderAppLogs(entries)
+                launch {
+                    AppLogStore.entries.collect { entries ->
+                        renderer.renderAppLogs(entries)
+                    }
+                }
+                launch {
+                    appViewModel.state.map { it.hardwareLog }.distinctUntilChanged().collect { entries ->
+                        renderer.updateLogs(entries, appViewModel.state.value.measurements.totalTimeSeconds ?: 0u)
+                    }
                 }
             }
         }
-
-        if (!logRenderer.logsDrawIsInit) {
-            logRenderer.updateLogs(appViewModel.state.value.measurements.totalTimeSeconds ?: 0u)
-            logRenderer.logsDrawIsInit = true
-        }
-
-        logRenderer.appLogView.viewTreeObserver.addOnGlobalLayoutListener(
-            object : ViewTreeObserver.OnGlobalLayoutListener {
-                override fun onGlobalLayout() {
-                    logRenderer.appLogView.viewTreeObserver.removeOnGlobalLayoutListener(this)
-                    logRenderer.updateLogs(appViewModel.state.value.measurements.totalTimeSeconds ?: 0u)
-                }
-            }
-        )
     }
 }

@@ -50,6 +50,9 @@ class DoseFragment : Fragment() {
     private var averageUnitView: TextView? = null
     private var statusPillView: TextView? = null
     private var statusTitleView: TextView? = null
+    private var dosimeterRenderer: drawDozimeter? = null
+    /** Ссылка на уже нарисованный снапшот (не копия), чтобы не перерисовывать без изменений. */
+    private var drawnSamples: ImmutableDoubleSeries? = null
     private var needsRedraw = true
 
 
@@ -68,7 +71,8 @@ class DoseFragment : Fragment() {
         statusPillView = view.findViewById(R.id.bzDoseStatusPill)
         statusTitleView = view.findViewById(R.id.bzDoseStatusTitle)
 
-        val renderer = app.dosimeterRenderer
+        val renderer = drawDozimeter()
+        dosimeterRenderer = renderer
         renderer.textMax = view.findViewById(R.id.txtMAXDoze)
         renderer.textMin = view.findViewById(R.id.txtMINDoze)
         renderer.dozView = view.findViewById(R.id.dozView)
@@ -93,7 +97,7 @@ class DoseFragment : Fragment() {
                         renderer.graphColors = colors
                         needsRedraw = true
                     }
-                    if (state.measurements.dosimeterSamples?.let(renderer::updateDosimeterSamples) == true) {
+                    if (state.measurements.dosimeterSamples != drawnSamples) {
                         needsRedraw = true
                     }
                     setControlsEnabled(listOf(btnClearDose), state.connection.deviceReady)
@@ -101,8 +105,6 @@ class DoseFragment : Fragment() {
                 }
             }
         }
-
-        if (!renderer.isInitialized) renderer.Init()
 
         renderer.dozView.viewTreeObserver.addOnGlobalLayoutListener(
             object : ViewTreeObserver.OnGlobalLayoutListener {
@@ -124,10 +126,12 @@ class DoseFragment : Fragment() {
 
     /** Рисует, только если вкладка видна, view уже имеет размеры и есть что обновлять. */
     private fun redrawDozimeterIfNeeded() {
-        val renderer = app.dosimeterRenderer
+        val renderer = dosimeterRenderer ?: return
         if (!needsRedraw || !isResumed || !renderer.isInitialized || !renderer.dozView.isLaidOut) return
+        val samples = appViewModel.state.value.measurements.dosimeterSamples ?: return
         renderer.clearDozimeter()
-        renderer.redrawDozimeter()
+        renderer.redrawDozimeter(samples)
+        drawnSamples = samples
         needsRedraw = false
     }
 
@@ -138,6 +142,8 @@ class DoseFragment : Fragment() {
         averageUnitView = null
         statusPillView = null
         statusTitleView = null
+        dosimeterRenderer = null
+        drawnSamples = null
         super.onDestroyView()
     }
 

@@ -17,19 +17,11 @@ import java.util.Locale
  * **Application log** ([AppLogStore.append]) — пишет в [AppLogStore]; HTML строится при рендере.
  * Уровень фильтрации задаётся [AppLogStore.levelThreshold] (0..5).
  *
- * **Hardware log** ([updateLogs]) — 50 последних событий прибора (массив [logData]).
- * Заполняется BluetoothInterface из [DeviceFrame.logEntries]. Время
+ * **Hardware log** ([updateLogs]) — 50 последних событий прибора ([AppUiState.hardwareLog],
+ * приходят из [DeviceFrame.logEntries]). Время
  * записи вычисляется относительно времени измерения прибора (`measurementTimeSeconds`).
  */
 class drawLogs {
-    data class LG(
-        var tm: UInt,
-        var act: UByte
-        )
-
-    val LOG_BUFFER_SIZE = 50
-    public var logsDrawIsInit: Boolean = false
-    public val logData = Array(LOG_BUFFER_SIZE) { LG(0u, 0u) }
     public lateinit var logView : ScrollView
     public lateinit var logsText: TextView
     public lateinit var appLogView: ScrollView
@@ -68,7 +60,7 @@ class drawLogs {
     *   15 -    Калибровка аккумулятора
     */
     /**
-     * Перерисовывает hardware-log TextView из массива [logData] (50 [LG] записей).
+     * Перерисовывает hardware-log TextView из [entries] (до 50 [LogEntry]).
      *
      * Для каждого ненулевого `act` (код события 1..18) выбирается имя события + цвет:
      *  - Turn on, Level 1/2/3, Normal, Dosimeter/Spectrometer reset, Write to flash,
@@ -78,16 +70,16 @@ class drawLogs {
      * Время вычисляется как `unixNow - (measurementTimeSeconds - tm) * 1000` — конвертация относительного
      * timestamp прибора в абсолютный.
      */
-    fun updateLogs(measurementTimeSeconds: UInt) {
+    fun updateLogs(entries: List<LogEntry>, measurementTimeSeconds: UInt) {
         logsText.text = ""
         //var TZ: TimeZone = TimeZone.getDefault()
         val unixTime = Date().time
         //Log.i("BluZ-BT", "UT: $unixTime")
         var s: String = ""
-        for (idx: Int in 0 until LOG_BUFFER_SIZE) {
-            if (logData[idx].act > 0u) {
+        for (entry in entries) {
+            if (entry.action > 0u) {
                 var eventStr: String = ""
-                eventStr = when (logData[idx].act.toInt() ) {
+                eventStr = when (entry.action.toInt() ) {
                     1 -> "Turn on"
                     2 -> "<font color=#FFBF00>Level 1"
                     3 -> "<font color=#C80000>Level 2"
@@ -108,9 +100,9 @@ class drawLogs {
                     18 -> "<font color=#FF2EE8>Need upgrade."
                     19 -> "Request HW config."
                     20 -> "<font color=#FF2EE8>Timer recovered"
-                    else -> "Unknown: ${logData[idx].act.toInt()}"
+                    else -> "Unknown: ${entry.action.toInt()}"
                 }
-                var logTime = unixTime - (measurementTimeSeconds.toInt() - logData[idx].tm.toLong()) * 1000
+                var logTime = unixTime - (measurementTimeSeconds.toInt() - entry.timestamp.toLong()) * 1000
                 s = s + sdf.format(logTime) + " " + eventStr + "</font><br>"
             }
         }

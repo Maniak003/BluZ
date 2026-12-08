@@ -23,8 +23,8 @@ import java.util.Locale
  *  1. Применяет тему через [ThemePrefs.apply] — нужно ДО создания Activity, чтобы
  *     `AppCompatDelegate.setDefaultNightMode` сработал
  *  2. Инициализирует Yandex MapKit с API-ключом из `BuildConfig.MAPKIT_API_KEY`
- *  3. **Создаёт singleton draw-объекты** ([drawSpecter], [drawHistory], [drawDozimeter],
- *     [drawLogs], [drawCursor], [drawExmple]) и хранит их в полях `App`.
+ *  3. **Создаёт singleton draw-объекты** ([drawSpecter], [drawSGramm], [drawHistory],
+ *     [drawCursor], [drawHistoryCursor]) и хранит их в полях `App`.
  *
  * **Почему draw-объекты живут здесь, а не в [MainActivity].** Activity пересоздаётся при
  * повороте экрана; данные спектра ([drawSpecter.spectrData], 4096 значений) и истории —
@@ -50,12 +50,6 @@ class App : Application() {
         private set
     lateinit var historyCursorRenderer: drawHistoryCursor
         private set
-    lateinit var dosimeterRenderer: drawDozimeter
-        private set
-    lateinit var logRenderer: drawLogs
-        private set
-    lateinit var settingsPreviewRenderer: drawExmple
-        private set
     /** Единственное BLE-соединение приложения; создаётся при первом обращении. */
     val bluetoothInterface: BluetoothInterface by lazy { BluetoothInterface(this) }
 
@@ -69,9 +63,7 @@ class App : Application() {
 
         spectrumRenderer = drawSpecter()
         spectrogramRenderer = drawSGramm(spectrumRenderer)
-        dosimeterRenderer = drawDozimeter()
         historyRenderer = drawHistory()
-        logRenderer = drawLogs()
         cursorRenderer = drawCursor(
             spectrumRenderer = spectrumRenderer,
             cursorColorProvider = { ContextCompat.getColor(this, R.color.activeColorCursor) },
@@ -84,7 +76,6 @@ class App : Application() {
             isotopeLookup = IsotopeCatalog::find,
             resolutionWindowProvider = { PEAK_RESOLUTION_CHANNELS },
         )
-        settingsPreviewRenderer = drawExmple()
     }
 
     private fun installCrashLogHandler() {

@@ -134,6 +134,7 @@ class SettingsFragment : Fragment() {
     private lateinit var rbuSvh: RadioButton
     private lateinit var tvLevelUnits: List<TextView>
     private lateinit var textDetectName: TextView
+    private var previewRenderer: drawExmple? = null
 
     private fun updateHvActual() {
         val state = appViewModel.state.value
@@ -165,6 +166,11 @@ class SettingsFragment : Fragment() {
     override fun onPause() {
         persistAppSettingsFromView()
         super.onPause()
+    }
+
+    override fun onDestroyView() {
+        previewRenderer = null
+        super.onDestroyView()
     }
 
     private fun parseMacAddress(value: String): String? {
@@ -309,7 +315,7 @@ class SettingsFragment : Fragment() {
     }
 
     private fun redrawGraphPreview() {
-        app.settingsPreviewRenderer.exampRedraw(appViewModel.state.value.appSettings.graph)
+        previewRenderer?.exampRedraw(appViewModel.state.value.appSettings.graph)
     }
 
     private val chiFileLauncher = registerForActivityResult(
@@ -693,12 +699,14 @@ class SettingsFragment : Fragment() {
             override fun onStopTrackingTouch(seekBar: SeekBar) {}
         })
 
-        app.settingsPreviewRenderer.exampleImgView = view.findViewById(R.id.tvColor)
-        app.settingsPreviewRenderer.exampleImgView.viewTreeObserver.addOnGlobalLayoutListener(
+        val preview = drawExmple()
+        previewRenderer = preview
+        preview.exampleImgView = view.findViewById(R.id.tvColor)
+        preview.exampleImgView.viewTreeObserver.addOnGlobalLayoutListener(
             object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
                 override fun onGlobalLayout() {
-                    app.settingsPreviewRenderer.exampleImgView.viewTreeObserver.removeOnGlobalLayoutListener(this)
-                    app.settingsPreviewRenderer.init()
+                    preview.exampleImgView.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    preview.init()
                     redrawGraphPreview()
                 }
             }

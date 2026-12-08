@@ -32,32 +32,12 @@ class drawDozimeter {
     private val dozimeterSize = 512
     private lateinit var dozBitmap: Bitmap
     private lateinit var dozCanvas: Canvas
-    public var dozimeterData: DoubleArray = DoubleArray(dozimeterSize)
     public var dozimeterSMA: DoubleArray = DoubleArray(dozimeterSize)
     public lateinit var dozView : ImageView
     public var dozxSize: Double = 4.0
     var graphColors: GraphColors = GraphColors()
     val isInitialized: Boolean
         get() = this::dozBitmap.isInitialized
-
-    /** Копирует сэмплы; рисует вызывающий фрагмент. @return true, если данные изменились. */
-    fun updateDosimeterSamples(samples: ImmutableDoubleSeries): Boolean {
-        if (samples.size != dozimeterData.size) return false
-
-        var changed = false
-        for (index in dozimeterData.indices) {
-            if (dozimeterData[index] != samples[index]) {
-                changed = true
-                break
-            }
-        }
-        if (!changed) return false
-
-        for (index in dozimeterData.indices) {
-            dozimeterData[index] = samples[index]
-        }
-        return true
-    }
 
     /** См. [drawSpecter.init]. Bitmap пересоздаётся при `forceRecreate` или при первом вызове. */
     fun Init(forceRecreate: Boolean = false) {
@@ -86,7 +66,8 @@ class drawDozimeter {
     /** Рисует две линии: основной сигнал (`dozPaint`, тонкая) и SMA-сглаживание окном 20
      *  (`dozPaintSMA`, толстая). Авто-масштабирование по [maxY] - [minY]. Если значения
      *  не меняются — линия по центру экрана. Слева — отступ [offsetX] для подписей. */
-    fun redrawDozimeter() {
+    fun redrawDozimeter(samples: ImmutableDoubleSeries) {
+        if (samples.size != dozimeterSize) return
         //Log.d("BluZ-BT", "Dosimeter redraw.")
         if (!this::dozBitmap.isInitialized) {
             Log.w("BluZ-BT", "dozBitmap not initialized, call init() first")
@@ -117,11 +98,11 @@ class drawDozimeter {
         dozPaintSMA.strokeWidth = 4.0f
         var mIdx: Int = 0
         for (iii: Int in 0 until dozimeterSize) {
-            if (maxY < dozimeterData[iii]) {
-                maxY = dozimeterData[iii]
+            if (maxY < samples[iii]) {
+                maxY = samples[iii]
             }
-            if (minY > dozimeterData[iii]) {
-                minY = dozimeterData[iii]
+            if (minY > samples[iii]) {
+                minY = samples[iii]
                 mIdx = iii
             }
         }
@@ -130,7 +111,7 @@ class drawDozimeter {
         for (ttt: Int in 0 until dozimeterSize - SMAWindow) {
             tmpSM = 0.0
             for (k in 0 until SMAWindow) {
-                tmpSM += dozimeterData[ttt + k]
+                tmpSM += samples[ttt + k]
             }
             dozimeterSMA[ttt] = tmpSM / SMAWindow
         }
@@ -148,13 +129,13 @@ class drawDozimeter {
                 dozKoef = 1.0
             }
         }
-        oldY = dozVSize - (dozimeterData[0] - minY) * dozKoef
+        oldY = dozVSize - (samples[0] - minY) * dozKoef
         oldYSMA = dozVSize - (dozimeterSMA[0] - minY) * dozKoef
         oldX = offsetX.toDouble()
         dozxSize = ((dozHSize - offsetX) / dozimeterSize).toDouble()
         Log.d("BluZ-BT", "Draw dozimeter. dozxSize: $dozxSize  VSize $dozVSize, MAX: $maxY, MIN[$mIdx]: $minY")
         for (idx in 0 until dozimeterSize) {
-            dozY = (dozVSize - (dozimeterData[idx] - minY) * dozKoef).toFloat()
+            dozY = (dozVSize - (samples[idx] - minY) * dozKoef).toFloat()
             dozX = ((idx) * dozxSize  + offsetX).toFloat()
             dozCanvas.drawLine(
                 oldX.toFloat(),       // Начальный X
@@ -180,7 +161,7 @@ class drawDozimeter {
         }
         dozView.setImageBitmap(dozBitmap)
     }
-    /** Заливает [dozCanvas] чёрным. Не сбрасывает [dozimeterData]. */
+    /** Заливает [dozCanvas] чёрным. */
     fun clearDozimeter() {
         //Log.d("BluZ-BT", "Clear dozimeter.")
         if ((dozHSize > 0) and (dozVSize > 0)) {
@@ -190,4 +171,4 @@ class drawDozimeter {
             Log.e("BluZ-BT", "HSize: $dozHSize, VSize: $dozVSize")
         }
     }
-}
+}
