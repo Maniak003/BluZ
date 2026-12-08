@@ -524,8 +524,8 @@ object AutoCalibrator {
      * Решение: `A·ch² + B·ch + (C − E) = 0`. При A ≈ 0 — линейное приближение `ch = (E − C)/B`.
      * @return канал или `null` если дискриминант отрицательный или решение вне разумных пределов.
      */
-    fun predictChannel(energyKev: Int, cA: Float, cB: Float, cC: Float, cD: Float, cE: Float): Double? {
-        return GO.enrgCalc.energyToChannelPolynom(energyKev.toFloat(), cA, cB, cC, cD, cE, GO.spectrResolution).toDouble()
+    fun predictChannel(energyKev: Int, cA: Float, cB: Float, cC: Float, cD: Float, cE: Float, channels: Int): Double? {
+        return EnergyCalibration(cA, cB, cC, cD, cE).energyToChannel(energyKev.toFloat(), channels).toDouble()
         /*
         // Линейный путь — самый частый случай для нашего прибора (A в районе 1e-6).
         if (abs(cA) < 1e-9f) {
@@ -560,7 +560,7 @@ object AutoCalibrator {
         val relFwhm = 0.08 * sqrt(662.0 / energyKev.coerceAtLeast(1))
         val fwhmKev = energyKev * relFwhm
         // dE/dch = 2·A·ch + B. Для канала пика 609 кэВ это примерно B.
-        val chAt = predictChannel(energyKev, 0f, 0f, cA, cB, cC) ?: (channels / 2.0)
+        val chAt = predictChannel(energyKev, 0f, 0f, cA, cB, cC, channels) ?: (channels / 2.0)
         val dE_dCh = 2.0 * cA * chAt + cB
         if (dE_dCh <= 0) return (channels * 0.02)  // fallback: 2% от полного диапазона
         return fwhmKev / dE_dCh

@@ -71,7 +71,6 @@ import kotlin.math.round
  *
  * Создан 27 июня 2024 автором приложения. Текущий объём ~1100 строк.
  *
- * @see [updateSpecSubtitle] — пример типового метода-обновления UI из состояния
  * @see [formatClock] — утилита форматирования длительности с днями
  */
 class globalObj {
@@ -153,7 +152,6 @@ class globalObj {
     public lateinit var txtCompMED: TextView
     public var txtIsotopInfo: TextView? = null          // Текст для вывода данных об изотопе (внутри chart card на Spectrum tab)
     public var txtHistoryIsotop: TextView? = null       // Название изотопа для закладки истории
-    public lateinit var  enrgCalc: energyCalculator
     public var focusSetVw: Int = 0                      // Выбор элемента в закладке настроек.
     public var inhibitAlarm : Boolean = false           // Флаг состояния запрета тревоги
 
@@ -164,8 +162,6 @@ class globalObj {
     public var bzSpecAvgUnit: TextView? = null
     public var bzRecClock: TextView? = null
     public var bzRecLabel: TextView? = null
-    public var bzSpecSubtitle: TextView? = null    // "КАНАЛОВ · 2048 · 12 – 3014 кэВ" над "Гамма-спектр"
-    public var bzSpecPageIsHistory: Boolean = false // true когда нижний pager на странице "История"
     public var bzTotalSpectrPulses: TextView? = null
 
     // Phase D History hero — nullable
@@ -574,37 +570,6 @@ class globalObj {
     }
 
 
-    /** Обновляет subtitle на вкладке Spectrum: количество каналов + диапазон энергий
-     *  (от первого "живого" канала с учётом GO.rejectChann до последнего) в кэВ.
-     *  Диапазон не показывается, если калибровка не задана (коэффициент A == 0).
-     *  Не трогает subtitle, когда сейчас активна страница "История". */
-    fun updateSpecSubtitle() {
-        val tv = bzSpecSubtitle ?: return
-        if (bzSpecPageIsHistory) return
-        val channels = when (GO.spectrResolution) {
-            1 -> 2048
-            2 -> 4096
-            else -> 1024
-        };
-        if (GO.propCoef4096A == 0f && GO.propCoef4096B == 0f  && GO.propCoef4096C == 0f ) {
-            // Калибровка не выставлена или 1:1 — диапазон не показываем.
-            tv.text = tv.context.getString(R.string.spec_subtitle, channels)
-            return
-        } else {
-            // Первый "живой" канал ограничен аппаратным порогом компаратора.
-            //val firstCh = 0
-            val lastCh = channels - 1
-            val eFirst = 0
-            val eLast = GO.enrgCalc.channelToEnergy(lastCh, GO.spectrResolution).toInt()
-            /* Проверка корректности калибровки */
-            if (eLast < 0f || eLast > 10000f) {
-                tv.text = tv.context.getString(R.string.spec_subtitle, channels)
-            } else {
-                tv.text = tv.context.getString(R.string.spec_subtitle_range, channels, eFirst, eLast)
-            }
-        }
-    }
-
     /* Форматирование длительности: секунды или hh:mm:ss (с dd: префиксом при >= 1 дня) */
     fun formatClock(totalSec: Int, showSeconds: Boolean): String {
         if (showSeconds) return mainContext.getString(R.string.clock_seconds, totalSec)
@@ -626,11 +591,10 @@ class globalObj {
         var Energy: Int,
         var Name: String,
         var Activity: Int,
-        var Channel: Int
     )
     public var isotopSize: Int = 47     // Количество записей в справочнике изотопов.
     public var isotopDelta: Int = 3     // Погрешность поиска в справочнике.
-    val isotopList = Array(isotopSize) {IsotopsCls(0, "", 0, 0)}
+    val isotopList = Array(isotopSize) {IsotopsCls(0, "", 0)}
 
     /*
     *   Функция находит изотоп по энергии в заданном диапазоне точности.
@@ -647,13 +611,12 @@ class globalObj {
      * @return Найденный [IsotopsCls] или элемент-заглушка с `Energy == 0` если не найдено.
      */
     fun findIsotop(Energy: Int): IsotopsCls {
-        var fndIsotop: IsotopsCls = IsotopsCls(0, "", 0, 0)
+        var fndIsotop: IsotopsCls = IsotopsCls(0, "", 0)
         for (ii in 0 until isotopSize ) {
             if ((isotopList[ii].Energy >  Energy - isotopDelta) and (isotopList[ii].Energy <  Energy + isotopDelta)) {
                 fndIsotop.Energy = isotopList[ii].Energy
                 fndIsotop.Name = isotopList[ii].Name
                 fndIsotop.Activity = isotopList[ii].Activity
-                fndIsotop.Channel = isotopList[ii].Channel
                 break
             }
         }
@@ -675,62 +638,53 @@ class globalObj {
      */
     fun loadIsotop() {
         var idxIst = 0
-        isotopList[idxIst++] = IsotopsCls(26, "Am-241", 0, 0)                           // 0
-        isotopList[idxIst++] = IsotopsCls(30, "I-131", 0, 0)                            // 1
-        isotopList[idxIst++] = IsotopsCls(32, "Cs-137, Ba-137", 0, 0)                   // 2
-        isotopList[idxIst++] = IsotopsCls(35, "I-125", 0, 0)                            // 3
-        isotopList[idxIst++] = IsotopsCls(55, "Lu-176", 0, 0)                           // 4
-        isotopList[idxIst++] = IsotopsCls(59, "Am-241", 0, 0)                           // 5
-        isotopList[idxIst++] = IsotopsCls(75, "Pa-234m, U-238", 0, 0)                   // 6
-        isotopList[idxIst++] = IsotopsCls(81, "Xe-133", 0, 0)                           // 7
-        isotopList[idxIst++] = IsotopsCls(141, "Tc-99", 0, 0)                           // 8
-        isotopList[idxIst++] = IsotopsCls(160, "I-123", 0, 0)                           // 9
-        isotopList[idxIst++] = IsotopsCls(171, "In-111", 0, 0)                          // 10
-        isotopList[idxIst++] = IsotopsCls(186, "Ra-226, Bi-214, Pb-214", 0, 0)          // 11
-        isotopList[idxIst++] = IsotopsCls(190, "U-235, U-238, Pa-234m", 0, 0)           // 12
-        isotopList[idxIst++] = IsotopsCls(202, "Lu-176", 0, 0)                          // 13
-        isotopList[idxIst++] = IsotopsCls(208, "Lu-177", 0, 0)                          // 14
-        isotopList[idxIst++] = IsotopsCls(238, "Th-232, Ac-228, Tl-208", 0, 0)          // 15
-        isotopList[idxIst++] = IsotopsCls(242, "Ra-226, Pb-214, Bi-214", 0, 0)          // 16
-        isotopList[idxIst++] = IsotopsCls(245, "In-111", 0, 0)                          // 17
-        isotopList[idxIst++] = IsotopsCls(295, "Ra-226, Pb-214, Bi-214", 0, 0)          // 18
-        isotopList[idxIst++] = IsotopsCls(296, "Ir-192", 0, 0)                          // 19
-        isotopList[idxIst++] = IsotopsCls(307, "Lu-176", 0, 0)                          // 20
-        isotopList[idxIst++] = IsotopsCls(308, "Ir-192", 0, 0)                          // 21
-        isotopList[idxIst++] = IsotopsCls(317, "Ir-192", 0, 0)                          // 22
-        isotopList[idxIst++] = IsotopsCls(338, "Pb-212, Th-232, Ac-228, Tl-208", 0, 0)  // 23
-        isotopList[idxIst++] = IsotopsCls(351, "Ra-226, Pb-214, Bi-214", 0, 0)          // 24
-        isotopList[idxIst++] = IsotopsCls(364, "I-131", 0, 0)                           // 25
-        isotopList[idxIst++] = IsotopsCls(392, "In-113m", 0, 0)                         // 26
-        isotopList[idxIst++] = IsotopsCls(412, "Au-198", 0, 0)                          // 27
-        isotopList[idxIst++] = IsotopsCls(468, "Ir-192", 0, 0)                          // 28
-        isotopList[idxIst++] = IsotopsCls(511, "Annihilation", 0, 0)                    // 29
-        isotopList[idxIst++] = IsotopsCls(538, "Pb-212,Th-232,Ac-228", 0, 0)            // 30
-        isotopList[idxIst++] = IsotopsCls(583, "Tl-208, Th-232, Ac-228", 0, 0)          // 31
-        isotopList[idxIst++] = IsotopsCls(609, "Ra-226, Pb-214, Bi-214", 0, 0)          // 32
-        isotopList[idxIst++] = IsotopsCls(662, "Ba-137, Cs-137", 1683, 0)               // 33
-        isotopList[idxIst++] = IsotopsCls(750, "U-238, U-235, Pa-234m", 0, 0)           // 34
-        isotopList[idxIst++] = IsotopsCls(911, "Th-232, Pb-212, Ac-228, Tl-208", 0, 0)  // 35
-        isotopList[idxIst++] = IsotopsCls(920, "Tl-20", 0, 0)                           // 36
-        isotopList[idxIst++] = IsotopsCls(1001, "U-238, U-235, Pa-234m", 0, 0)          // 37
-        isotopList[idxIst++] = IsotopsCls(1120, "Ra-226, Pb-214, Bi-214", 0, 0)         // 38
-        isotopList[idxIst++] = IsotopsCls(1173, "Co-60", 0, 0)                          // 39
-        isotopList[idxIst++] = IsotopsCls(1332, "Co-60", 0, 0)                          // 40
-        isotopList[idxIst++] = IsotopsCls(1460, "K-40", 0, 0)                           // 41
-        isotopList[idxIst++] = IsotopsCls(1588, "Th-232, Ac-228", 0, 0)                 // 42
-        isotopList[idxIst++] = IsotopsCls(1600, "Th-232, Pb-212, Ac-228, Tl-208", 0, 0) // 43
-        isotopList[idxIst++] = IsotopsCls(1760, "Ra-226, Pb-214, Bi-214", 0, 0)         // 44
-        isotopList[idxIst++] = IsotopsCls(2200, "Ra-226, Pb-214, Bi-214", 0, 0)         // 45
-        isotopList[idxIst++] = IsotopsCls(2614, "Th-232, Pb-212, Ac-228, Tl-208", 0, 0) // 46
-
-        /* Пересчитать канал для изотопов с активностью */
-        for (ii in 0 until isotopSize) {
-            if (isotopList[ii].Activity != 0) {         // Активность не нулевая, требуется получить номер канала для правильного выделения пика
-                if ((GO.propCoef4096A != 0.0f) || (GO.propCoef4096B != 0.0f) || (GO.propCoef4096C != 0f)) {
-                    isotopList[ii].Channel = GO.enrgCalc.energyToChannel(isotopList[ii].Energy.toFloat(), GO.spectrResolution)
-                }
-            }
-        }
+        isotopList[idxIst++] = IsotopsCls(26, "Am-241", 0)                           // 0
+        isotopList[idxIst++] = IsotopsCls(30, "I-131", 0)                            // 1
+        isotopList[idxIst++] = IsotopsCls(32, "Cs-137, Ba-137", 0)                   // 2
+        isotopList[idxIst++] = IsotopsCls(35, "I-125", 0)                            // 3
+        isotopList[idxIst++] = IsotopsCls(55, "Lu-176", 0)                           // 4
+        isotopList[idxIst++] = IsotopsCls(59, "Am-241", 0)                           // 5
+        isotopList[idxIst++] = IsotopsCls(75, "Pa-234m, U-238", 0)                   // 6
+        isotopList[idxIst++] = IsotopsCls(81, "Xe-133", 0)                           // 7
+        isotopList[idxIst++] = IsotopsCls(141, "Tc-99", 0)                           // 8
+        isotopList[idxIst++] = IsotopsCls(160, "I-123", 0)                           // 9
+        isotopList[idxIst++] = IsotopsCls(171, "In-111", 0)                          // 10
+        isotopList[idxIst++] = IsotopsCls(186, "Ra-226, Bi-214, Pb-214", 0)          // 11
+        isotopList[idxIst++] = IsotopsCls(190, "U-235, U-238, Pa-234m", 0)           // 12
+        isotopList[idxIst++] = IsotopsCls(202, "Lu-176", 0)                          // 13
+        isotopList[idxIst++] = IsotopsCls(208, "Lu-177", 0)                          // 14
+        isotopList[idxIst++] = IsotopsCls(238, "Th-232, Ac-228, Tl-208", 0)          // 15
+        isotopList[idxIst++] = IsotopsCls(242, "Ra-226, Pb-214, Bi-214", 0)          // 16
+        isotopList[idxIst++] = IsotopsCls(245, "In-111", 0)                          // 17
+        isotopList[idxIst++] = IsotopsCls(295, "Ra-226, Pb-214, Bi-214", 0)          // 18
+        isotopList[idxIst++] = IsotopsCls(296, "Ir-192", 0)                          // 19
+        isotopList[idxIst++] = IsotopsCls(307, "Lu-176", 0)                          // 20
+        isotopList[idxIst++] = IsotopsCls(308, "Ir-192", 0)                          // 21
+        isotopList[idxIst++] = IsotopsCls(317, "Ir-192", 0)                          // 22
+        isotopList[idxIst++] = IsotopsCls(338, "Pb-212, Th-232, Ac-228, Tl-208", 0)  // 23
+        isotopList[idxIst++] = IsotopsCls(351, "Ra-226, Pb-214, Bi-214", 0)          // 24
+        isotopList[idxIst++] = IsotopsCls(364, "I-131", 0)                           // 25
+        isotopList[idxIst++] = IsotopsCls(392, "In-113m", 0)                         // 26
+        isotopList[idxIst++] = IsotopsCls(412, "Au-198", 0)                          // 27
+        isotopList[idxIst++] = IsotopsCls(468, "Ir-192", 0)                          // 28
+        isotopList[idxIst++] = IsotopsCls(511, "Annihilation", 0)                    // 29
+        isotopList[idxIst++] = IsotopsCls(538, "Pb-212,Th-232,Ac-228", 0)            // 30
+        isotopList[idxIst++] = IsotopsCls(583, "Tl-208, Th-232, Ac-228", 0)          // 31
+        isotopList[idxIst++] = IsotopsCls(609, "Ra-226, Pb-214, Bi-214", 0)          // 32
+        isotopList[idxIst++] = IsotopsCls(662, "Ba-137, Cs-137", 1683)               // 33
+        isotopList[idxIst++] = IsotopsCls(750, "U-238, U-235, Pa-234m", 0)           // 34
+        isotopList[idxIst++] = IsotopsCls(911, "Th-232, Pb-212, Ac-228, Tl-208", 0)  // 35
+        isotopList[idxIst++] = IsotopsCls(920, "Tl-20", 0)                           // 36
+        isotopList[idxIst++] = IsotopsCls(1001, "U-238, U-235, Pa-234m", 0)          // 37
+        isotopList[idxIst++] = IsotopsCls(1120, "Ra-226, Pb-214, Bi-214", 0)         // 38
+        isotopList[idxIst++] = IsotopsCls(1173, "Co-60", 0)                          // 39
+        isotopList[idxIst++] = IsotopsCls(1332, "Co-60", 0)                          // 40
+        isotopList[idxIst++] = IsotopsCls(1460, "K-40", 0)                           // 41
+        isotopList[idxIst++] = IsotopsCls(1588, "Th-232, Ac-228", 0)                 // 42
+        isotopList[idxIst++] = IsotopsCls(1600, "Th-232, Pb-212, Ac-228, Tl-208", 0) // 43
+        isotopList[idxIst++] = IsotopsCls(1760, "Ra-226, Pb-214, Bi-214", 0)         // 44
+        isotopList[idxIst++] = IsotopsCls(2200, "Ra-226, Pb-214, Bi-214", 0)         // 45
+        isotopList[idxIst++] = IsotopsCls(2614, "Th-232, Pb-212, Ac-228, Tl-208", 0) // 46
     }
 
     /*
@@ -793,23 +747,6 @@ class globalObj {
         }
         /* Текущее разрешение спектрометра */
         GO.spectrResolution = GO.HWspectrResolution
-    }
-
-    /** Applies the cached hardware configuration to app settings and preferences. */
-    fun applyCurrentHardwareConfigSnapshot() {
-        copyHardwareConfigToAppSettings()
-        saveHardwareConfigToPreferences()
-        enrgCalc.init(
-            propCoef4096A,
-            propCoef4096B,
-            propCoef4096C,
-            propCoef4096D,
-            propCoef4096E,
-            spectrResolution
-        )
-        loadIsotop()
-        updateSpecSubtitle()
-        deviceConfigUpdates.tryEmit(Unit)
     }
 
     /** Updates the cached hardware configuration and spectrum-resolution metadata only. */

@@ -422,10 +422,6 @@ public class MainActivity : FragmentActivity() {
         if (GO.fullScrn) {
             enableEdgeToEdge()
         }
-        GO.enrgCalc = energyCalculator()
-        GO.enrgCalc.init(GO.propCoef4096A, GO.propCoef4096B, GO.propCoef4096C, GO.propCoef4096D, GO.propCoef4096E, GO.spectrResolution)
-        //val eLast = GO.enrgCalc.channelToEnergy(4095)
-        //Log.d("BluZ-BT", "rS: ${GO.enrgCalc.rS}, eLast: $eLast")
 
         /* Тип детектора */
         lifecycleScope.launch {

@@ -411,28 +411,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val config = _state.value.hardwareConfig.draft
             ?: _state.value.hardwareConfig.activeConfig?.values
             ?: return null
-        return energyCalculator().run {
-            init(
-                config.calCoefficientA,
-                config.calCoefficientB,
-                config.calCoefficientC,
-                config.calCoefficientD,
-                config.calCoefficientE,
-                when (resolution) {
-                    SpectrumResolution.CHANNELS_1024 -> 0
-                    SpectrumResolution.CHANNELS_2048 -> 1
-                    SpectrumResolution.CHANNELS_4096 -> 2
-                },
-            )
-            channelToEnergy(
-                channel,
-                when (resolution) {
-                    SpectrumResolution.CHANNELS_1024 -> 0
-                    SpectrumResolution.CHANNELS_2048 -> 1
-                    SpectrumResolution.CHANNELS_4096 -> 2
-                },
-            )
-        }
+        return config.energyCalibration().channelToEnergy(channel, resolution.channels)
     }
 
     fun activeHardwareConfigValues(): HardwareConfigValues =

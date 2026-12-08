@@ -1450,8 +1450,6 @@ class SettingsFragment : Fragment() {
      *
      * Вызывается:
      *  - В [onViewCreated] для начального заполнения
-     *
-     * Также дёргает [globalObj.updateSpecSubtitle] — коэффициенты могли измениться.
      */
     fun reloadConfigParameters() {
         val settings = appViewModel.state.value.appSettings

@@ -20,13 +20,11 @@ data class HistoryCursorIsotope(
     val energy: Int,
     val name: String,
     val activity: Int,
-    val channel: Int,
 )
 
 class drawHistoryCursor(
     private val historyRenderer: drawHistory,
     private val cursorColorProvider: () -> Int,
-    private val energyCalculatorProvider: () -> energyCalculator,
     private val isotopeLookup: (Int) -> HistoryCursorIsotope,
     private val resolutionWindowProvider: () -> Int,
 ) {
@@ -35,7 +33,9 @@ class drawHistoryCursor(
     public var curChan: Int = 0
     public lateinit var cursorView: ImageView
     public var historyIsotopView: TextView? = null
-    public var spectrumType: Int = 0
+    /** Число каналов показанной истории и калибровка активного конфига; ставятся фрагментом из state. */
+    public var channels: Int = 1024
+    public var calibration: EnergyCalibration = EnergyCalibration()
     public var historyDisplayState: HistoryDisplayState = HistoryDisplayState()
     public var historyTimeSeconds: UInt = 0u
     private var HSize: Int = 0
@@ -122,8 +122,9 @@ class drawHistoryCursor(
      */
     public fun showCorsor(x: Float, y: Float) {
         if (drawCursorInit) {
-            val calculator = energyCalculatorProvider()
-            val hasCalibration = calculator.pA != 0f || calculator.pB != 0f || calculator.pC != 0f
+            val calibration = calibration
+            val channels = channels
+            val hasCalibration = calibration.isCalibrated
             val aCursor: Paint = Paint()
             aCursor.color = cursorColorProvider()
             aCursor.textSize = 20.0f;
@@ -147,7 +148,7 @@ class drawHistoryCursor(
                 tmpEnergy = curChan
             } else {
                 /* Пересчет канала в энергию */
-                tmpEnergy = calculator.channelToEnergy(curChan, spectrumType).toInt()
+                tmpEnergy = calibration.channelToEnergy(curChan, channels).toInt()
             }
             tmpCounts = historyRenderer.tmpHistoryData[curChan].toInt()
             if (historyRenderer.tmpHistoryData[curChan] != 0.0) {
@@ -185,8 +186,9 @@ class drawHistoryCursor(
                 } else {
                     historyIsotopView?.visibility = android.view.View.VISIBLE
                     val resolutionWindow = resolutionWindowProvider()
-                    val low = isotope.channel - resolutionWindow
-                    val high = isotope.channel + resolutionWindow
+                    val isotopeChannel = calibration.energyToChannel(isotope.energy.toFloat(), channels)
+                    val low = isotopeChannel - resolutionWindow
+                    val high = isotopeChannel + resolutionWindow
                     val historyData = historyRenderer.historyData
                     val n = historyData.size
                     // Активность считается только если окно [low..high] целиком внутри спектра
@@ -197,7 +199,7 @@ class drawHistoryCursor(
                     } else {
                         /*
                         *   Расчитываем фоновую активность
-                        *   (Y[isotope.channel - resolutionWindow] + Y[isotope.channel + resolutionWindow]) / 2 * 2 * resolutionWindow
+                        *   (Y[isotopeChannel - resolutionWindow] + Y[isotopeChannel + resolutionWindow]) / 2 * 2 * resolutionWindow
                         */
                         val cntFon = resolutionWindow * (historyData[low].toInt() + historyData[high].toInt())
 

@@ -112,11 +112,8 @@ class SpectrumFragment : Fragment() {
             appViewModel.state.collect { state ->
                 renderSpectrumReadouts(state)
                 cursorRenderer.spectrometerTimeSeconds = state.measurements.liveSpectrum?.acquisitionTimeSeconds ?: 0u
-                cursorRenderer.spectrumType = when (state.measurements.liveSpectrum?.channels) {
-                    2048 -> 1
-                    4096 -> 2
-                    else -> 0
-                }
+                cursorRenderer.channels = state.measurements.liveSpectrum?.channels ?: 1024
+                cursorRenderer.calibration = state.hardwareConfig.activeConfig?.values?.energyCalibration() ?: EnergyCalibration()
                 renderSpectrumSubtitle(state)
                 renderSpectrometerButton(state)
                 renderSpectrumAvailability(state)

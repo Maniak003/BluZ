@@ -148,6 +148,8 @@ class HistoryFragment : Fragment() {
                 renderHistoryReadouts(state)
                 cursorRenderer.historyDisplayState = state.historyDisplay
                 cursorRenderer.historyTimeSeconds = state.measurements.historySpectrum?.acquisitionTimeSeconds ?: 0u
+                cursorRenderer.channels = state.measurements.historySpectrum?.channels ?: 1024
+                cursorRenderer.calibration = state.hardwareConfig.activeConfig?.values?.energyCalibration() ?: EnergyCalibration()
                 setControlsEnabled(
                     listOf(btnHistoryLoad, btnHistoryClear),
                     state.connection.deviceReady,
@@ -165,7 +167,6 @@ class HistoryFragment : Fragment() {
                 } else if (snapshot.revision != lastHistoryRevision) {
                     renderer.updateHistorySpectrum(snapshot)
                     historySpecterType = historyType(snapshot)
-                    cursorRenderer.spectrumType = historySpecterType
                     lastHistoryRevision = snapshot.revision
                     shouldRedraw = true
                     shouldSyncControls = true

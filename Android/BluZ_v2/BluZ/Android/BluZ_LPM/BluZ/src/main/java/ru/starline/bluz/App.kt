@@ -89,10 +89,9 @@ class App : Application() {
         cursorRenderer = drawCursor(
             spectrumRenderer = spectrumRenderer,
             cursorColorProvider = { GO.ColorActiveCursor },
-            energyCalculatorProvider = { GO.enrgCalc },
             isotopeLookup = { energy ->
                 GO.findIsotop(energy).let { isotope ->
-                    HistoryCursorIsotope(isotope.Energy, isotope.Name, isotope.Activity, isotope.Channel)
+                    HistoryCursorIsotope(isotope.Energy, isotope.Name, isotope.Activity)
                 }
             },
             resolutionWindowProvider = { GO.realResolution },
@@ -100,10 +99,9 @@ class App : Application() {
         historyCursorRenderer = drawHistoryCursor(
             historyRenderer = historyRenderer,
             cursorColorProvider = { GO.ColorActiveCursor },
-            energyCalculatorProvider = { GO.enrgCalc },
             isotopeLookup = { energy ->
                 GO.findIsotop(energy).let { isotope ->
-                    HistoryCursorIsotope(isotope.Energy, isotope.Name, isotope.Activity, isotope.Channel)
+                    HistoryCursorIsotope(isotope.Energy, isotope.Name, isotope.Activity)
                 }
             },
             resolutionWindowProvider = { GO.realResolution },

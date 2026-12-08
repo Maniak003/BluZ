@@ -91,7 +91,7 @@ data class LogEntry(val timestamp: UInt, val action: UByte)
  * @property cps2ur Коэффициент перевода CPS → мкР/ч (зависит от детектора).
  * @property hVoltage Высокое напряжение SiPM (10-битное значение АЦП, 0..1023).
  * @property comparator Порог компаратора АЦП (10-битное, 0..1023). Используется для
- *  расчёта первого «живого» канала в [globalObj.updateSpecSubtitle].
+ *  расчёта первого «живого» канала.
  * @property hvTempCoef Температурная коррекция высокого напряжения, int16, 0.001 кода DAC на °C (байты 98-99).
  * @property coef4096A Коэффициент при x⁴.
  * @property coef4096B Коэффициент при x³.

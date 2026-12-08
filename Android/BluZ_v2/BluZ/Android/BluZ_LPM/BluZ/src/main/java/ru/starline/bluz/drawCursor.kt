@@ -39,7 +39,6 @@ import androidx.core.graphics.createBitmap
 class drawCursor(
     private val spectrumRenderer: drawSpecter,
     private val cursorColorProvider: () -> Int,
-    private val energyCalculatorProvider: () -> energyCalculator,
     private val isotopeLookup: (Int) -> HistoryCursorIsotope,
     private val resolutionWindowProvider: () -> Int,
 ) {
@@ -48,7 +47,9 @@ class drawCursor(
     public var curChan: Int = 0
     public lateinit var cursorView: ImageView
     public var isotopeInfoView: TextView? = null
-    public var spectrumType: Int = 0
+    /** Число каналов показанного спектра и калибровка активного конфига; ставятся фрагментом из state. */
+    public var channels: Int = 1024
+    public var calibration: EnergyCalibration = EnergyCalibration()
     public var spectrometerTimeSeconds: UInt = 0u
     private var HSize: Int = 0
     private var VSize: Int = 0
@@ -110,8 +111,7 @@ class drawCursor(
             cursorCanvas.drawText(tmpCounts.toString(), oldX + 10, Ylog + 4, hCursor) //Erase counts text
             cursorCanvas.save()
             cursorCanvas.rotate(90f, oldX + 3, Ylog + 10 /*HSize - textVShift*/)
-            val calculator = energyCalculatorProvider()
-            if(calculator.pA == 0f && calculator.pB == 0f && calculator.pC == 0f) {
+            if(!calibration.isCalibrated) {
                 cursorCanvas.drawText(tmpEnergy.toString(),oldX + 3,Ylog + 10,  /*HSize - textVShift*/ hCursor)
             } else {
                 cursorCanvas.drawText(tmpEnergy.toString() + "keV/" + tmpChann.toString(),oldX + 3,Ylog + 10,  /*HSize - textVShift*/ hCursor)
@@ -138,7 +138,8 @@ class drawCursor(
         if (drawCursorInit) {
             val aCursor: Paint = Paint()
             aCursor.color = cursorColorProvider()
-            val calculator = energyCalculatorProvider()
+            val calibration = calibration
+            val channels = channels
             val resolutionWindow = resolutionWindowProvider()
             aCursor.textSize = 20.0f;
             aCursor.isFilterBitmap = false;
@@ -157,11 +158,11 @@ class drawCursor(
                 curChan = 0
             }
             tmpChann = curChan
-            if (calculator.pA == 0.0f && calculator.pB == 0f && calculator.pC == 0f) {
+            if (!calibration.isCalibrated) {
                 tmpEnergy = curChan
             } else {
                 /* Пересчет канала в энергию */
-                tmpEnergy = calculator.channelToEnergy(curChan, spectrumType).toInt()
+                tmpEnergy = calibration.channelToEnergy(curChan, channels).toInt()
             }
             tmpCounts = spectrumRenderer.tmpSpecterData[curChan].toInt()
             if (spectrumRenderer.tmpSpecterData[curChan] != 0.0) {
@@ -179,7 +180,7 @@ class drawCursor(
             aCursor.style = Paint.Style.FILL;
             cursorCanvas.drawText(tmpCounts.toString(), x + 10, Ylog + 4, aCursor) // Counts
             cursorCanvas.withRotation(90f, x + 3, Ylog + 10 /*HSize - textVShift*/) {
-                if (calculator.pA == 0f && calculator.pB == 0f && calculator.pC == 0f) {
+                if (!calibration.isCalibrated) {
                     drawText(tmpEnergy.toString(), x + 3, Ylog + 10 /*HSize - textVShift*/, aCursor); // Energy
                 } else {
                     drawText(tmpEnergy.toString() + "keV/" + tmpChann.toString(), x + 3, Ylog + 10 /*HSize - textVShift*/, aCursor); // Energy
@@ -191,15 +192,16 @@ class drawCursor(
             cursorView.setImageBitmap(cursorBitmap)
 
             /* Вывод данных из справочника изотопов */
-            if(calculator.pA != 0f || calculator.pA != 0f || calculator.pC != 0f) {      // Имеет смысл только при наличии коэффициентов полинома
+            if(calibration.isCalibrated) {      // Имеет смысл только при наличии коэффициентов полинома
                 val isotop = isotopeLookup(tmpEnergy)
                 if (isotop.energy == 0) {   // Изотоп в справочнике не найден
                     isotopeInfoView?.visibility = android.view.View.INVISIBLE
                     isotopeInfoView?.text = ""
                 } else {
                     isotopeInfoView?.visibility = android.view.View.VISIBLE
-                    val low = isotop.channel - resolutionWindow
-                    val high = isotop.channel + resolutionWindow
+                    val isotopChannel = calibration.energyToChannel(isotop.energy.toFloat(), channels)
+                    val low = isotopChannel - resolutionWindow
+                    val high = isotopChannel + resolutionWindow
                     val n = spectrumRenderer.spectrData.size
                     // Активность считается только если окно [low..high] целиком внутри спектра
                     // и в справочнике указана энергозависимая чувствительность (Activity > 0).
@@ -208,7 +210,7 @@ class drawCursor(
                     } else {
                         /*
                         *   Расчитываем фоновую активность
-                        *   (Y[isotop.channel - resolutionWindow] + Y[isotop.channel + resolutionWindow]) / 2 * 2 * resolutionWindow
+                        *   (Y[isotopChannel - resolutionWindow] + Y[isotopChannel + resolutionWindow]) / 2 * 2 * resolutionWindow
                         */
                         var cntFon : Int = resolutionWindow * (spectrumRenderer.spectrData[low].toInt() + spectrumRenderer.spectrData[high].toInt())
 

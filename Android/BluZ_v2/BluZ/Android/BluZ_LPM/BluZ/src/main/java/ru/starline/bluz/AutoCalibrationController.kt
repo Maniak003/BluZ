@@ -666,7 +666,7 @@ class AutoCalibrationController(
                         raw.toInt().coerceIn(1, channels - 1)
                     }
                     Log.i("BluZ-AutoCalib", "Refine $i: effective target ch for 609 keV with C=${result.cC} → $targetCh")
-                    val curCh609 = AutoCalibrator.predictChannel(609, result.cA, result.cB, result.cC, result.cD, result.cE)
+                    val curCh609 = AutoCalibrator.predictChannel(609, result.cA, result.cB, result.cC, result.cD, result.cE, channels)
                     if (curCh609 == null) {
                         Log.w("BluZ-AutoCalib", "Refine $i: cannot predict ch_609, skipping")
                         prevV = finalHv; prevCh609 = null
