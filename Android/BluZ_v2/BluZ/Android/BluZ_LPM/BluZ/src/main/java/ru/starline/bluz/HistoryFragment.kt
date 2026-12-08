@@ -57,7 +57,7 @@ class HistoryFragment : Fragment() {
         historyAverageView = view.findViewById(R.id.bzHistAvgCpsValue)
         renderer.imgView = view.findViewById(R.id.historyView)
         cursorRenderer.cursorView = view.findViewById(R.id.historyCursorView)
-        cursorRenderer.historyIsotopView = view.findViewById(R.id.textHistoryIsotop)
+        cursorRenderer.isotopeInfoView =view.findViewById(R.id.textHistoryIsotop)
         renderer.cbDnl = dnlCheck
         historyDurationView?.setOnClickListener {
             appViewModel.toggleStatusClockSeconds()
