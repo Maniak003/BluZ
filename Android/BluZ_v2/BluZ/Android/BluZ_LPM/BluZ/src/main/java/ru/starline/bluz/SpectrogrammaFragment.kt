@@ -12,8 +12,10 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.view.doOnLayout // <-- Не забудьте этот импорт
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -23,8 +25,6 @@ import ru.starline.bluz.utils.setControlsEnabled
  * Created by ed on 02,ноябрь,2026
  */
 class SpectrogrammaFragment : Fragment() {
-    private val app: App
-        get() = requireActivity().application as App
     private val appViewModel: AppViewModel by lazy(LazyThreadSafetyMode.NONE) {
         ViewModelProvider(requireActivity())[AppViewModel::class.java]
     }
@@ -39,7 +39,7 @@ class SpectrogrammaFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         val btnStartSGram: ImageButton = view.findViewById(R.id.btnStartSpectrogram)
         val sGramView: ImageView = view.findViewById(R.id.sGrammaView)
-        val renderer = app.spectrogramRenderer
+        val renderer = drawSGramm(appViewModel.spectrogram)
 
         viewLifecycleOwner.lifecycleScope.launch {
             appViewModel.state
@@ -72,29 +72,18 @@ class SpectrogrammaFragment : Fragment() {
                 return@doOnLayout
             }
 
-            renderer.attachView(sGramView)
-            if (!renderer.isInitialized || renderer.hSize != hSize || renderer.vSize != vSize) {
-                renderer.init(hSize, vSize, sGramView)
-            }
-            // Первая отрисовка после layout; при последующих открытиях её делает onResume
+            renderer.init(hSize, vSize, sGramView)
+            // Первая отрисовка после layout; при последующих открытиях её делает коллектор ниже
             if (isResumed) renderer.redraw(fullRedraw = true)
         }
-    }
 
-    /** Пока вкладка видна, каждая новая строка рисуется сразу; на открытии — одна полная отрисовка. */
-    @RequiresApi(Build.VERSION_CODES.Q)
-    override fun onResume() {
-        super.onResume()
-        val renderer = app.spectrogramRenderer
-        app.spectrumRenderer.onSpectrogramUpdated = { renderer.redraw() }
-        // Если layout ещё не прошёл, отрисовку сделает doOnLayout
-        val laidOut = view?.findViewById<ImageView>(R.id.sGrammaView)?.isLaidOut == true
-        if (laidOut && renderer.isInitialized) renderer.redraw(fullRedraw = true)
-    }
-
-    override fun onPause() {
-        app.spectrumRenderer.onSpectrogramUpdated = null
-        super.onPause()
+        /* Пока вкладка видна, каждая новая строка рисуется сразу; на открытии — одна полная отрисовка */
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                if (sGramView.isLaidOut && renderer.isInitialized) renderer.redraw(fullRedraw = true)
+                appViewModel.spectrogram.updates.collect { renderer.redraw() }
+            }
+        }
     }
 
     private fun renderSpectrogramButton(button: ImageButton, running: Boolean, available: Boolean) {

@@ -23,7 +23,7 @@ import java.util.Locale
  *  1. Применяет тему через [ThemePrefs.apply] — нужно ДО создания Activity, чтобы
  *     `AppCompatDelegate.setDefaultNightMode` сработал
  *  2. Инициализирует Yandex MapKit с API-ключом из `BuildConfig.MAPKIT_API_KEY`
- *  3. **Создаёт singleton draw-объекты** ([drawSpecter], [drawSGramm],
+ *  3. **Создаёт singleton draw-объекты** ([drawSpecter],
  *     [drawCursor]) и хранит их в полях `App`.
  *
  * **Почему draw-объекты живут здесь, а не в [MainActivity].** Activity пересоздаётся при
@@ -39,8 +39,6 @@ class App : Application() {
         private set
     lateinit var cursorRenderer: drawCursor
         private set
-    lateinit var spectrogramRenderer: drawSGramm
-        private set
     /** Единственное BLE-соединение приложения; создаётся при первом обращении. */
     val bluetoothInterface: BluetoothInterface by lazy { BluetoothInterface(this) }
 
@@ -53,7 +51,6 @@ class App : Application() {
         MapKitFactory.initialize(this)
 
         spectrumRenderer = drawSpecter()
-        spectrogramRenderer = drawSGramm(spectrumRenderer)
         cursorRenderer = drawCursor(
             spectrumRenderer = spectrumRenderer,
             cursorColorProvider = { ContextCompat.getColor(this, R.color.activeColorCursor) },

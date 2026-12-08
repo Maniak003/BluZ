@@ -44,6 +44,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         )
     )
     val state: StateFlow<AppUiState> = _state.asStateFlow()
+
+    /** Строки спектрограммы пишутся здесь по кадрам, пока [AppUiState.spectrogramActive]; рисует SpectrogrammaFragment. */
+    val spectrogram = SpectrogramBuffer()
+    private var lastSpectrogramSnapshot: SpectrumSnapshot? = null
     private val _configWriteResults = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
 
     /** Итог последней записи конфигурации; `true` приходит после применения подтверждающего кадра к [state]. */
@@ -682,6 +686,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         hardwareLog = frame.logEntries.toList(),
                     )
                 }
+                writeSpectrogramRow(_state.value)
                 if (update.confirmsConfigWrite) {
                     _state.update { current ->
                         current.copy(
@@ -695,6 +700,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+    }
+
+    /** Одна строка спектрограммы на каждый новый снапшот живого спектра; кадры без спектра строку не пишут. */
+    private fun writeSpectrogramRow(state: AppUiState) {
+        val snapshot = state.measurements.liveSpectrum ?: return
+        if (snapshot === lastSpectrogramSnapshot) return
+        lastSpectrogramSnapshot = snapshot
+        val delta = snapshot.delta ?: return
+        if (!state.spectrogramActive) return
+        spectrogram.write(delta, state.appSettings.graph.rejectedChannels.coerceAtLeast(0))
     }
 
     fun setStatusClockPage(pageIndex: Int) {

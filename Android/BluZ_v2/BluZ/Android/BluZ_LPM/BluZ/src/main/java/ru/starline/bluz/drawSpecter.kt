@@ -53,18 +53,8 @@ class drawSpecter {
     private lateinit var specBitmap: Bitmap
     private lateinit var specCanvas: Canvas
     public lateinit var imgView : ImageView
-    @OptIn(ExperimentalUnsignedTypes::class)
-    public var sGrammBuffer = Array(2048) { DoubleArray(1024) }
-    @OptIn(ExperimentalUnsignedTypes::class)
-    val rowsSGramm = sGrammBuffer.size
-    @OptIn(ExperimentalUnsignedTypes::class)
-    val colsSGramm = sGrammBuffer[0].size
-    var sGrammIndex: Int = 0
-    /** Сколько строк записано в кольцевой буфер (не больше [rowsSGramm]). */
-    var sGrammCount: Int = 0
     public var mlemBuffer = DoubleArray(4096)
     private var updatingDnlCheckBox = false
-    var onSpectrogramUpdated: (() -> Unit)? = null
     var onCompMedCalculated: ((Float) -> Unit)? = null
     public var deltaSpectr = DoubleArray(4096)
     public var spectrData: DoubleArray = DoubleArray(4096)
@@ -74,7 +64,6 @@ class drawSpecter {
     public var flagMEDIAN: Boolean = false
     public var flagMLEM: Boolean = false
     public var flagMARKER: Boolean = false
-    private var spectrogramActive: Boolean = false
     public var ResolutionSpectr: Int = 1024;
     private var lastViewModelSpectrumChannels: Int? = null
     private var lastViewModelSpectrumRevision: Long? = null
@@ -110,45 +99,11 @@ class drawSpecter {
             for (channel in 0 until delta.size) {
                 deltaSpectr[channel] = delta[channel]
             }
-            if (spectrogramActive) {
-                writeSpectrogramRow(delta)
-            }
         }
-    }
-
-    /** Запись строки спектрограммы: дельта, свёрнутая до [colsSGramm] колонок. */
-    private fun writeSpectrogramRow(delta: ImmutableDoubleSeries) {
-        val rejectedChannels = renderState?.appSettings?.graph?.rejectedChannels?.coerceAtLeast(0) ?: 0
-        val convert1024 = when (delta.size) {
-            2048 -> 2
-            4096 -> 4
-            else -> 1
-        }
-        var summChan = 0.0
-        for (channel in 0 until delta.size) {
-            if (channel > rejectedChannels) {
-                summChan += delta[channel]
-            }
-            if (channel % convert1024 == 0) {
-                sGrammBuffer[sGrammIndex][channel / convert1024] = summChan
-                summChan = 0.0
-            }
-        }
-        sGrammIndex++
-        if (sGrammCount < rowsSGramm) sGrammCount++
-        if (sGrammIndex >= rowsSGramm) {
-            sGrammIndex = 0
-        }
-        onSpectrogramUpdated?.invoke()
-    }
-
-    fun setSpectrogramActive(active: Boolean) {
-        spectrogramActive = active
     }
 
     fun setRenderState(state: AppUiState) {
         renderState = state
-        spectrogramActive = state.spectrogramActive
         state.measurements.liveSpectrum?.let(::setSpectrumSnapshot)
     }
 
