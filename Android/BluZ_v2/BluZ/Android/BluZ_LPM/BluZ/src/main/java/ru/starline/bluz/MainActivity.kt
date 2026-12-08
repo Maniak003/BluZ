@@ -434,6 +434,12 @@ public class MainActivity : FragmentActivity() {
     // --- Device frame side effects ---
 
     private fun observeFrameSideEffects() {
+        /* Данные спектра и строки спектрограммы копятся всегда; рисуют только видимые фрагменты */
+        lifecycleScope.launch {
+            appViewModel.state.collect { state ->
+                (application as App).spectrumRenderer.setRenderState(state)
+            }
+        }
         lifecycleScope.launch {
             bluetooth.deviceFrameUpdates.collect { update ->
                 val recordingTrackId = appViewModel.state.value.track.recordingTrackId
@@ -654,11 +660,6 @@ public class MainActivity : FragmentActivity() {
                         performExit()
                     } else if (viewPager.currentItem != index) {
                         viewPager.setCurrentItem(index, false)
-                        if (index == 1) {
-                            if ((application as App).spectrogramRenderer.isInitialized) {
-                                (application as App).spectrogramRenderer.redraw(fullRedraw = true)
-                            }
-                        }
                     }
                 }
             }
@@ -667,33 +668,16 @@ public class MainActivity : FragmentActivity() {
         wireTabs(bottomNav, tabSpecs)
         wireTabs(sideRail, railSpecs)
 
-        fun applyStatVisibility(page: Int) {
-            when (page) {
-                1 -> {  // Доза
-                    if ((application as App).dosimeterRenderer.isInitialized) {
-                        (application as App).dosimeterRenderer.Init()
-                        if ((application as App).dosimeterRenderer.dozVSize > 0 && (application as App).dosimeterRenderer.dozHSize > 0) {
-                            (application as App).dosimeterRenderer.clearDozimeter()
-                            (application as App).dosimeterRenderer.redrawDozimeter()
-                        }
-                    }
-                }
-                else -> { /* hero readouts handled per-fragment */ }
-            }
-        }
-
         viewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 appViewModel.setStatusClockPage(position)
                 bottomNav?.let { syncTabSelection(position, tabSpecs, it, showTopIndicator = true) }
                 sideRail?.let { syncTabSelection(position, railSpecs, it, showTopIndicator = false) }
-                applyStatVisibility(position)
             }
         })
 
         bottomNav?.let { syncTabSelection(0, tabSpecs, it, showTopIndicator = true) }
         sideRail?.let { syncTabSelection(0, railSpecs, it, showTopIndicator = false) }
-        applyStatVisibility(0)
     }
 
     private data class BzTabSpec(val containerId: Int, val iconRes: Int, val label: String)

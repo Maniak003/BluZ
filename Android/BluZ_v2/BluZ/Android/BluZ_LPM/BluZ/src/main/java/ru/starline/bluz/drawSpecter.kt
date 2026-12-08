@@ -60,6 +60,8 @@ class drawSpecter {
     @OptIn(ExperimentalUnsignedTypes::class)
     val colsSGramm = sGrammBuffer[0].size
     var sGrammIndex: Int = 0
+    /** Сколько строк записано в кольцевой буфер (не больше [rowsSGramm]). */
+    var sGrammCount: Int = 0
     public var mlemBuffer = DoubleArray(4096)
     private var updatingDnlCheckBox = false
     var onSpectrogramUpdated: (() -> Unit)? = null
@@ -133,6 +135,7 @@ class drawSpecter {
             }
         }
         sGrammIndex++
+        if (sGrammCount < rowsSGramm) sGrammCount++
         if (sGrammIndex >= rowsSGramm) {
             sGrammIndex = 0
         }

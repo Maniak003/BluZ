@@ -22,8 +22,10 @@ import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -89,6 +91,7 @@ class SpectrumFragment : Fragment() {
     private var clearSpectrumButton: ImageButton? = null
     private var spectrumSubtitle: TextView? = null
     private var isotopeInfoView: TextView? = null
+    private var drawnKey: List<Any?>? = null
     private lateinit var btnCalibrate: Button
     private lateinit var btnConfirmCalibrate: Button
 
@@ -99,8 +102,9 @@ class SpectrumFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
+        /* Bitmap пересоздаётся здесь, первую отрисовку делает коллектор state (он стартует на RESUMED) */
         spectrumRenderer.init(forceRecreate = true)
-        renderLatestLiveSpectrum()
+        drawnKey = null
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
@@ -108,19 +112,22 @@ class SpectrumFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        /* Фрагмент рисует только пока виден; при каждом открытии первый state даёт одну отрисовку */
         viewLifecycleOwner.lifecycleScope.launch {
-            appViewModel.state.collect { state ->
-                renderSpectrumReadouts(state)
-                cursorRenderer.spectrometerTimeSeconds = state.measurements.liveSpectrum?.acquisitionTimeSeconds ?: 0u
-                cursorRenderer.channels = state.measurements.liveSpectrum?.channels ?: 1024
-                spectrumRenderer.flagMLEM = state.detector.chiVectorLoaded
-                cursorRenderer.calibration = state.hardwareConfig.activeConfig?.values?.energyCalibration() ?: EnergyCalibration()
-                renderSpectrumSubtitle(state)
-                renderSpectrometerButton(state)
-                renderSpectrumAvailability(state)
-                if (state.measurements.liveSpectrum != null) {
-                    syncSpectrumControls(state)
-                    renderLiveSpectrum(state)
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                appViewModel.state.collect { state ->
+                    renderSpectrumReadouts(state)
+                    cursorRenderer.spectrometerTimeSeconds = state.measurements.liveSpectrum?.acquisitionTimeSeconds ?: 0u
+                    cursorRenderer.channels = state.measurements.liveSpectrum?.channels ?: 1024
+                    spectrumRenderer.flagMLEM = state.detector.chiVectorLoaded
+                    cursorRenderer.calibration = state.hardwareConfig.activeConfig?.values?.energyCalibration() ?: EnergyCalibration()
+                    renderSpectrumSubtitle(state)
+                    renderSpectrometerButton(state)
+                    renderSpectrumAvailability(state)
+                    if (state.measurements.liveSpectrum != null) {
+                        syncSpectrumControls(state)
+                        renderLiveSpectrumIfNeeded(state)
+                    }
                 }
             }
         }
@@ -138,6 +145,7 @@ class SpectrumFragment : Fragment() {
                 override fun onGlobalLayout() {
                     spectrumRenderer.imgView.viewTreeObserver.removeOnGlobalLayoutListener(this)
                     spectrumRenderer.init(forceRecreate = true)
+                    drawnKey = null     // bitmap пересоздан и пуст
                     renderLatestLiveSpectrum()
                 }
             }
@@ -398,7 +406,7 @@ class SpectrumFragment : Fragment() {
 
     private fun renderLatestLiveSpectrum() {
         val state = appViewModel.state.value
-        if (state.measurements.liveSpectrum != null) renderLiveSpectrum(state)
+        if (state.measurements.liveSpectrum != null) renderLiveSpectrumIfNeeded(state)
     }
 
     private fun syncSpectrumControls(state: AppUiState) {
@@ -414,12 +422,25 @@ class SpectrumFragment : Fragment() {
         syncingSpectrumControls = false
     }
 
-    private fun renderLiveSpectrum(state: AppUiState) {
+    /** Картинка зависит только от кадра, настроек графика/отображения и конфигурации прибора. */
+    private fun spectrumDrawKey(state: AppUiState): List<Any?> = listOf(
+        state.measurements.liveSpectrum?.revision,
+        state.spectrumDisplay,
+        state.appSettings.graph,
+        state.hardwareConfig,
+        state.detector.chiVectorLoaded,
+    )
+
+    /** Рисует, если вкладка видна, view уже имеет размеры и входы отрисовки изменились. */
+    private fun renderLiveSpectrumIfNeeded(state: AppUiState) {
         spectrumRenderer.setRenderState(state)
         spectrumRenderer.onCompMedCalculated = appViewModel::updateCompensatedDose
+        val key = spectrumDrawKey(state)
+        if (key == drawnKey || !isResumed || !spectrumRenderer.imgView.isLaidOut) return
         if (spectrumRenderer.HSize <= 0 || spectrumRenderer.VSize <= 0) return
         spectrumRenderer.clearSpecter()
         spectrumRenderer.redrawSpecter()
+        drawnKey = key
     }
 
     override fun onDestroyView() {

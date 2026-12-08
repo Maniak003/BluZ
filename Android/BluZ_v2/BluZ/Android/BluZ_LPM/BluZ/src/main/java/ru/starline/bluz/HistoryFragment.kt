@@ -14,7 +14,9 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.ViewModelProvider
 import kotlinx.coroutines.launch
 import ru.starline.bluz.utils.setControlsEnabled
@@ -44,11 +46,8 @@ class HistoryFragment : Fragment() {
             val renderer = app.historyRenderer
             appViewModel.state.value.measurements.historySpectrum?.let { historySpecterType = historyType(it) }
             if (appViewModel.state.value.measurements.historySpectrum == null) renderer.clearSpectrum()
+            /* Отрисовку при открытии делает коллектор state (стартует на RESUMED) */
             renderer.init()
-            if (renderer.HSize > 0 && renderer.VSize > 0) {
-                renderer.clearHistory()
-                renderer.redrawSpecter(historySpecterType)
-        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -75,8 +74,11 @@ class HistoryFragment : Fragment() {
                 override fun onGlobalLayout() {
                     historyImageView.viewTreeObserver.removeOnGlobalLayoutListener(this)
                     renderer.init(forceRecreate = true)
-                    renderer.clearHistory()
-                    renderer.redrawSpecter(historySpecterType)
+                    /* Если вкладка ещё не RESUMED, рисует коллектор state при открытии */
+                    if (isResumed) {
+                        renderer.clearHistory()
+                        renderer.redrawSpecter(historySpecterType)
+                    }
                 }
             }
         )
@@ -116,18 +118,6 @@ class HistoryFragment : Fragment() {
             isFocusable = true
         }
 
-        renderer.imgView.viewTreeObserver.addOnGlobalLayoutListener(
-            object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
-                override fun onGlobalLayout() {
-                    renderer.imgView.viewTreeObserver.removeOnGlobalLayoutListener(this)
-                    renderer.init(forceRecreate = true)
-                    renderer.clearHistory()
-                    renderer.redrawSpecter(historySpecterType)
-                }
-            }
-        )
-
-
         // Пересоздание bitmap курсора под текущие размеры cursorView (важно после поворота:
         // у нового view другие width/height, старый bitmap не подходит — курсор рисуется криво).
         cursorRenderer.cursorView.viewTreeObserver.addOnGlobalLayoutListener(
@@ -140,10 +130,12 @@ class HistoryFragment : Fragment() {
         )
 
         var syncingControls = false
-        var lastHistoryRevision: Long? = null
-        var lastHistoryDisplay: HistoryDisplayState? = null
-        var lastGraphSettings: GraphSettings? = null
         viewLifecycleOwner.lifecycleScope.launch {
+            /* Рисуем только пока вкладка видна; локальные "последние" значения сбрасываются при каждом открытии */
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var lastHistoryRevision: Long? = null
+            var lastHistoryDisplay: HistoryDisplayState? = null
+            var lastGraphSettings: GraphSettings? = null
             appViewModel.state.collect { state ->
                 renderHistoryReadouts(state)
                 cursorRenderer.historyDisplayState = state.historyDisplay
@@ -188,10 +180,12 @@ class HistoryFragment : Fragment() {
                     syncingControls = false
                 }
 
-                if (shouldRedraw && renderer.HSize > 0 && renderer.VSize > 0) {
+                /* До первого layout рисует onGlobalLayout */
+                if (shouldRedraw && renderer.imgView.isLaidOut && renderer.HSize > 0 && renderer.VSize > 0) {
                     renderer.clearHistory()
                     renderer.redrawSpecter(historySpecterType)
                 }
+            }
             }
         }
 

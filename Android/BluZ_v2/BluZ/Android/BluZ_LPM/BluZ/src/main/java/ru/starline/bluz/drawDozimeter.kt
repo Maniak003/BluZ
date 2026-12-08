@@ -40,8 +40,9 @@ class drawDozimeter {
     val isInitialized: Boolean
         get() = this::dozBitmap.isInitialized
 
-    fun updateDosimeterSamples(samples: ImmutableDoubleSeries) {
-        if (samples.size != dozimeterData.size) return
+    /** Копирует сэмплы; рисует вызывающий фрагмент. @return true, если данные изменились. */
+    fun updateDosimeterSamples(samples: ImmutableDoubleSeries): Boolean {
+        if (samples.size != dozimeterData.size) return false
 
         var changed = false
         for (index in dozimeterData.indices) {
@@ -50,16 +51,12 @@ class drawDozimeter {
                 break
             }
         }
-        if (!changed) return
+        if (!changed) return false
 
         for (index in dozimeterData.indices) {
             dozimeterData[index] = samples[index]
         }
-
-        if (isInitialized && this::dozView.isInitialized) {
-            clearDozimeter()
-            redrawDozimeter()
-        }
+        return true
     }
 
     /** См. [drawSpecter.init]. Bitmap пересоздаётся при `forceRecreate` или при первом вызове. */

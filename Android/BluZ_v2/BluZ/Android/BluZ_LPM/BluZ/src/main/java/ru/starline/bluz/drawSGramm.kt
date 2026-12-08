@@ -28,6 +28,11 @@ class drawSGramm(private val spectrumRenderer: drawSpecter) {
     // Создаем битмап и канвас только когда размеры известны
     private lateinit var sGramCanvas: Canvas
     private lateinit var sGramBitmap: Bitmap
+    /** Спектрограмма в разрешении буфера (колонки x строки кольца), на экран масштабируется целиком. */
+    private lateinit var rowBitmap: Bitmap
+    private val rowPixels = IntArray(spectrumRenderer.colsSGramm)
+    private val srcRect = android.graphics.Rect()
+    private val dstRect = android.graphics.RectF()
 
     private var spectrumMax = Double.NEGATIVE_INFINITY
     private var spectrumMin = Double.POSITIVE_INFINITY
@@ -113,7 +118,6 @@ class drawSGramm(private val spectrumRenderer: drawSpecter) {
         hSize = hSz
         vSize = vSz
         imageView = targetView
-        spectrumRenderer.sGrammIndex = 0
         spectrumMax = Double.NEGATIVE_INFINITY
         spectrumMin = Double.POSITIVE_INFINITY
 
@@ -127,6 +131,9 @@ class drawSGramm(private val spectrumRenderer: drawSpecter) {
         //clr = generateTemperaturePalette(256)
         sGramBitmap = createBitmap(hSize, vSize)
         sGramCanvas = Canvas(sGramBitmap)
+        if (!this::rowBitmap.isInitialized) {
+            rowBitmap = createBitmap(spectrumRenderer.colsSGramm, spectrumRenderer.rowsSGramm)
+        }
         isInitialized = true
         targetView.setImageBitmap(sGramBitmap)
     }
@@ -176,36 +183,47 @@ class drawSGramm(private val spectrumRenderer: drawSpecter) {
         }
 
         val kfColor = (clr.size - 1).toFloat() / (spectrumMax - spectrumMin).toFloat()
-        val hSize = sGramCanvas.width
-        val vSize = sGramCanvas.height
-        val kfHSize = hSize.toFloat() / spectrumRenderer.colsSGramm
-        val kfVSize = vSize.toFloat() / spectrumRenderer.rowsSGramm
-        val paintPixel = Paint().apply {
-            isAntiAlias = false
-            style = Paint.Style.FILL
-        }
+        val cols = spectrumRenderer.colsSGramm
+        val rows = spectrumRenderer.rowsSGramm
 
-        fun drawRow(row: Int) {
-            val y = kfVSize * row
-            val yEnd = (kfVSize * (row + 1)).coerceAtMost(vSize.toFloat())
-            for (col: Int in 0 until spectrumRenderer.colsSGramm) {
-                val x = kfHSize * col
-                val xEnd = (kfHSize * (col + 1)).coerceAtMost(hSize.toFloat())
+        /* Строка буфера -> строка пикселей rowBitmap (в физическом порядке кольца) */
+        fun writeRow(row: Int) {
+            for (col: Int in 0 until cols) {
                 val normalized = (spectrumRenderer.sGrammBuffer[row][col] - spectrumMin).toFloat() * kfColor
-                val colorIndex = normalized.toInt().coerceIn(0, clr.size - 1)
-                paintPixel.color = clr[colorIndex]
-                sGramCanvas.drawRect(x, y, xEnd, yEnd, paintPixel)
+                rowPixels[col] = clr[normalized.toInt().coerceIn(0, clr.size - 1)]
             }
+            rowBitmap.setPixels(rowPixels, 0, cols, 0, row, cols, 1)
         }
 
         if (fullRedraw) {
-            sGramBitmap.eraseColor(Color.BLACK)
-            for (row: Int in 0 until spectrumRenderer.rowsSGramm) {
-                drawRow(row)
+            rowBitmap.eraseColor(Color.BLACK)
+            for (row: Int in 0 until spectrumRenderer.sGrammCount) {
+                writeRow(row)
             }
         } else {
-            val row = (spectrumRenderer.sGrammIndex - 1).mod(spectrumRenderer.rowsSGramm)
-            drawRow(row)
+            writeRow((spectrumRenderer.sGrammIndex - 1).mod(rows))
+        }
+
+        /*
+         * Хронологический порядок: старые строки сверху, новые снизу, при переполнении картинка
+         * скользит вверх. Кольцо [index, rows) — старшая часть, [0, index) — младшая.
+         */
+        val count = spectrumRenderer.sGrammCount
+        val kfVSize = sGramCanvas.height.toFloat() / rows
+        val dstWidth = sGramCanvas.width.toFloat()
+        fun drawSegment(from: Int, to: Int, dstTopRow: Int) {
+            if (to <= from) return
+            srcRect.set(0, from, cols, to)
+            dstRect.set(0f, dstTopRow * kfVSize, dstWidth, (dstTopRow + to - from) * kfVSize)
+            sGramCanvas.drawBitmap(rowBitmap, srcRect, dstRect, null)
+        }
+        sGramBitmap.eraseColor(Color.BLACK)
+        if (count < rows) {
+            drawSegment(0, count, 0)
+        } else {
+            val index = spectrumRenderer.sGrammIndex
+            drawSegment(index, rows, 0)
+            drawSegment(0, index, rows - index)
         }
 
         imageView?.invalidate()
@@ -220,6 +238,8 @@ class drawSGramm(private val spectrumRenderer: drawSpecter) {
                 spectrumRenderer.sGrammBuffer[row][col] = 0.0
             }
         }
+        spectrumRenderer.sGrammIndex = 0
+        spectrumRenderer.sGrammCount = 0
         spectrumMax = Double.NEGATIVE_INFINITY
         spectrumMin = Double.POSITIVE_INFINITY
     }

@@ -85,9 +85,6 @@ class App : Application() {
             resolutionWindowProvider = { PEAK_RESOLUTION_CHANNELS },
         )
         settingsPreviewRenderer = drawExmple()
-        spectrumRenderer.onSpectrogramUpdated = {
-            if (spectrogramRenderer.isInitialized) spectrogramRenderer.redraw()
-        }
     }
 
     private fun installCrashLogHandler() {

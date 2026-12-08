@@ -40,14 +40,12 @@ class SpectrogrammaFragment : Fragment() {
         val btnStartSGram: ImageButton = view.findViewById(R.id.btnStartSpectrogram)
         val sGramView: ImageView = view.findViewById(R.id.sGrammaView)
         val renderer = app.spectrogramRenderer
-        val spectrumRenderer = app.spectrumRenderer
 
         viewLifecycleOwner.lifecycleScope.launch {
             appViewModel.state
                 .map { state -> state.spectrogramActive to state.connection.deviceReady }
                 .distinctUntilChanged()
                 .collect { (running, available) ->
-                    spectrumRenderer.setRenderState(appViewModel.state.value)
                     renderSpectrogramButton(
                         button = btnStartSGram,
                         running = running,
@@ -78,11 +76,25 @@ class SpectrogrammaFragment : Fragment() {
             if (!renderer.isInitialized || renderer.hSize != hSize || renderer.vSize != vSize) {
                 renderer.init(hSize, vSize, sGramView)
             }
-            // Принудительно обновляем ImageView, чтобы отрисовка сразу отобразилась
-            sGramView.invalidate()
+            // Первая отрисовка после layout; при последующих открытиях её делает onResume
+            if (isResumed) renderer.redraw(fullRedraw = true)
         }
+    }
 
-        spectrumRenderer.setRenderState(appViewModel.state.value)
+    /** Пока вкладка видна, каждая новая строка рисуется сразу; на открытии — одна полная отрисовка. */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    override fun onResume() {
+        super.onResume()
+        val renderer = app.spectrogramRenderer
+        app.spectrumRenderer.onSpectrogramUpdated = { renderer.redraw() }
+        // Если layout ещё не прошёл, отрисовку сделает doOnLayout
+        val laidOut = view?.findViewById<ImageView>(R.id.sGrammaView)?.isLaidOut == true
+        if (laidOut && renderer.isInitialized) renderer.redraw(fullRedraw = true)
+    }
+
+    override fun onPause() {
+        app.spectrumRenderer.onSpectrogramUpdated = null
+        super.onPause()
     }
 
     private fun renderSpectrogramButton(button: ImageButton, running: Boolean, available: Boolean) {

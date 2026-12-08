@@ -10,8 +10,10 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import ru.starline.bluz.utils.setControlsEnabled
 import kotlin.math.sqrt
@@ -48,6 +50,7 @@ class DoseFragment : Fragment() {
     private var averageUnitView: TextView? = null
     private var statusPillView: TextView? = null
     private var statusTitleView: TextView? = null
+    private var needsRedraw = true
 
 
     override fun onCreateView(
@@ -79,12 +82,23 @@ class DoseFragment : Fragment() {
         averageValueView?.setOnClickListener(toggleUnits)
 
         val btnClearDose: ImageButton = view.findViewById(R.id.buttonClearDoze)
+        /* Рисуем только пока вкладка видна; при каждом открытии первый state даёт одну отрисовку */
         viewLifecycleOwner.lifecycleScope.launch {
-            appViewModel.state.collect { state ->
-                renderDoseReadouts(state)
-                renderer.graphColors = state.appSettings.graph.colors
-                state.measurements.dosimeterSamples?.let(renderer::updateDosimeterSamples)
-                setControlsEnabled(listOf(btnClearDose), state.connection.deviceReady)
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                needsRedraw = true
+                appViewModel.state.collect { state ->
+                    renderDoseReadouts(state)
+                    val colors = state.appSettings.graph.colors
+                    if (renderer.graphColors != colors) {
+                        renderer.graphColors = colors
+                        needsRedraw = true
+                    }
+                    if (state.measurements.dosimeterSamples?.let(renderer::updateDosimeterSamples) == true) {
+                        needsRedraw = true
+                    }
+                    setControlsEnabled(listOf(btnClearDose), state.connection.deviceReady)
+                    redrawDozimeterIfNeeded()
+                }
             }
         }
 
@@ -95,7 +109,8 @@ class DoseFragment : Fragment() {
                 override fun onGlobalLayout() {
                     renderer.dozView.viewTreeObserver.removeOnGlobalLayoutListener(this)
                     renderer.Init(forceRecreate = true)
-                    renderer.redrawDozimeter()
+                    needsRedraw = true
+                    redrawDozimeterIfNeeded()
                 }
             }
         )
@@ -105,6 +120,15 @@ class DoseFragment : Fragment() {
                 Toast.makeText(requireContext(), R.string.resetDosimeter, Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    /** Рисует, только если вкладка видна, view уже имеет размеры и есть что обновлять. */
+    private fun redrawDozimeterIfNeeded() {
+        val renderer = app.dosimeterRenderer
+        if (!needsRedraw || !isResumed || !renderer.isInitialized || !renderer.dozView.isLaidOut) return
+        renderer.clearDozimeter()
+        renderer.redrawDozimeter()
+        needsRedraw = false
     }
 
     override fun onDestroyView() {
