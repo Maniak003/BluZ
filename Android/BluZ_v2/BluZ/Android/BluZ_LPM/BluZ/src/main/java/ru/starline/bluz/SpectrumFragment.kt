@@ -30,32 +30,29 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /**
- * Главная вкладка с гамма-спектром и накопленным историческим спектром.
+ * Вкладка живого гамма-спектра. Историю рисует [HistoryFragment].
  *
  * **Layout:** `spectr_layout.xml` (portrait), `layout-land/spectr_layout.xml` (landscape).
  *
  * **Структура:**
- *  - Title row: state-backed spectrum subtitle + «Гамма-спектр»/«История» +
- *    кнопки Save / Start-Stop (в title row, не внизу)
- *  - Hero readouts: МОЩНОСТЬ ДОЗЫ / СРЕДНЯЯ (или CPS если коэф `propCPS2UR == 0`)
- *  - Chart card — FrameLayout с тремя ImageView в стеке:
- *    - `specterView` ([drawSpecter] canvas) — VISIBLE на странице 0
- *    - `historyView` ([drawHistory] canvas) — VISIBLE на странице 1
- *    - `cursorView` ([drawCursor] overlay) — VISIBLE на странице 0, GONE на 1
- *  - Toolbar внутри chart card: SMA / MEDIAN / MLEM / Calibrate / Confirm / Clear
- *  - **Нижний swipe-pager** [androidx.viewpager2.widget.ViewPager2] — две страницы:
- *    - `bz_spec_bottom_meas.xml` — таймер измерения + подсказка
- *    - `bz_spec_bottom_history.xml` — Integral / Ср.CPS + Load/Save/Clear history
+ *  - Title row: подзаголовок с числом каналов и диапазоном энергий, счётчик импульсов,
+ *    кнопки Save / Start-Stop
+ *  - Hero readouts: мощность дозы и средняя (или CPS, если коэффициента перевода нет)
+ *  - Chart card — FrameLayout с двумя ImageView в стеке:
+ *    - `specterView` ([drawSpecter] canvas)
+ *    - `cursorView` ([drawCursor] overlay)
+ *  - Toolbar внутри chart card: DNL / SMA / Marker, Calibrate / Confirm, Clear
+ *
+ * **Рендереры** создаются в [onViewCreated] и принадлежат view. Данных спектра они не хранят:
+ * рисуют `AppUiState.measurements.liveSpectrum` из [AppViewModel.state], и только пока
+ * фрагмент RESUMED.
  *
  * **Touch на cursorView:**
  *  - 1 палец: перемещение курсора → [drawCursor.showCorsor]
- *  - 2 пальца: pinch-zoom (xZoom 1..5), pan (xPosition)
+ *  - 2 пальца: pinch-zoom (spectrumZoom 1..5), pan (horizontalOffset)
  *
  * **Калибровка:** кнопка `buttonCalibrate` → пользователь тапает 3 пика → вводит реальные
  * энергии → [Mtrx.sysEq] решает систему 3 уравнений, получает A, B, C коэффициенты полинома.
- *
- * **Page change callback** в onViewCreated синхронизирует видимость элементов chart card
- * при swipe нижнего pager (см. `pager.registerOnPageChangeCallback`).
  *
  * **Привязка View** в onViewCreated, обнуление в onDestroyView — обязательно (все
  * View-ссылки привязываются локально и освобождаются в `onDestroyView`.
@@ -387,20 +384,6 @@ class SpectrumFragment : Fragment() {
         spectrumDoseUnit?.setOnClickListener(toggleUnits)
         spectrumAverageUnit?.setOnClickListener(toggleUnits)
 
-
-        // Bottom swipe pager: страница 0 — таймер измерения, страница 1 — данные истории
-        //val pager = view.findViewById<androidx.viewpager2.widget.ViewPager2>(R.id.specBottomPager)
-        //pager.adapter = BottomSwipeAdapter()
-
-        // При свайпе нижнего pager переключаем верхний chart card: спектр <-> история
-        val specToolbar = view.findViewById<View>(R.id.specToolbar)
-        val cursorView = cursorRenderer.cursorView
-        val specterView = spectrumRenderer.imgView
-        val btnSS = spectrometerButton
-        // В landscape-варианте title/subtitle нет (компактный header), findViewById вернёт null —
-        // используем safe-call ниже, иначе при повороте NPE в onPageSelected.
-        val subtitleTv: TextView? = view.findViewById(R.id.bzSpecSubtitle)
-        //val titleTv: TextView? = view.findViewById(R.id.bzSpecTitle)
         renderLatestLiveSpectrum()
     }
 
@@ -528,13 +511,4 @@ class SpectrumFragment : Fragment() {
         spectrometerButton?.isEnabled = available
         clearSpectrumButton?.isEnabled = available
     }
-
-
-    /**
-     * Обновляет лейблы единиц измерения у hero-readouts (`bzSpecDoseUnit`, `bzSpecAvgUnit`).
-     * Учитывает `appSettings.doseUnitMode`: 1 = мкЗв/ч, иначе мкР/ч.
-     *
-     * Вызывается в [onViewCreated] для начального состояния. Дальше единицы обновляются
-     * через [MainActivity.applyDoseReadouts] на каждом BLE-фрейме.
-     */
 }

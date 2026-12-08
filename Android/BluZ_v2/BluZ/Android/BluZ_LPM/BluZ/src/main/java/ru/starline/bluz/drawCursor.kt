@@ -96,7 +96,6 @@ class drawCursor(
     private fun hideCursor() {
         if (drawCursorInit) {
             val hCursor: Paint = Paint()
-            //hCursor.color = GO.ColorEraseCursor
             hCursor.setXfermode(PorterDuffXfermode(PorterDuff.Mode.CLEAR));
             hCursor.textSize = 20.0f;
             hCursor.isFilterBitmap = false;
@@ -125,7 +124,7 @@ class drawCursor(
      *
      *  1. Стирает старый ([hideCursor])
      *  2. Рисует вертикаль от Y=0 до Y=[VSize]
-     *  3. Вычисляет номер канала: `(x / xSize).toInt()` (горизонтального смещения нет: `GO.xPosition` никогда не записывался)
+     *  3. Вычисляет номер канала: `(x / xSize).toInt()` (горизонтального смещения нет)
      *  4. По полиному channelToEnergy (chan: Int) энергия в кэВ (если калибровка задана)
      *  5. Рисует кружок на пересечении с логарифмическим графиком + подписи
     *  6. Ищет изотоп в справочнике через `isotopeLookup` → подсказка в [isotopeInfoView]

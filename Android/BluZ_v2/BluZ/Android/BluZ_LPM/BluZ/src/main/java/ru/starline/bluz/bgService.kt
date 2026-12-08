@@ -42,7 +42,7 @@ import androidx.core.graphics.drawable.toBitmap
  * Foreground-сервис фоновой записи трека.
  *
  * Запускается из [MainActivity.performExit] при выходе из приложения, если активна запись
- * трека (`GO.trackIsRecordeed == true`). Работает, пока приложение свёрнуто/закрыто.
+ * трека (`AppUiState.track.recordingTrackId != null`). Работает, пока приложение свёрнуто/закрыто.
  *
  * **Ключевое отличие от UI-слоя.** Сервис **не подключается к прибору через GATT** —
  * он сканирует BLE-эфир и извлекает CPS из advertising-пакетов (manufacturer data,
@@ -208,7 +208,6 @@ class BleMonitoringService : Service() {
         val initialNotification = updateNotification(0f, 0)
         startForeground(1, initialNotification)
         //getSharedPreferences("app_state", Context.MODE_PRIVATE).edit {putBoolean("is_ble_service_running", true)}
-        //activeTrackId = GO.currentTrck
         Log.d("BluZ-BT", "Using trackId: $activeTrackId")
         /* Установим флаг в shared для индикации, что сервис запущен и сохраним текущий трек */
         getSharedPreferences("app_state", Context.MODE_PRIVATE).edit {

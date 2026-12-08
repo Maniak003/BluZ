@@ -135,7 +135,7 @@ class drawExmple {
                     )
                 }
                 /* Прорисовка логарифмического графика */
-                if ( ! (oldYlog == VSize.toDouble() /*&& spectrData[idx] == 0.0*/ && Ylog == VSize.toFloat())) {
+                if ( ! (oldYlog == VSize.toDouble() && Ylog == VSize.toFloat())) {
                     exampleCanvas.drawLine(
                         (oldX * scaleCoefX).toFloat(),      // Начальный X
                         oldYlog.toFloat(),                  // Начальный Y
@@ -145,7 +145,7 @@ class drawExmple {
                     )
                 }
                 /* Прорисовка логарифмического графика фона */
-                if ( ! (oldYlogFone == VSize.toDouble() /*&& spectrData[idx] == 0.0*/ && YlogFone == VSize.toFloat())) {
+                if ( ! (oldYlogFone == VSize.toDouble() && YlogFone == VSize.toFloat())) {
                     exampleCanvas.drawLine(
                         (oldX * scaleCoefX).toFloat(),      // Начальный X
                         oldYlogFone.toFloat(),              // Начальный Y

@@ -2,7 +2,7 @@ package ru.starline.bluz
 
 /**
  * Device/state bridge for [AutoCalibrationController].
- * Keeps the controller free of `GO.prop*` writes and View/Context ownership.
+ * Keeps the controller free of global state writes and View/Context ownership.
  */
 interface AutoCalibrationHost {
     /** Последний подтверждённый прибором слепок настроек. */

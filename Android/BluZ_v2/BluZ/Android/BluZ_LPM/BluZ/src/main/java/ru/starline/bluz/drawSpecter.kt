@@ -272,11 +272,8 @@ class drawSpecter {
 
         imgView.setImageBitmap(specBitmap)
 
-        //saveStat1 = txtStat1.text.toString()
-        //saveStat2 = txtStat2.text.toString()
-        //saveStat3 = txtStat3.text.toString()
         //analyzeChiVector(DoseCalculator.chiVectorOrg)
-        //debugDoseCalculation(DoseCalculator.chiVectorOrg, spectrData, state.measurements.liveSpectrum?.acquisitionTimeSeconds?.toDouble() ?: 0.0)
+        //debugDoseCalculation(DoseCalculator.chiVectorOrg, sourceData, snapshot.acquisitionTimeSeconds.toDouble())
 
         /* Проверим наличие калибровки */
         val maxEnergy = hardwareConfig?.let(::maximumCalibratedEnergyKeV) ?: 0.0

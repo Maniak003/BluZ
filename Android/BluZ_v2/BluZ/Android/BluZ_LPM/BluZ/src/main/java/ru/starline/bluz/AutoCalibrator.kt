@@ -149,9 +149,9 @@ object AutoCalibrator {
      * с [Result.Ok] (показать пользователю, записать в прибор и т. п.).
      *
      * @param spectrum сырой спектр (DoubleArray размером 1024/2048/4096); типично — копия
-     *   `GO.drawSPECTER.spectrData`, чтобы пользователь не мог его модифицировать в процессе.
+     *   `AppUiState.measurements.liveSpectrum.counts`, чтобы пользователь не мог его модифицировать в процессе.
      * @param channels число каналов спектра. Не используется размер массива напрямую,
-     *   потому что фактический размер `spectrData` может быть больше реального разрешения.
+     *   потому что массив может быть длиннее реального разрешения.
      * @return [Result] с готовым полиномом или причиной отказа.
      */
     fun analyze(spectrum: DoubleArray, channels: Int): Result {

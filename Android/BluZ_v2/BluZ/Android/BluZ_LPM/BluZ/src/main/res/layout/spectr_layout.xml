@@ -218,8 +218,7 @@
         app:layout_constraintTop_toBottomOf="@id/specHero">
 
         <!-- Chart canvas overlay container.
-             Стек снизу вверх: specterView (живой спектр) / historyView (история, gone по умолчанию) / cursorView (overlay курсора).
-             Page change в specBottomPager переключает видимость specterView <-> historyView и скрывает cursorView для history. -->
+             Стек снизу вверх: specterView (живой спектр) / cursorView (overlay курсора). -->
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
