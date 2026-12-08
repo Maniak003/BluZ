@@ -44,7 +44,7 @@ BluetoothInterface.processIncomingPacket()
         │    _state: MutableStateFlow<DeviceUiState>
         │         │
         │         ├──► MainActivity.observeDeviceFrames()
-        │         │         → applyFrameToState(frame) → GO.*
+        │         │         → applyFrameToState(frame)
         │         │         → applyFrameToUi(frame) → View
         │         │
         │         └──► (будущие фрагменты подпишутся напрямую)
@@ -138,29 +138,13 @@ class DeviceViewModel : ViewModel() {
 
 ---
 
-### globalObj (GO)
-**Файл:** `globalObj.kt`
-
-Глобальный синглтон `val GO = globalObj()` — god-object, исторически
-используемый как шина данных между всеми компонентами приложения.
-
-**Группы полей:**
-- `propCfg*` — ключи SharedPreferences (константы)
-- `draw*` — ссылки на Canvas-объекты рисования
-- `HWprop*`, `HWCoef*` — аппаратная конфигурация из пакета
-- `PCounter`, `pulsePerSec`, `cps`, `messTm` — счётчики измерений
-- `tempMC`, `battLevel`, `overloadFlag` — состояние устройства
-- `mapView`, `mapWindow`, `map` — Yandex MapKit объекты
-- `locationManager`, `lastPointLoc` — GPS
-- `currentTrck`, `trackIsRecordeed` — управление треком
-- `BTT: BluetoothInterface` — BLE-интерфейс
-- `drawSPECTER`, `drawHISTORY`, `drawDOZIMETER`, `drawLOG` — рисующие объекты
-- `impArr[32]` — цветные иконки меток на карте (радужный градиент)
-- `radClrs[32]`, `radClrsKml[32]` — 32 цвета от синего до красного
-- View-ссылки: `indicatorBT`, `txtStat1/2/3`, `scanButton`, `btnSpecterSS`, и т.д.
-
-**Статус:** god-object подлежит поэтапному устранению (Phase 3+).
-На данный момент `DeviceViewModel` дублирует часть данных как шаг миграции.
+### globalObj (GO) — удалён
+`globalObj.kt` и `propControl.kt` удалены. Их роли:
+- Состояние приложения — `AppViewModel.state` (`AppUiState`).
+- Настройки — `AppPreferences` (`device.properties`).
+- BLE-соединение — `App.bluetoothInterface` (`macAddress`, `deviceReady`, `reconnectTimer`).
+- Рисование — рендереры в `App`.
+- Изотопы — `IsotopeCatalog`; энергетическая калибровка — `EnergyCalibration`.
 
 ---
 
@@ -168,7 +152,7 @@ class DeviceViewModel : ViewModel() {
 **Файл:** `MainActivity.kt`
 
 `FragmentActivity` — точка входа приложения. Ответственности:
-- Создание и инициализация `GO`
+- Получение `App.bluetoothInterface` и запуск `reconnectTimer`
 - Запуск BLE-таймера и подписка на потоки данных
 - `observeBleStatus()` — обновление индикатора подключения
 - `observeDeviceFrames()` → `applyFrameToState()` + `applyFrameToUi()`
@@ -298,14 +282,12 @@ Application.onCreate()
   └── MapKitFactory.initialize(this)
 
 MainActivity.onCreate()
-  ├── GO = globalObj()           (глобальный синглтон)
-  ├── GO.mainContext = appContext
-  ├── GO.BTT = BluetoothInterface()
-  ├── GO.PP = propControl()      (SharedPreferences)
+  ├── bluetooth = App.bluetoothInterface (lazy)
+  ├── bluetooth.macAddress = selectedDeviceAddress
   ├── setupViewPager()           (6 фрагментов NumberFragment)
   ├── requestPermissions()       (BT + Location)
-  ├── GO.startBluetoothTimer()   (таймер сканирования)
-  ├── deviceViewModel.observeBle(GO.BTT)
+  ├── bluetooth.reconnectTimer.launch()   (таймер реконнекта)
+  ├── deviceViewModel.observeBle(bluetooth)
   ├── observeBleStatus()         (lifecycleScope)
   └── observeDeviceFrames()      (lifecycleScope)
 ```

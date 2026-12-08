@@ -66,9 +66,7 @@ import java.nio.ByteBuffer
 import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.navigationrail.NavigationRailView
-import ru.starline.bluz.GO
 
-public val GO: globalObj = globalObj()
 
 
 //public lateinit var mainContext: Context
@@ -270,8 +268,6 @@ public class MainActivity : FragmentActivity() {
     /*
     override fun onStart() {
         super.onStart()
-        GO.drawSPEC.init()
-        GO.drawSPEC.clearSpecter()
     }*/
 
 
@@ -345,12 +341,6 @@ public class MainActivity : FragmentActivity() {
             Log.i("BluZ-BT", "Current track ID: ${appViewModel.state.value.track.activeTrackId}")
         }
         /*
-        *   Тексты форматов для сохранения
-        */
-        GO.saveSpecterType1 = getResources().getString(R.string.textType1)
-        GO.saveSpecterType2 = getResources().getString(R.string.textType2)
-
-        /*
         *   Проверка и запрос разрешений.
         */
         checkAndRequestPermissions()
@@ -363,10 +353,8 @@ public class MainActivity : FragmentActivity() {
         /*
         *       Параметры приложения
         */
-        GO.PP = propControl(applicationContext)
-        GO.readConfigParameters()
-        bluetooth.macAddress = GO.PP.getPropStr(GO.propCfgADDRESS)
-        if (GO.fullScrn) {
+        bluetooth.macAddress = appViewModel.state.value.appSettings.selectedDeviceAddress
+        if (appViewModel.state.value.appSettings.fullScreen) {
             enableEdgeToEdge()
         }
 

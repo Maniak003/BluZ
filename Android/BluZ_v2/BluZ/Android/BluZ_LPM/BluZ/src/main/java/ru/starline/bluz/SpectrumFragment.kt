@@ -511,7 +511,7 @@ class SpectrumFragment : Fragment() {
 
     /**
      * Обновляет лейблы единиц измерения у hero-readouts (`bzSpecDoseUnit`, `bzSpecAvgUnit`).
-     * Учитывает [globalObj.unitsMess]: 1 = мкЗв/ч, иначе мкР/ч.
+     * Учитывает `appSettings.doseUnitMode`: 1 = мкЗв/ч, иначе мкР/ч.
      *
      * Вызывается в [onViewCreated] для начального состояния. Дальше единицы обновляются
      * через [MainActivity.applyDoseReadouts] на каждом BLE-фрейме.

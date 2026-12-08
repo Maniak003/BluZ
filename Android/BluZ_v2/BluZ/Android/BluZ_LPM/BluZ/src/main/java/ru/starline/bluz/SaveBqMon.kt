@@ -43,7 +43,7 @@ class SaveBqMon {
     *   Сохранение спектра с учетом разрешения.
     */
     /**
-     * Диспетчер сохранения спектра: выбирает формат (XML или CSV) по [globalObj.saveSpecterType]
+     * Диспетчер сохранения спектра: выбирает формат (XML или CSV) по [AppSettings.spectrumExportFormat]
      * и разрешение по снапшоту спектра → вызывает [saveHistogramXML] или
      * [saveHistogramSPE] с соответствующим количеством каналов.
      */
@@ -54,7 +54,7 @@ class SaveBqMon {
         val snapshot = state.measurements.liveSpectrum
         val channels = snapshot?.channels ?: 1024
         val counts = snapshot?.counts?.toDoubleArray() ?: DoubleArray(channels)
-        if (GO.saveSpecterType == 0) {
+        if (state.appSettings.spectrumExportFormat == SpectrumExportFormat.BQMON) {
             saveHistogramXML(context, counts, channels, state.measurements, state.hardwareConfig.activeConfig?.values?.energyCalibration() ?: EnergyCalibration(), detectorName)
         } else {
             saveHistogramSPE(context, counts, channels)
@@ -83,7 +83,7 @@ class SaveBqMon {
         val now = calendar.time
         val simpleDateFormat = SimpleDateFormat("yyyyMMdd'_'HHmmss", Locale.getDefault())
         val fileName = simpleDateFormat.format(now)
-        Toast.makeText(context, context.getString(R.string.save_toast_saved, GO.saveSpecterType2), Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.save_toast_saved, context.getString(R.string.textType2)), Toast.LENGTH_SHORT).show()
         // Check mount devices
         if (Environment.getExternalStorageState() != Environment.MEDIA_MOUNTED) {
             Log.d("BluZ-BT", context.getString(R.string.save_toast_no_storage, Environment.getExternalStorageState()))
@@ -142,7 +142,7 @@ class SaveBqMon {
         val now = calendar.time
         var simpleDateFormat = SimpleDateFormat("yyyyMMdd'_'HHmmss", Locale.getDefault())
         val fileName = simpleDateFormat.format(now)
-        Toast.makeText(context, context.getString(R.string.save_toast_saved, GO.saveSpecterType1), Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.save_toast_saved, context.getString(R.string.textType1)), Toast.LENGTH_SHORT).show()
 
         // Check mount devices
         if (Environment.getExternalStorageState() != Environment.MEDIA_MOUNTED) {
