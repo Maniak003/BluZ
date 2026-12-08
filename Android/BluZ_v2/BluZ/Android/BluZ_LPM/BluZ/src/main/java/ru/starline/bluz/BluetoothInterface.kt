@@ -80,14 +80,11 @@ import kotlin.system.exitProcess
  * если false → `destroyDevice() + initLeDevice()`.
  *
  * **Discovery-режим** (поиск всех приборов в эфире) — отдельный API [scanForDevices].
- * Старый [startScan] оставлен для совместимости.
  */
-class BluetoothInterface {
-    private var LEMACADDRESS: String = ""
-    private val BTM = GO.mainContext.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+class BluetoothInterface(private val context: Context) {
+    private val BTM = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
     private val BTA = BTM.adapter
     private val BTS = BTA.bluetoothLeScanner
-    lateinit var txtMACADDRESS: EditText
     private var gatt: BluetoothGatt? = null
     private var device: BluetoothDevice? = null
     private var writeBuffer: ArrayList<ByteArray>? = null
@@ -133,76 +130,10 @@ class BluetoothInterface {
     private val _rssiDbm = MutableStateFlow<Int?>(null)
     val rssiDbm: StateFlow<Int?> = _rssiDbm
 
-    // --- Scan ---
-
-    val leScanCallback = object : ScanCallback() {
-        @SuppressLint("MissingPermission")
-        override fun onScanResult(callbackType: Int, result: ScanResult) {
-            super.onScanResult(callbackType, result)
-            AppLogStore.append("Scan callback.", 5)
-            if (result.device == null || TextUtils.isEmpty(result.device.name)) return
-            Log.d("BluZ-BT", "${result.device.name} ${result.device.address}")
-            if (result.device.name == GO.propCfgBLEDeviceName) {
-                LEMACADDRESS = result.device.address
-                AppLogStore.append("Found MAC: $LEMACADDRESS.", 4)
-                MainScope().launch {
-                    withContext(Dispatchers.Main) {
-                        txtMACADDRESS.setText(LEMACADDRESS)
-                        GO.scanButton.setTextColor(GO.mainContext.resources.getColor(R.color.buttonTextColor, GO.mainContext.theme))
-                        GO.scanButton.setText(GO.mainContext.getString(R.string.textScan))
-                    }
-                }
-                BTS.stopScan(this)
-            }
-        }
+    private companion object {
+        const val DEVICE_NAME = "BluZ"
     }
 
-    /**
-     * **Legacy.** Сканирует BLE-эфир до первого устройства с именем `"BluZ"`, подставляет
-     * найденный MAC в `textMAC` и останавливает скан. Используется ТОЛЬКО старым кодом —
-     * новый UI выбора прибора работает через [scanForDevices] (накопительный режим).
-     *
-     * @param textMAC EditText в Settings, куда подставляется MAC. Хранится в [txtMACADDRESS]
-     *  для использования в `leScanCallback`.
-     */
-    @SuppressLint("MissingPermission")
-    fun startScan(textMAC: EditText) {
-        txtMACADDRESS = textMAC
-        AppLogStore.append("Request scan LE.", 3)
-        GO.tmFull.stopTimer()
-        destroyDevice()
-        connected = false
-        MainScope().launch {
-            withContext(Dispatchers.Main) {
-                textMAC.setText(GO.mainContext.getString(R.string.defaultMAC))
-            }
-        }
-        if (!BTA.isEnabled) {
-            AppLogStore.append("BLE disable.", 0)
-            MainScope().launch {
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(GO.mainContext, GO.mainContext.getString(R.string.bt_toast_disabled), Toast.LENGTH_LONG).show()
-                    GO.scanButton.setTextColor(GO.mainContext.resources.getColor(R.color.buttonTextColor, GO.mainContext.theme))
-                    GO.scanButton.text = GO.mainContext.getString(R.string.textScan)
-                    launch {
-                        kotlinx.coroutines.delay(3000L)
-                        exitProcess(-1)
-                    }
-                }
-            }
-        } else {
-            AppLogStore.append("Start scan LE.", 3)
-            BTS.startScan(leScanCallback)
-            Log.d("BluZ-BT", "LE scanning.")
-        }
-    }
-
-    /** Останавливает [leScanCallback] (используется парно с [startScan]). */
-    @SuppressLint("MissingPermission")
-    fun stopScan() {
-        BTS.stopScan(leScanCallback)
-        AppLogStore.append("Stop scan.", 1)
-    }
 
     /** Discovery-режим: ищет ВСЕ устройства с именем `BluZ` в течение `durationMs`.
      *  - `onFound(mac)` вызывается при каждом НОВОМ обнаружении (без дублей).
@@ -219,7 +150,7 @@ class BluetoothInterface {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
                 super.onScanResult(callbackType, result)
                 if (result.device == null || TextUtils.isEmpty(result.device.name)) return
-                if (result.device.name == GO.propCfgBLEDeviceName) {
+                if (result.device.name == DEVICE_NAME) {
                     val mac = result.device.address
                     if (found.add(mac)) {
                         AppLogStore.append("Discovery: found $mac", 4)
@@ -271,7 +202,7 @@ class BluetoothInterface {
         if (GO.LEMAC.length != 17 || GO.LEMAC[0] == 'X') {
             MainScope().launch {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(GO.mainContext, GO.mainContext.getString(R.string.bt_toast_mac_not_set), Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, context.getString(R.string.bt_toast_mac_not_set), Toast.LENGTH_LONG).show()
                 }
             }
             return
@@ -282,7 +213,7 @@ class BluetoothInterface {
         if (!BTA.isEnabled) {
             MainScope().launch {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(GO.mainContext, GO.mainContext.getString(R.string.bt_toast_disabled_terminated), Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, context.getString(R.string.bt_toast_disabled_terminated), Toast.LENGTH_LONG).show()
                 }
             }
             GO.needTerminate = true
@@ -301,7 +232,7 @@ class BluetoothInterface {
         AppLogStore.append("Try gatt connect.", 1)
         resetHandshake()
         _status.tryEmit(BleStatus.InitBLE)
-        gatt = device?.connectGatt(GO.mainContext, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+        gatt = device?.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
         if (gatt == null) {
             Log.i("BluZ-BT", "Error: Gatt create failed.")
             AppLogStore.append("Gatt create failed.", 0)
@@ -387,7 +318,7 @@ class BluetoothInterface {
         AppLogStore.append(message, 0)
         MainScope().launch {
             withContext(Dispatchers.Main) {
-                Toast.makeText(GO.mainContext, message, Toast.LENGTH_LONG).show()
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1055,7 +986,7 @@ class BluetoothInterface {
             AppLogStore.append("Command $cmd not sent: device is not supported.", 0)
             MainScope().launch {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(GO.mainContext, GO.mainContext.getString(R.string.bt_toast_cmd_unsupported), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.bt_toast_cmd_unsupported), Toast.LENGTH_SHORT).show()
                 }
             }
             return

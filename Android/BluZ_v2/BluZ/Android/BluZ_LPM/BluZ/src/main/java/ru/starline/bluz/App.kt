@@ -23,15 +23,13 @@ import java.util.Locale
  *     `AppCompatDelegate.setDefaultNightMode` сработал
  *  2. Инициализирует Yandex MapKit с API-ключом из `BuildConfig.MAPKIT_API_KEY`
  *  3. **Создаёт singleton draw-объекты** ([drawSpecter], [drawHistory], [drawDozimeter],
- *     [drawLogs], [drawCursor], [drawExmple]) и кладёт их в [globalObj] (`GO`).
+ *     [drawLogs], [drawCursor], [drawExmple]) и хранит их в полях `App`.
  *
  * **Почему draw-объекты живут здесь, а не в [MainActivity].** Activity пересоздаётся при
  * повороте экрана; данные спектра ([drawSpecter.spectrData], 4096 значений) и истории —
  * не должны пропадать. Application живёт всё время существования процесса.
  *
- * Bitmap-буферы внутри draw-объектов пересоздаются при первом `init()` через флаги
- * `GO.drawObjectInit` / `drawObjectInitHistory` / `drawDozObjectInit` / `drawCursorObjectInit`
- * (фрагменты ставят их в true после получения новых размеров view).
+ * Bitmap-буферы внутри draw-объектов пересоздаются фрагментами при получении новых размеров view.
  *
  * **Имя файла:** исторически `YandexMapActivity.kt`. Реальной Activity здесь нет.
  */
@@ -77,15 +75,10 @@ class App : Application() {
         MapKitFactory.initialize(this)
 
         spectrumRenderer = drawSpecter()
-        GO.drawSPECTER = spectrumRenderer
         spectrogramRenderer = drawSGramm(spectrumRenderer)
-        GO.drawSG = spectrogramRenderer
         dosimeterRenderer = drawDozimeter()
-        GO.drawDOZIMETER = dosimeterRenderer
         historyRenderer = drawHistory()
-        GO.drawHISTORY = historyRenderer
         logRenderer = drawLogs()
-        GO.drawLOG = logRenderer
         cursorRenderer = drawCursor(
             spectrumRenderer = spectrumRenderer,
             cursorColorProvider = { GO.ColorActiveCursor },
@@ -106,9 +99,7 @@ class App : Application() {
             },
             resolutionWindowProvider = { GO.realResolution },
         )
-        GO.drawHistoryCURSOR = historyCursorRenderer
         settingsPreviewRenderer = drawExmple()
-        GO.drawExamp = settingsPreviewRenderer
         spectrumRenderer.onSpectrogramUpdated = {
             if (spectrogramRenderer.isInitialized) spectrogramRenderer.redraw()
         }

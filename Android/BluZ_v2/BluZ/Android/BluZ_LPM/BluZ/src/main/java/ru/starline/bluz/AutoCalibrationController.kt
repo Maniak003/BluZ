@@ -716,7 +716,7 @@ class AutoCalibrationController(
                 AutoCalibrator.Result.NoRa226Pattern ->
                     throw IllegalStateException(host.getString(R.string.ac_err_no_peaks, i))
                 is AutoCalibrator.Result.UnreasonableFit ->
-                    throw IllegalStateException(host.getString(R.string.ac_err_bad_peaks, i, result.reason))
+                    throw IllegalStateException(host.getString(R.string.ac_err_bad_peaks, i, host.getString(result.problem.res, *result.problem.args.toTypedArray())))
             }
         }
 

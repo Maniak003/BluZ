@@ -66,7 +66,7 @@ class propControl {
     fun getPropByte (key: String): UByte {
         return prop.getInt(key, 0).toUByte()
     }
-    constructor() {
-        prop = GO.mainContext.getSharedPreferences("device.properties", Context.MODE_PRIVATE)
+    constructor(context: Context) {
+        prop = context.getSharedPreferences("device.properties", Context.MODE_PRIVATE)
     }
-}
+}

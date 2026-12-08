@@ -53,10 +53,7 @@ import kotlin.math.round
  *  - Ссылки на [BluetoothInterface], БД-DAO, MapKit-карту
  *  - Все измерения с прибора ([cps], [tempMC], [battLevel], etc)
  *  - Ссылки на View (lateinit для долгоживущих в Activity, nullable для view внутри фрагментов)
- *  - Палитру [radClrs] для отрисовки треков на карте
  *  - Справочник изотопов через [loadIsotop]
- *  - 6 draw-объектов ([drawSPECTER], [drawHISTORY], etc) — создаются в `App.onCreate`,
- *    живут на протяжении всей жизни процесса
  *
  * **Соглашения:**
  *  - View-ссылки внутри фрагмента (Spectrum hero, Dose hero, History numbers) — `TextView?`,
@@ -70,37 +67,10 @@ import kotlin.math.round
  */
 class globalObj {
     public val propCfgADDRESS: String = "Address"
-    public val propCfgBLEDeviceName: String = "BluZ"
-    public val propCfgLevel1: String = "Level1"
-    public val propCfgLevel2: String = "Level2"
-    public val propCfgLevel3: String = "Level3"
-    public val propCfgSoundLevel1: String = "soundLevel1"
-    public val propCfgSoundLevel2: String = "soundLevel2"
-    public val propCfgSoundLevel3: String = "soundLevel3"
-    public val propCfgVibroLevel1: String = "vibroLevel1"
-    public val propCfgVibroLevel2: String = "vibroLevel2"
-    public val propCfgVibroLevel3: String = "vibroLevel3"
-    public val propCfgCPS2UR: String = "CPS2UR"
-    public val propCfgCoef4096A: String = "Coeff4096A"
-    public val propCfgCoef4096B: String = "Coeff4096B"
-    public val propCfgCoef4096C: String = "Coeff4096C"
-    public val propCfgCoef4096D: String = "Coeff4096D"
-    public val propCfgCoef4096E: String = "Coeff4096E"
-    public val propCfgHV: String = "HVoltage"
-    public val propCfgHVTempCoef: String = "HVTempCoef"
-    public val propCfgComparator: String = "Comparator"
-    public val propCfgSoundKvant: String = "SoundKvantN"
-    public val propCfgLedKvant: String = "LedKvantN"
-    public val propCfgResolution: String = "Resolution"
-    public val propCfgStartSpectrometr: String = "AutoStartSpectrometr"
     public val propCfgSaveSpecterType: String = "saveSpecterType"
                                           //0.013870353993599009
-    public val acuricyPatern : String = "###0.##################"
-    public val propAquracy : String = "AquracyDozimeter"
     public val propFullScrn: String = "FullScreen"
-    public val propNightMode: String = "NightMapMode"
     public val propSaveTrackType: String = "SaveTrackType"
-    public val propSampleTime: String = "SampleTime"
     public val propUnits: String = "UnitsMess"
     public val propDetector: String = "DetectorType"
     public val propShowBatteryPercent: String = "ShowBatteryPercent"
@@ -110,67 +80,20 @@ class globalObj {
     public var allPermissionAccept: Boolean = false
     public var LEMAC: String = ""               // default 00:08:E1:2A:12:34
     public lateinit var mainContext: Context
-    public lateinit var drawSPECTER: drawSpecter
-    public lateinit var drawSG: drawSGramm
-    public var drawSGinit = false
-    public lateinit var sGramView: ImageView
-    public lateinit var drawHISTORY: drawHistory
-    public lateinit var drawDOZIMETER: drawDozimeter
-    public lateinit var drawHistoryCURSOR:drawHistoryCursor
-    public lateinit var drawLOG: drawLogs
     public var whVersInfo: UInt = 0u
     public var unitsMess: Int = 0
-    public val isSievert: Boolean get() = unitsMess == 1    // true → мкЗв/ч, false → мкР/ч
-    public lateinit var drawExamp: drawExmple
-    public var drawObjectInit: Boolean = true
-    public var drawHistoryCursorObjectInit: Boolean = true
-    public var pagerFrame: Int = 1
     public lateinit var BTT:  BluetoothInterface
     public var initBT: Boolean = false
-    public lateinit var adapter: NumberAdapter
-    public lateinit var textMACADR: EditText
-    public val bColor: buttonColor = buttonColor()
-    public lateinit var indicatorBT: TextView
-    public lateinit var viewPager: ViewPager2
     public lateinit var PP: propControl
-    public lateinit var scanButton: Button
-    public var lastFrameType: Int = 0
-    public lateinit var buttonAlarmOff: Button          // Кнопка включения/выключения тревоги.
-    public lateinit var btnWriteToDevice: Button
-    public lateinit var mapView: MapView
     public var needTerminate: Boolean = false
     public val tmFull = intervalTimer()
-    public lateinit var txtStat1: TextView
-    public lateinit var txtStat2: TextView
-    public lateinit var txtStat3: TextView
-    public lateinit var txtCompMED: TextView
-    public var txtIsotopInfo: TextView? = null          // Текст для вывода данных об изотопе (внутри chart card на Spectrum tab)
-    public var txtHistoryIsotop: TextView? = null       // Название изотопа для закладки истории
-    public var focusSetVw: Int = 0                      // Выбор элемента в закладке настроек.
-    public var inhibitAlarm : Boolean = false           // Флаг состояния запрета тревоги
 
     // Phase C Spectrum hero — set by SpectrumFragment, nullable
-    public var bzSpecDoseValue: TextView? = null
-    public var bzSpecAvgValue: TextView? = null
-    public var bzSpecDoseUnit: TextView? = null
-    public var bzSpecAvgUnit: TextView? = null
-    public var bzRecClock: TextView? = null
-    public var bzRecLabel: TextView? = null
-    public var bzTotalSpectrPulses: TextView? = null
 
     // Phase D History hero — nullable
-    public var bzHistIntegralValue: TextView? = null
-    public var bzHistAvgCpsValue: TextView? = null
 
     // Phase D2 Dose hero — nullable
-    public var bzDoseHeroValue: TextView? = null
-    public var bzDoseHeroUnit: TextView? = null
-    public var bzDoseHeroUnit1: TextView? = null
-    public var bzDoseAvgLabel: TextView? = null
-    public var bzDoseStatusPill: TextView? = null
-    public var bzDoseStatusTitle: TextView? = null
     public var deviceReady: Boolean = false             // Handshake принят и получен первый полный кадр прибора
-    public var propButtonInit: Boolean = false          // Флаг активности изменения состояния переключателей
     //private var saveStat1: String = ""
     //private var saveStat2: String = ""
     //private var saveStat3: String = ""
@@ -178,153 +101,20 @@ class globalObj {
     public var oneShotBLETimer: Boolean = false
 
     /* GPS */
-    public var mapWindow: MapWindow? = null
     public var map: Map? = null
-    public var locationManager: ContinuousLocationManager? = null
     //public var placemark: PlacemarkMapObject? = null
-    public lateinit var lastPointLoc: Location
-    public lateinit var impBLACK: ImageProvider
-    //public lateinit var impRED: ImageProvider
-    //public lateinit var impYELLOW: ImageProvider
-    //public lateinit var impBLUE: ImageProvider
-    //public lateinit var impGREEN: ImageProvider
-    public val impArr = arrayOfNulls<ImageProvider?>(32)
     public var currentTrck: Long = 0L
-    public lateinit var currentTrackName: TextView
-    public var curretnTrcName: String = ""
-    public var currentTrack4Show: Long = 0L
-    public var clockShowSecondsSpec: Boolean = false   // Режим таймера спектра: false=hh:mm:ss(/dd), true=секунды
     public var currentDetector: Long = 0L
     public var curretnDetectorName: String = ""
-    public lateinit var recordTrc: Button
     public var trackIsRecordeed: Boolean = false
     public var saveTrackType: Int = 0
-    public lateinit var rbTrackFmt: RadioGroup
-    public lateinit var rbKMLType: RadioButton
-    public lateinit var rbGPXType: RadioButton
-    public lateinit var buttonSaveTrack: Button
-    val isButtonSaveTrackInitialized
-        get() = ::buttonSaveTrack.isInitialized
 
-    /* Цвета в формате AARRGGBB */
-    val radClrs = arrayOf(
-        0x7F0117FF, // clr00
-        0x7F012FFF, // clr01
-        0x7F0147ff, // clr02
-        0x7F0060FF, // clr03
-        0x7F0076FE, // clr04
-        0x7F008EFE, // clr05
-        0x7F01A6FF, // clr06
-        0x7F01BEFF, // clr07
-        0x7F01D6FF, // clr08
-        0x7F00EDFF, // clr09
-        0x7F06FFF9, // clr10
-        0x7F1EFFDF, // clr11
-        0x7F38FFC8, // clr12
-        0x7F4FFEAF, // clr13
-        0x7F67FF98, // clr14
-        0x7F7EFF80, // clr15
-        0x7F97FF68, // clr16
-        0x7FAFFF4E, // clr17
-        0x7FC6FF36, // clr18
-        0x7FE0FF1E, // clr19
-        0x7FF9FF07, // clr20
-        0x7FFEED00, // clr21
-        0x7FFFD600, // clr22
-        0x7FFFBE00, // clr23
-        0x7FFFA600, // clr24
-        0x7FFF8E01, // clr25
-        0x7FFF7701, // clr26
-        0x7FFF5F01, // clr27
-        0x7FFF4700, // clr28
-        0x7FFF2F00, // clr29
-        0x7FFF1700, // clr30
-        0x7FFE0000  // clr31
-    )
-
-    /* Цвет в формате для KML AABBGGRR */
-    val radClrsKml = arrayOf(
-        "7FFF1701", // clr00
-        "7FFF2F01", // clr01
-        "7FFF4701", // clr02
-        "7FFF6000", // clr03
-        "7FFE7600", // clr04
-        "7FFE8E00", // clr05
-        "7FFFA601", // clr06
-        "7FFFBE01", // clr07
-        "7FFFD601", // clr08
-        "7FFFED00", // clr09
-        "7FF9FF06", // clr10
-        "7FDFFF1E", // clr11
-        "7FC8FF38", // clr12
-        "7FAFFE4F", // clr13
-        "7F98FF67", // clr14
-        "7F80FF7E", // clr15
-        "7F68FF97", // clr16
-        "7F4EFFAF", // clr17
-        "7F36FFC6", // clr18
-        "7F1EFFE0", // clr19
-        "7F07FFF9", // clr20
-        "7F00EDFE", // clr21
-        "7F00D6FF", // clr22
-        "7F00BEFF", // clr23
-        "7F00A6FF", // clr24
-        "7F018EFF", // clr25
-        "7F0177FF", // clr26
-        "7F015FFF", // clr27
-        "7F0047FF", // clr28
-        "7F002FFF", // clr29
-        "7F0017FF", // clr30
-        "7F0000FE"  // clr31
-    )
     /*
     *   Элементы управления закладки Setup
     */
-    lateinit var rbGistogramSpectr: RadioButton
-    lateinit var rbLineSpectr: RadioButton
-    lateinit var rbClickNone: RadioButton
-    lateinit var rbClick1: RadioButton
-    lateinit var rbClick10: RadioButton
-    lateinit var rbLedNone: RadioButton
-    lateinit var rbLed1: RadioButton
-    lateinit var rbLed10: RadioButton
-    lateinit var cbLedKvantNone: RadioButton
-    lateinit var cbLedKvant1: RadioButton
-    lateinit var cbLedKvant10: RadioButton
-    lateinit var cbMarker: CheckBox
-    lateinit var editPolinomA: EditText
-    lateinit var editPolinomB: EditText
-    lateinit var editPolinomC: EditText
-    lateinit var editPolinomD: EditText
-    lateinit var editPolinomE: EditText
-    lateinit var editLevel1: EditText
-    lateinit var editLevel2: EditText
-    lateinit var editLevel3: EditText
-    lateinit var cbSoundLevel1: CheckBox
-    lateinit var cbSoundLevel2: CheckBox
-    lateinit var cbSoundLevel3: CheckBox
-    lateinit var cbVibroLevel1: CheckBox
-    lateinit var cbVibroLevel2: CheckBox
-    lateinit var cbVibroLevel3: CheckBox
-    lateinit var editCPS2Rh: EditText
-    lateinit var rbResolution1024: RadioButton
-    lateinit var rbResolution2048: RadioButton
-    lateinit var rbResolution4096: RadioButton
     lateinit var editHVoltage: EditText
     lateinit var editHVTempCoef: EditText
     lateinit var textHVActual: TextView
-    lateinit var editComparator: EditText
-    lateinit var cbSpectrometr: CheckBox
-    lateinit var editSMA: EditText
-    lateinit var editRejectChann: EditText
-    lateinit var rbSpctTypeBq: RadioButton
-    lateinit var rbSpctTypeSPE: RadioButton
-    lateinit var rbSpctType : RadioGroup
-    lateinit var aqureEdit : EditText
-    lateinit var sampleTimeEdit: EditText
-    lateinit var textAppLogLevel: EditText
-    lateinit var textXZoom: EditText
-    public lateinit var cbFullScrn: CheckBox            // Управление полноэкранным режимом
     public var fullScrn: Boolean = false                // Флаг для полноэкранного режима
     /*
     *   Цвета для курсора
@@ -332,18 +122,14 @@ class globalObj {
     public var ColorEraseCursor: Int = 0
     public var ColorActiveCursor: Int = 0
 
-    public var needCalibrate: Boolean = false       // Флаг для инициализации закладки настроек под текущее разрешение прибора
     public var cps: Float = 0.0f                    // Среднее cps
     // TODO: выяснить назначение накопительного среднего CPS и счётчика интервалов.
-    public var cpsAVG: Float = 0.0f                 // Среднее значение за длительный интервал.
-    public var cpsIntervalCount: Int = 0            // Количество интервалов для усреднения CPS
     public var battLevel: Float = 0.0f              // Уровень батареии
     public var tempMC: Float = 0.0f                 // Температура МК
     public var pulsePerSec: UInt = 0u               // CPS за короткий интервал.
     public var realResolution: Int = 30             // Разрешение на линии 662 кЭв в каналах
 
 
-    public lateinit var btnSaveBQ: ImageButton
     /*
     *   Формат сохранения спектра
     *   0 - BqMon
@@ -625,7 +411,7 @@ class globalObj {
 
     fun initializeBluetoothInterface() {
         if (!::BTT.isInitialized) {
-            BTT = BluetoothInterface()
+            BTT = BluetoothInterface(mainContext)
         }
     }
 
@@ -660,7 +446,7 @@ class globalObj {
      * Вызывается в [MainActivity.onCreate] после получения всех разрешений и проверок.
      * Повторный запуск блокируется через [oneShotBLETimer], повторное расписание — через [intervalTimer].
      */
-    fun startBluetoothTimer() {
+    fun startBluetoothTimer(onMacMissing: () -> Unit) {
         if (GO.oneShotBLETimer) {
             return
         }
@@ -674,40 +460,7 @@ class globalObj {
             GO.tmFull.startTimer();
         } else {                                            // MAC адрес не настроен, переходим к настройкам
             AppLogStore.append("MAC address not set.", 0)
-            //GO.viewPager.setCurrentItem(0, false)
-            //GO.viewPager.setCurrentItem(4, false)
-            Toast.makeText(GO.mainContext, GO.mainContext.getString(R.string.mac_not_set), Toast.LENGTH_LONG ).show()
-            GO.txtStat1.visibility = View.INVISIBLE
-            GO.txtStat2.visibility = View.INVISIBLE
-            GO.txtStat3.visibility = View.INVISIBLE
-            GO.txtIsotopInfo?.visibility = View.INVISIBLE
-            GO.viewPager.setCurrentItem(4, false)
-        }
-    }
-
-    /* Создание радужного массива */
-    private lateinit var bitmap: Bitmap
-    private lateinit var canvas: Canvas
-    val imp = arrayOfNulls<ImageProvider?>(16)
-    /**
-     * Подготавливает массив [impArr] из 32 [ImageProvider] — цветных точек для отрисовки
-     * треков на карте. Цвета берутся из [radClrs] (синий → красный, ARGB с alpha 0x7F).
-     *
-     * Также создаёт [impBLACK] — fallback-иконка для точек без валидных данных (CPS == 0).
-     *
-     * Вызывается из [BluZMapFragment.onViewCreated] перед первой отрисовкой трека.
-     */
-    fun createRainbowColors() {
-        val drawable = ContextCompat.getDrawable(GO.mainContext, R.drawable.ic_gps_point)!!.mutate()
-        bitmap = createBitmap(drawable.intrinsicWidth, drawable.intrinsicHeight)
-        canvas = Canvas(bitmap)
-        for (i in imp.indices) {
-            val hue = i * 270f / imp.size  // От 0 до ~270 градусов
-            val hsv = floatArrayOf(hue, 1.0f, 1.0f)  // Насыщенность и яркость = 100%
-            DrawableCompat.setTint(drawable, Color.HSVToColor(hsv))
-            drawable.setBounds(0, 0, canvas.width, canvas.height)
-            drawable.draw(canvas)
-            imp[i] = ImageProvider.fromBitmap(bitmap.copy(Bitmap.Config.ARGB_8888, false))
+            onMacMissing()
         }
     }
 

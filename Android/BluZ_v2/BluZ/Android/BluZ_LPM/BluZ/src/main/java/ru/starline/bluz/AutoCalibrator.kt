@@ -115,8 +115,11 @@ object AutoCalibrator {
 
         /** Полином сошёлся, но коэффициенты вышли за разумные пределы (например, A слишком
          *  большое — спектр сильно нелинейный, или B<=0 — порядок каналов перепутан). */
-        data class UnreasonableFit(val reason: String) : Result()
+        data class UnreasonableFit(val problem: FitProblem) : Result()
     }
+
+    /** Причина отбраковки подгонки: строковый ресурс с аргументами (строку собирает вызывающий). */
+    data class FitProblem(@androidx.annotation.StringRes val res: Int, val args: List<Any> = emptyList())
 
     /** Один найденный пик с привязкой к ожидаемой энергии Ra-226. */
     data class IdentifiedPeak(
@@ -243,7 +246,7 @@ object AutoCalibrator {
             mtrx.sysArray[2][0] = refined[2].channel.toDouble()
             mtrx.sysArray[2][1] = refined[2].expectedEnergyKev.toDouble()
             mtrx.sysEq()
-            if (!mtrx.solved) return Result.UnreasonableFit(GO.mainContext.getString(R.string.ac_fit_degenerate))
+            if (!mtrx.solved) return Result.UnreasonableFit(FitProblem(R.string.ac_fit_degenerate))
             Triple(mtrx.cA, mtrx.cB, mtrx.cC)
         } else {
             // Линейный fit по двум точкам: A = 0, B = ΔE/Δch, C = E1 - B·ch1
@@ -571,7 +574,7 @@ object AutoCalibrator {
      * иначе — строку с описанием проблемы. Пороги подобраны эмпирически для прибора
      * с диапазоном 0–3500 кэВ на 1024/2048/4096 каналов.
      */
-    private fun checkPolynomialSanity(cA: Float, cB: Float, cC: Float, cD: Float, cE: Float, channels: Int): String? {
+    private fun checkPolynomialSanity(cA: Float, cB: Float, cC: Float, cD: Float, cE: Float, channels: Int): FitProblem? {
         // **Монотонность.** Энергия должна расти с номером канала на всём диапазоне.
         // Производная E'(ch) = 2·A·ch + B; минимум на конце шкалы ch=channels-1.
         // Если в каком-то канале E'(ch) ≤ 0, полином немонотонный — нефизично,
@@ -579,20 +582,20 @@ object AutoCalibrator {
         // квадратичной подгонки на тройке близких к линейности пиков.
         val derivAtEnd = 2f * cA * (channels - 1) + cB
         if (derivAtEnd <= 0f) {
-            return GO.mainContext.getString(R.string.ac_fit_non_monotonic, channels - 1, derivAtEnd)
+            return FitProblem(R.string.ac_fit_non_monotonic, listOf(channels - 1, derivAtEnd))
         }
         // |A| ограничен сверху. Реальная нелинейность маленького сцинтиллятора на низких
         // энергиях даёт A до ~2e-3 (натянуто шкала 0..3500 кэВ при правильной идентификации
         // тройки 82/352/609 — A ≈ 1.5e-3). Порог 5e-3 пропускает реальную физику,
         // отбраковывает явно нефизичные полиномы.
-        if (abs(cA) > 0.005f) return GO.mainContext.getString(R.string.ac_fit_coef_a, cA)
+        if (abs(cA) > 0.005f) return FitProblem(R.string.ac_fit_coef_a, listOf(cA))
         // B в коридоре ×0.2..×5 от ожидаемого 3500/channels.
         val expectedB = TARGET_FULL_RANGE_KEV.toFloat() / channels
         if (cB < expectedB * 0.2f || cB > expectedB * 5.0f) {
-            return GO.mainContext.getString(R.string.ac_fit_coef_b, cB, expectedB)
+            return FitProblem(R.string.ac_fit_coef_b, listOf(cB, expectedB))
         }
         // C — допускаем ±300 кэВ.
-        if (abs(cC) > 300f) return GO.mainContext.getString(R.string.ac_fit_coef_c, cC)
+        if (abs(cC) > 300f) return FitProblem(R.string.ac_fit_coef_c, listOf(cC))
         return null
     }
 }

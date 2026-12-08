@@ -125,7 +125,6 @@ class drawSGramm(private val spectrumRenderer: drawSpecter) {
         clr[0] = 0
 
         //clr = generateTemperaturePalette(256)
-        GO.drawSGinit = true
         sGramBitmap = createBitmap(hSize, vSize)
         sGramCanvas = Canvas(sGramBitmap)
         isInitialized = true

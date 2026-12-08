@@ -140,6 +140,9 @@ public class MainActivity : FragmentActivity() {
         findViewById<TextView>(R.id.textStatistic3).visibility = View.INVISIBLE
         findViewById<TextView>(R.id.textCOMPMED).visibility = View.INVISIBLE
     }
+    private lateinit var viewPager: ViewPager2
+    private lateinit var pagerAdapter: NumberAdapter
+
     private lateinit var statusStripView: View
     private lateinit var statusCpsValue: TextView
     private lateinit var statusClockValue: TextView
@@ -204,7 +207,6 @@ public class MainActivity : FragmentActivity() {
         }
         /* Проверяем запущен севис или нет */
         if (checkSerice()) {
-            GO.drawObjectInit = true
             Log.d("BluZ-BT", "Service is real running")
             AppLogStore.append("Service running.", 4)
             stopService(Intent(this, BleMonitoringService::class.java))
@@ -250,7 +252,7 @@ public class MainActivity : FragmentActivity() {
             Log.d("BluZ-BT", "All permission granted!")
             AppLogStore.append("Permission granted.", 3)
             GO.allPermissionAccept = true
-            GO.startBluetoothTimer()
+            GO.startBluetoothTimer(::onMacNotSet)
             // initApplication()
         } else {
             // Проверяем, нужно ли показать объяснение или отправить в настройки
@@ -274,6 +276,12 @@ public class MainActivity : FragmentActivity() {
 
     @RequiresApi(Build.VERSION_CODES.Q)
     @OptIn(ExperimentalUnsignedTypes::class)
+    /** MAC прибора не задан — показать подсказку и открыть вкладку настроек. */
+    private fun onMacNotSet() {
+        Toast.makeText(this, getString(R.string.mac_not_set), Toast.LENGTH_LONG).show()
+        viewPager.setCurrentItem(4, false)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -289,13 +297,10 @@ public class MainActivity : FragmentActivity() {
 
         /* Phase D2: system bars visible. fitsSystemWindows on root inserts padding under status/nav bars. */
         WindowInsetsControllerCompat(window, window.decorView.findViewById(android.R.id.content)).show(WindowInsetsCompat.Type.systemBars())
-        GO.adapter = NumberAdapter(this)
-        GO.indicatorBT = findViewById(R.id.indicatorBT)
-        GO.viewPager = findViewById(R.id.VPMain)
-        GO.viewPager.isUserInputEnabled = false             // Отключение прокрутки viewPager2
-        GO.viewPager.adapter = GO.adapter
-        GO.txtStat1 = findViewById(R.id.textStatistic1)
-        GO.txtCompMED = findViewById(R.id.textCOMPMED)
+        pagerAdapter = NumberAdapter(this)
+        viewPager = findViewById(R.id.VPMain)
+        viewPager.isUserInputEnabled = false             // Отключение прокрутки viewPager2
+        viewPager.adapter = pagerAdapter
 
         // Phase B StatusStrip — discrete value views
         statusStripView = findViewById(R.id.statusStrip)
@@ -328,8 +333,6 @@ public class MainActivity : FragmentActivity() {
         }
 
 
-        GO.txtStat2 = findViewById(R.id.textStatistic2)
-        GO.txtStat3 = findViewById(R.id.textStatistic3)
         // textIsotopInfo биндится в SpectrumFragment (живёт внутри chart card)
         AppLogStore.append("Start app pid=${android.os.Process.myPid()} uid=${android.os.Process.myUid()}", 1)
         lifecycleScope.launch {
@@ -338,58 +341,6 @@ public class MainActivity : FragmentActivity() {
             appViewModel.initializeTracks()
             Log.i("BluZ-BT", "Current track ID: ${appViewModel.state.value.track.activeTrackId}")
         }
-        /* Янидекс карта */
-        //MapKitFactory.setApiKey(BuildConfig.MAPKIT_API_KEY)
-        //MapKitFactory.initialize(this)
-        /* Создание массива разноцветных поинтов для отображения на карте */
-        val size = 32 // размер иконки в пикселях
-        for (ind in 0..31) {
-            val bitmap = createBitmap(size, size)
-            val canvas = Canvas(bitmap)
-
-            // Создаём кисть с нужным цветом
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = GO.radClrs[ind]
-                style = Paint.Style.FILL
-            }
-
-            // Рисуем круг в центре битмапа
-            val radius = size / 2f
-            canvas.drawCircle(radius, radius, radius, paint)
-            GO.impArr[ind] = ImageProvider.fromBitmap(bitmap)
-        }
-        /*
-        val drawable = ContextCompat.getDrawable(GO.mainContext, R.drawable.ic_gps_point)!!.mutate()
-        var bitmap = createBitmap(drawable.intrinsicWidth, drawable.intrinsicHeight)
-        var canvas = Canvas(bitmap)
-        for (ind in 0..31) {
-            DrawableCompat.setTint(drawable, GO.radClrs[ind])
-            bitmap = createBitmap(drawable.intrinsicWidth, drawable.intrinsicHeight, Bitmap.Config.ARGB_8888)
-            canvas = Canvas(bitmap)
-            drawable.setBounds(0, 0, canvas.width, canvas.height)
-            drawable.draw(canvas)
-            GO.impArr[ind] = ImageProvider.fromBitmap(bitmap)
-        }
-        */
-        val bitmap = createBitmap(size, size)
-        val canvas = Canvas(bitmap)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.BLACK
-            style = Paint.Style.FILL
-        }
-
-        // Рисуем круг в центре битмапа
-        val radius = size / 2f
-        canvas.drawCircle(radius, radius, radius, paint)
-        GO.impBLACK = ImageProvider.fromBitmap(bitmap)
-        /*
-        DrawableCompat.setTint(drawable, Color.BLACK)
-        bitmap = createBitmap(drawable.intrinsicWidth, drawable.intrinsicHeight)
-        canvas = Canvas(bitmap)
-        drawable.setBounds(0, 0, canvas.width, canvas.height)
-        drawable.draw(canvas)
-        GO.impBLACK = ImageProvider.fromBitmap(bitmap)
-        */
         /*
         *   Тексты форматов для сохранения
         */
@@ -415,7 +366,7 @@ public class MainActivity : FragmentActivity() {
         /*
         *       Параметры приложения
         */
-        GO.PP = propControl()
+        GO.PP = propControl(applicationContext)
         GO.readConfigParameters()
         GO.initializeBluetoothInterface()
         (application as App).attachBluetoothInterface(GO.BTT)
@@ -433,7 +384,7 @@ public class MainActivity : FragmentActivity() {
                 } else {
                     GO.curretnDetectorName = detectorType.name
                     DoseCalculator.chiVectorOrg = detectorType.chiVector
-                    GO.drawSPECTER.flagMLEM = true
+                    (application as App).spectrumRenderer.flagMLEM = true
                     Log.d("BluZ-BT", "Detector type Ok. ${DoseCalculator.chiVectorOrg}")
                 }
             } ?: run {
@@ -447,9 +398,9 @@ public class MainActivity : FragmentActivity() {
         mainLayout.setPadding(graphSettings.paddingLeft, mainLayout.paddingTop, graphSettings.paddingRight, mainLayout.paddingBottom)
         /* Загрузка справочника изотопов */
         GO.loadIsotop()
-        GO.startBluetoothTimer()
+        GO.startBluetoothTimer(::onMacNotSet)
         appViewModel.observeBle(GO.BTT)
-        appViewModel.setStatusClockPage(GO.viewPager.currentItem)
+        appViewModel.setStatusClockPage(viewPager.currentItem)
 
         observeStatusStrip()
         observeFrameSideEffects()
@@ -706,7 +657,7 @@ public class MainActivity : FragmentActivity() {
         val sideRail: LinearLayout? = findViewById(R.id.sideRail)
 
         // Таб с индексом >= pageCount — действие (Выход), а не страница ViewPager
-        val pageCount = GO.adapter.itemCount  // 4: Spectrum, Dose, Map, Settings
+        val pageCount = pagerAdapter.itemCount  // 4: Spectrum, Dose, Map, Settings
 
         val tabSpecs = listOf(
             BzTabSpec(R.id.tab_spectrum, R.drawable.ic_nav_spectrum, getString(R.string.nav_spectrum)),
@@ -739,11 +690,11 @@ public class MainActivity : FragmentActivity() {
                     if (index >= pageCount) {
                         // Действие, а не страница — Выход
                         performExit()
-                    } else if (GO.viewPager.currentItem != index) {
-                        GO.viewPager.setCurrentItem(index, false)
+                    } else if (viewPager.currentItem != index) {
+                        viewPager.setCurrentItem(index, false)
                         if (index == 1) {
-                            if (GO.drawSGinit) {
-                                GO.drawSG.redraw(fullRedraw = true)
+                            if ((application as App).spectrogramRenderer.isInitialized) {
+                                (application as App).spectrogramRenderer.redraw(fullRedraw = true)
                             }
                         }
                     }
@@ -757,11 +708,11 @@ public class MainActivity : FragmentActivity() {
         fun applyStatVisibility(page: Int) {
             when (page) {
                 1 -> {  // Доза
-                    if (GO.drawDOZIMETER.isInitialized) {
-                        GO.drawDOZIMETER.Init()
-                        if (GO.drawDOZIMETER.dozVSize > 0 && GO.drawDOZIMETER.dozHSize > 0) {
-                            GO.drawDOZIMETER.clearDozimeter()
-                            GO.drawDOZIMETER.redrawDozimeter()
+                    if ((application as App).dosimeterRenderer.isInitialized) {
+                        (application as App).dosimeterRenderer.Init()
+                        if ((application as App).dosimeterRenderer.dozVSize > 0 && (application as App).dosimeterRenderer.dozHSize > 0) {
+                            (application as App).dosimeterRenderer.clearDozimeter()
+                            (application as App).dosimeterRenderer.redrawDozimeter()
                         }
                     }
                 }
@@ -769,7 +720,7 @@ public class MainActivity : FragmentActivity() {
             }
         }
 
-        GO.viewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+        viewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 appViewModel.setStatusClockPage(position)
                 bottomNav?.let { syncTabSelection(position, tabSpecs, it, showTopIndicator = true) }
@@ -849,7 +800,6 @@ public class MainActivity : FragmentActivity() {
             }
             GO.tmFull.stopTimer()
             GO.oneShotBLETimer = false
-            GO.BTT.stopScan()
             GO.BTT.destroyDevice()
         }
         finishAndRemoveTask()
