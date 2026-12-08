@@ -123,16 +123,13 @@ class globalObj {
     public lateinit var sGramView: ImageView
     public lateinit var drawHISTORY: drawHistory
     public lateinit var drawDOZIMETER: drawDozimeter
-    public lateinit var drawCURSOR: drawCursor
     public lateinit var drawHistoryCURSOR:drawHistoryCursor
     public lateinit var drawLOG: drawLogs
     public var whVersInfo: UInt = 0u
-    public var xPosition: Float = 0.0f
     public var unitsMess: Int = 0
     public val isSievert: Boolean get() = unitsMess == 1    // true → мкЗв/ч, false → мкР/ч
     public lateinit var drawExamp: drawExmple
     public var drawObjectInit: Boolean = true
-    public var drawCursorObjectInit: Boolean = true
     public var drawHistoryCursorObjectInit: Boolean = true
     public var pagerFrame: Int = 1
     public lateinit var BTT:  BluetoothInterface

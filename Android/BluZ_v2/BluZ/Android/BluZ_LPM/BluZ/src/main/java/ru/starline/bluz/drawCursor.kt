@@ -23,9 +23,9 @@ import androidx.core.graphics.createBitmap
  * курсор без перерисовки спектра. Стирание — `PorterDuff.Mode.CLEAR` в [hideCursor].
  *
  * **Поиск изотопа.** При наличии калибровки ([showCorsor]
- * видит `GO.enrgCalc.pA != 0.0f && GO.enrgCalc.pB != 0f && GO.enrgCalc.pC != 0f`):
+ * видит `pA != 0.0f && pB != 0f && pC != 0f` у калькулятора энергии):
  *  1. Канал курсора → энергия по полиному channelToEnergy(chan: Int)
- *  2. [globalObj.findIsotop] ищет ближайший по энергии в справочнике 47 изотопов
+ *  2. `isotopeLookup` ищет ближайший по энергии в справочнике 47 изотопов
  *  3. Если найден — заполняет [isotopeInfoView] подсказкой
  *  4. Если в справочнике указана `Activity > 0` и канал не у края массива → расчёт активности
  *     по площади пика минус фоновая по краям окна шириной `realResolution`
@@ -33,11 +33,16 @@ import androidx.core.graphics.createBitmap
  * **Guard на out-of-bounds** при расчёте активности: проверяется `low >= 0 && high < n`,
  * иначе показывается только название и энергия без `Бк`.
  *
- * **Пересоздание bitmap при повороте** — через флаг `GO.drawCursorObjectInit` (по аналогии
- * с `GO.drawObjectInit`). Поставить `true` и вызвать [init] из `OnGlobalLayoutListener`
+ * **Пересоздание bitmap при повороте** — [init] с `forceRecreate = true` из `OnGlobalLayoutListener`
  * после получения новых размеров `cursorView`.
  */
-class drawCursor {
+class drawCursor(
+    private val spectrumRenderer: drawSpecter,
+    private val cursorColorProvider: () -> Int,
+    private val energyCalculatorProvider: () -> energyCalculator,
+    private val isotopeLookup: (Int) -> HistoryCursorIsotope,
+    private val resolutionWindowProvider: () -> Int,
+) {
     public var oldX: Float = 0.0f
     public var oldY: Float = 0.0f
     public var curChan: Int = 0
@@ -55,7 +60,7 @@ class drawCursor {
     private var tmpEnergy: Int = 0
     private var tmpChann: Int = 0
 
-    /** Создаёт (или пересоздаёт при `GO.drawCursorObjectInit == true`) [cursorBitmap].
+    /** Создаёт (или пересоздаёт при `forceRecreate`) [cursorBitmap].
      *  При успешной инициализации сбрасывает [oldX] / [oldY] — иначе `hideCursor` в новой
      *  ориентации стирал бы пиксели по координатам прошлой. */
     public fun init(forceRecreate: Boolean = false) {
@@ -63,7 +68,7 @@ class drawCursor {
             Log.e("BluZ-BT", "cursorView not init.")
             return
         }
-        // Пересоздаём bitmap при первом запуске или после поворота экрана (флаг GO.drawCursorObjectInit).
+        // Пересоздаём bitmap при первом запуске или после поворота экрана.
         // Иначе bitmap остаётся со старыми HSize/VSize, и курсор рисуется не на той позиции,
         // потому что новый cursorView имеет другие размеры.
         if (forceRecreate || !this::cursorBitmap.isInitialized || cursorView.width != HSize || cursorView.height != VSize) {
@@ -105,7 +110,8 @@ class drawCursor {
             cursorCanvas.drawText(tmpCounts.toString(), oldX + 10, Ylog + 4, hCursor) //Erase counts text
             cursorCanvas.save()
             cursorCanvas.rotate(90f, oldX + 3, Ylog + 10 /*HSize - textVShift*/)
-            if(GO.enrgCalc.pA == 0f && GO.enrgCalc.pB == 0f && GO.enrgCalc.pC == 0f) {
+            val calculator = energyCalculatorProvider()
+            if(calculator.pA == 0f && calculator.pB == 0f && calculator.pC == 0f) {
                 cursorCanvas.drawText(tmpEnergy.toString(),oldX + 3,Ylog + 10,  /*HSize - textVShift*/ hCursor)
             } else {
                 cursorCanvas.drawText(tmpEnergy.toString() + "keV/" + tmpChann.toString(),oldX + 3,Ylog + 10,  /*HSize - textVShift*/ hCursor)
@@ -120,10 +126,10 @@ class drawCursor {
      *
      *  1. Стирает старый ([hideCursor])
      *  2. Рисует вертикаль от Y=0 до Y=[VSize]
-     *  3. Вычисляет номер канала: `(x / drawSPECTER.xSize + xPosition).toInt()`
+     *  3. Вычисляет номер канала: `(x / xSize).toInt()` (горизонтального смещения нет: `GO.xPosition` никогда не записывался)
      *  4. По полиному channelToEnergy (chan: Int) энергия в кэВ (если калибровка задана)
      *  5. Рисует кружок на пересечении с логарифмическим графиком + подписи
-    *  6. Ищет изотоп в справочнике через [globalObj.findIsotop] → подсказка в [isotopeInfoView]
+    *  6. Ищет изотоп в справочнике через `isotopeLookup` → подсказка в [isotopeInfoView]
      *
      * @param x Координата X в пикселях относительно [cursorView].
      * @param y Координата Y. Не используется напрямую — y определяется значением спектра.
@@ -131,7 +137,9 @@ class drawCursor {
     public fun showCorsor(x: Float, y: Float) {
         if (drawCursorInit) {
             val aCursor: Paint = Paint()
-            aCursor.color = GO.ColorActiveCursor
+            aCursor.color = cursorColorProvider()
+            val calculator = energyCalculatorProvider()
+            val resolutionWindow = resolutionWindowProvider()
             aCursor.textSize = 20.0f;
             aCursor.isFilterBitmap = false;
             aCursor.isAntiAlias = false;
@@ -141,7 +149,7 @@ class drawCursor {
             cursorCanvas.drawLine(x, 0.0f, x, VSize.toFloat(), aCursor);
 
             /* Указатель горизонтального положения */
-            curChan = (x / GO.drawSPECTER.xSize + GO.xPosition).toInt()
+            curChan = (x / spectrumRenderer.xSize).toInt()
             if (curChan > 4095) {
                 curChan = 4095
             }
@@ -149,18 +157,18 @@ class drawCursor {
                 curChan = 0
             }
             tmpChann = curChan
-            if (GO.enrgCalc.pA == 0.0f && GO.enrgCalc.pB == 0f && GO.enrgCalc.pC == 0f) {
+            if (calculator.pA == 0.0f && calculator.pB == 0f && calculator.pC == 0f) {
                 tmpEnergy = curChan
             } else {
                 /* Пересчет канала в энергию */
-                tmpEnergy = GO.enrgCalc.channelToEnergy(curChan, spectrumType).toInt()
+                tmpEnergy = calculator.channelToEnergy(curChan, spectrumType).toInt()
             }
-            tmpCounts = GO.drawSPECTER.tmpSpecterData[curChan].toInt()
-            if (GO.drawSPECTER.tmpSpecterData[curChan] != 0.0) {
-                if (GO.drawSPECTER.tmpSpecterData[curChan] == 1.0) {    // Курсор по линейному графику при 0 значения логарифмического.
-                    Ylog = (VSize - GO.drawSPECTER.koefLin).toFloat()
+            tmpCounts = spectrumRenderer.tmpSpecterData[curChan].toInt()
+            if (spectrumRenderer.tmpSpecterData[curChan] != 0.0) {
+                if (spectrumRenderer.tmpSpecterData[curChan] == 1.0) {    // Курсор по линейному графику при 0 значения логарифмического.
+                    Ylog = (VSize - spectrumRenderer.koefLin).toFloat()
                 } else {
-                    Ylog = (VSize - ln(GO.drawSPECTER.tmpSpecterData[curChan]) * GO.drawSPECTER.koefLog).toFloat()
+                    Ylog = (VSize - ln(spectrumRenderer.tmpSpecterData[curChan]) * spectrumRenderer.koefLog).toFloat()
                 }
             } else {
                 Ylog = VSize.toFloat()
@@ -171,7 +179,7 @@ class drawCursor {
             aCursor.style = Paint.Style.FILL;
             cursorCanvas.drawText(tmpCounts.toString(), x + 10, Ylog + 4, aCursor) // Counts
             cursorCanvas.withRotation(90f, x + 3, Ylog + 10 /*HSize - textVShift*/) {
-                if (GO.enrgCalc.pA == 0f && GO.enrgCalc.pB == 0f && GO.enrgCalc.pC == 0f) {
+                if (calculator.pA == 0f && calculator.pB == 0f && calculator.pC == 0f) {
                     drawText(tmpEnergy.toString(), x + 3, Ylog + 10 /*HSize - textVShift*/, aCursor); // Energy
                 } else {
                     drawText(tmpEnergy.toString() + "keV/" + tmpChann.toString(), x + 3, Ylog + 10 /*HSize - textVShift*/, aCursor); // Energy
@@ -183,39 +191,39 @@ class drawCursor {
             cursorView.setImageBitmap(cursorBitmap)
 
             /* Вывод данных из справочника изотопов */
-            if(GO.enrgCalc.pA != 0f || GO.enrgCalc.pA != 0f || GO.enrgCalc.pC != 0f) {      // Имеет смысл только при наличии коэффициентов полинома
-                var isotop: globalObj.IsotopsCls = GO.findIsotop(tmpEnergy)
-                if (isotop.Energy == 0) {   // Изотоп в справочнике не найден
+            if(calculator.pA != 0f || calculator.pA != 0f || calculator.pC != 0f) {      // Имеет смысл только при наличии коэффициентов полинома
+                val isotop = isotopeLookup(tmpEnergy)
+                if (isotop.energy == 0) {   // Изотоп в справочнике не найден
                     isotopeInfoView?.visibility = android.view.View.INVISIBLE
                     isotopeInfoView?.text = ""
                 } else {
                     isotopeInfoView?.visibility = android.view.View.VISIBLE
-                    val low = isotop.Channel - GO.realResolution
-                    val high = isotop.Channel + GO.realResolution
-                    val n = GO.drawSPECTER.spectrData.size
+                    val low = isotop.channel - resolutionWindow
+                    val high = isotop.channel + resolutionWindow
+                    val n = spectrumRenderer.spectrData.size
                     // Активность считается только если окно [low..high] целиком внутри спектра
                     // и в справочнике указана энергозависимая чувствительность (Activity > 0).
-                    if (isotop.Activity == 0 || low < 0 || high >= n) {
-                        isotopeInfoView?.text = cursorView.context.getString(R.string.isotope_info, isotop.Name, isotop.Energy.toString())
+                    if (isotop.activity == 0 || low < 0 || high >= n) {
+                        isotopeInfoView?.text = cursorView.context.getString(R.string.isotope_info, isotop.name, isotop.energy.toString())
                     } else {
                         /*
                         *   Расчитываем фоновую активность
-                        *   (Y[isotop.Channel - GO.realResolution] + Y[isotop.Channel + GO.realResolution]) / 2 * 2 * GO.realResolution
+                        *   (Y[isotop.channel - resolutionWindow] + Y[isotop.channel + resolutionWindow]) / 2 * 2 * resolutionWindow
                         */
-                        var cntFon : Int = GO.realResolution * (GO.drawSPECTER.spectrData[low].toInt() + GO.drawSPECTER.spectrData[high].toInt())
+                        var cntFon : Int = resolutionWindow * (spectrumRenderer.spectrData[low].toInt() + spectrumRenderer.spectrData[high].toInt())
 
                         /* Получим количество импульсов в диапазоне разрешения */
                         var cntPulse: Int = 0
                         for (ixCh in low .. high) {
-                            cntPulse += GO.drawSPECTER.spectrData[ixCh].toInt()
+                            cntPulse += spectrumRenderer.spectrData[ixCh].toInt()
                         }
                         /* Расчет активности */
                         cntPulse -= cntFon
-                        var activ: Float = isotop.Activity.toFloat() * cntPulse / spectrometerTimeSeconds.toFloat()
+                        var activ: Float = isotop.activity.toFloat() * cntPulse / spectrometerTimeSeconds.toFloat()
                         if (activ < 0.0f) {     // Да, такое может быть из-за не правильного расчета фона
                             activ = 0.0f
                         }
-                        isotopeInfoView?.text = cursorView.context.getString(R.string.isotope_info_activity, isotop.Name, isotop.Energy.toString(), round(activ).toString())
+                        isotopeInfoView?.text = cursorView.context.getString(R.string.isotope_info_activity, isotop.name, isotop.energy.toString(), round(activ).toString())
                     }
                 }
             } else {

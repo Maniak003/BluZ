@@ -86,8 +86,17 @@ class App : Application() {
         GO.drawHISTORY = historyRenderer
         logRenderer = drawLogs()
         GO.drawLOG = logRenderer
-        cursorRenderer = drawCursor()
-        GO.drawCURSOR = cursorRenderer
+        cursorRenderer = drawCursor(
+            spectrumRenderer = spectrumRenderer,
+            cursorColorProvider = { GO.ColorActiveCursor },
+            energyCalculatorProvider = { GO.enrgCalc },
+            isotopeLookup = { energy ->
+                GO.findIsotop(energy).let { isotope ->
+                    HistoryCursorIsotope(isotope.Energy, isotope.Name, isotope.Activity, isotope.Channel)
+                }
+            },
+            resolutionWindowProvider = { GO.realResolution },
+        )
         historyCursorRenderer = drawHistoryCursor(
             historyRenderer = historyRenderer,
             cursorColorProvider = { GO.ColorActiveCursor },
