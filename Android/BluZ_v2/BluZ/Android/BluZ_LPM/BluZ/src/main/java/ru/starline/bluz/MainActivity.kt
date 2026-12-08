@@ -52,6 +52,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ru.starline.bluz.data.AppDatabase
 import ru.starline.bluz.data.entity.Track
 import ru.starline.bluz.data.entity.TrackDetail
 import ru.starline.bluz.utils.await
@@ -336,7 +337,7 @@ public class MainActivity : FragmentActivity() {
         // textIsotopInfo биндится в SpectrumFragment (живёт внутри chart card)
         AppLogStore.append("Start app pid=${android.os.Process.myPid()} uid=${android.os.Process.myUid()}", 1)
         lifecycleScope.launch {
-            val dao = GO.dao
+            val dao = AppDatabase.getDatabase(applicationContext).dosimeterDao()
             appViewModel.observeDetectorDao(dao)
             appViewModel.initializeTracks()
             Log.i("BluZ-BT", "Current track ID: ${appViewModel.state.value.track.activeTrackId}")
@@ -346,12 +347,6 @@ public class MainActivity : FragmentActivity() {
         */
         GO.saveSpecterType1 = getResources().getString(R.string.textType1)
         GO.saveSpecterType2 = getResources().getString(R.string.textType2)
-
-        /*
-        *   Цвета для курсора
-        */
-        GO.ColorEraseCursor = resources.getColor(R.color.eraseColorCursor, GO.mainContext.theme)
-        GO.ColorActiveCursor = resources.getColor(R.color.activeColorCursor, GO.mainContext.theme)
 
         /*
         *   Проверка и запрос разрешений.
@@ -374,30 +369,9 @@ public class MainActivity : FragmentActivity() {
             enableEdgeToEdge()
         }
 
-        /* Тип детектора */
-        lifecycleScope.launch {
-            GO.dao.getByIdDetector(GO.currentDetector)?.let { detectorType ->
-                val hasNaN = detectorType.chiVector.any { it.isNaN() }
-                val hasInf = detectorType.chiVector.any { it.isInfinite() }
-                if (hasNaN || hasInf) {
-                    Log.i("BluZ-BT", "CHI vector is wrong.")
-                } else {
-                    GO.curretnDetectorName = detectorType.name
-                    DoseCalculator.chiVectorOrg = detectorType.chiVector
-                    (application as App).spectrumRenderer.flagMLEM = true
-                    Log.d("BluZ-BT", "Detector type Ok. ${DoseCalculator.chiVectorOrg}")
-                }
-            } ?: run {
-                GO.curretnDetectorName = ""
-                Log.d("BluZ-BT", "Detector type wrong.")
-            }
-        }
-
         //val activity = requireActivity()
         val graphSettings = appViewModel.state.value.appSettings.graph
         mainLayout.setPadding(graphSettings.paddingLeft, mainLayout.paddingTop, graphSettings.paddingRight, mainLayout.paddingBottom)
-        /* Загрузка справочника изотопов */
-        GO.loadIsotop()
         GO.startBluetoothTimer(::onMacNotSet)
         appViewModel.observeBle(GO.BTT)
         appViewModel.setStatusClockPage(viewPager.currentItem)

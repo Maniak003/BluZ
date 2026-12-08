@@ -53,7 +53,6 @@ import kotlin.math.round
  *  - Ссылки на [BluetoothInterface], БД-DAO, MapKit-карту
  *  - Все измерения с прибора ([cps], [tempMC], [battLevel], etc)
  *  - Ссылки на View (lateinit для долгоживущих в Activity, nullable для view внутри фрагментов)
- *  - Справочник изотопов через [loadIsotop]
  *
  * **Соглашения:**
  *  - View-ссылки внутри фрагмента (Spectrum hero, Dose hero, History numbers) — `TextView?`,
@@ -72,7 +71,6 @@ class globalObj {
     public val propFullScrn: String = "FullScreen"
     public val propSaveTrackType: String = "SaveTrackType"
     public val propUnits: String = "UnitsMess"
-    public val propDetector: String = "DetectorType"
     public val propShowBatteryPercent: String = "ShowBatteryPercent"
 
     public var showBatteryPercent: Boolean = false
@@ -104,8 +102,6 @@ class globalObj {
     public var map: Map? = null
     //public var placemark: PlacemarkMapObject? = null
     public var currentTrck: Long = 0L
-    public var currentDetector: Long = 0L
-    public var curretnDetectorName: String = ""
     public var trackIsRecordeed: Boolean = false
     public var saveTrackType: Int = 0
 
@@ -119,15 +115,12 @@ class globalObj {
     /*
     *   Цвета для курсора
     */
-    public var ColorEraseCursor: Int = 0
-    public var ColorActiveCursor: Int = 0
 
     public var cps: Float = 0.0f                    // Среднее cps
     // TODO: выяснить назначение накопительного среднего CPS и счётчика интервалов.
     public var battLevel: Float = 0.0f              // Уровень батареии
     public var tempMC: Float = 0.0f                 // Температура МК
     public var pulsePerSec: UInt = 0u               // CPS за короткий интервал.
-    public var realResolution: Int = 30             // Разрешение на линии 662 кЭв в каналах
 
 
     /*
@@ -306,109 +299,6 @@ class globalObj {
         }
     }
 
-    /*
-    *   Справочник изотопов
-    */
-    public data class IsotopsCls (
-        var Energy: Int,
-        var Name: String,
-        var Activity: Int,
-    )
-    public var isotopSize: Int = 47     // Количество записей в справочнике изотопов.
-    public var isotopDelta: Int = 3     // Погрешность поиска в справочнике.
-    val isotopList = Array(isotopSize) {IsotopsCls(0, "", 0)}
-
-    /*
-    *   Функция находит изотоп по энергии в заданном диапазоне точности.
-    *   Выдается первый найденный изотоп
-    */
-    /**
-     * Ищет ближайший изотоп в справочнике [isoTbl] по энергии с допуском ±[realResolution]
-     * каналов.
-     *
-     * Используется в [drawCursor.showCorsor] для отображения подсказки изотопа при тапе
-     * по пику в спектре.
-     *
-     * @param Energy Энергия в кэВ (получена из канала через полином калибровки).
-     * @return Найденный [IsotopsCls] или элемент-заглушка с `Energy == 0` если не найдено.
-     */
-    fun findIsotop(Energy: Int): IsotopsCls {
-        var fndIsotop: IsotopsCls = IsotopsCls(0, "", 0)
-        for (ii in 0 until isotopSize ) {
-            if ((isotopList[ii].Energy >  Energy - isotopDelta) and (isotopList[ii].Energy <  Energy + isotopDelta)) {
-                fndIsotop.Energy = isotopList[ii].Energy
-                fndIsotop.Name = isotopList[ii].Name
-                fndIsotop.Activity = isotopList[ii].Activity
-                break
-            }
-        }
-        return fndIsotop
-    }
-
-    /*
-    *   Функция подготавливает справочник изотопов
-    */
-    /**
-     * Инициализирует встроенный справочник из 47 наиболее частых γ-изотопов (Cs-137, K-40,
-     * Co-60, Am-241, Ra-226 и др.).
-     *
-     * Для каждого — название, энергия пика в кэВ и (опционально) удельная активность для
-     * расчёта количества Бк в источнике через площадь пика.
-     *
-     * Вызывается один раз в [MainActivity.onCreate]. Справочник захардкожен — не загружается
-     * с диска или сервера.
-     */
-    fun loadIsotop() {
-        var idxIst = 0
-        isotopList[idxIst++] = IsotopsCls(26, "Am-241", 0)                           // 0
-        isotopList[idxIst++] = IsotopsCls(30, "I-131", 0)                            // 1
-        isotopList[idxIst++] = IsotopsCls(32, "Cs-137, Ba-137", 0)                   // 2
-        isotopList[idxIst++] = IsotopsCls(35, "I-125", 0)                            // 3
-        isotopList[idxIst++] = IsotopsCls(55, "Lu-176", 0)                           // 4
-        isotopList[idxIst++] = IsotopsCls(59, "Am-241", 0)                           // 5
-        isotopList[idxIst++] = IsotopsCls(75, "Pa-234m, U-238", 0)                   // 6
-        isotopList[idxIst++] = IsotopsCls(81, "Xe-133", 0)                           // 7
-        isotopList[idxIst++] = IsotopsCls(141, "Tc-99", 0)                           // 8
-        isotopList[idxIst++] = IsotopsCls(160, "I-123", 0)                           // 9
-        isotopList[idxIst++] = IsotopsCls(171, "In-111", 0)                          // 10
-        isotopList[idxIst++] = IsotopsCls(186, "Ra-226, Bi-214, Pb-214", 0)          // 11
-        isotopList[idxIst++] = IsotopsCls(190, "U-235, U-238, Pa-234m", 0)           // 12
-        isotopList[idxIst++] = IsotopsCls(202, "Lu-176", 0)                          // 13
-        isotopList[idxIst++] = IsotopsCls(208, "Lu-177", 0)                          // 14
-        isotopList[idxIst++] = IsotopsCls(238, "Th-232, Ac-228, Tl-208", 0)          // 15
-        isotopList[idxIst++] = IsotopsCls(242, "Ra-226, Pb-214, Bi-214", 0)          // 16
-        isotopList[idxIst++] = IsotopsCls(245, "In-111", 0)                          // 17
-        isotopList[idxIst++] = IsotopsCls(295, "Ra-226, Pb-214, Bi-214", 0)          // 18
-        isotopList[idxIst++] = IsotopsCls(296, "Ir-192", 0)                          // 19
-        isotopList[idxIst++] = IsotopsCls(307, "Lu-176", 0)                          // 20
-        isotopList[idxIst++] = IsotopsCls(308, "Ir-192", 0)                          // 21
-        isotopList[idxIst++] = IsotopsCls(317, "Ir-192", 0)                          // 22
-        isotopList[idxIst++] = IsotopsCls(338, "Pb-212, Th-232, Ac-228, Tl-208", 0)  // 23
-        isotopList[idxIst++] = IsotopsCls(351, "Ra-226, Pb-214, Bi-214", 0)          // 24
-        isotopList[idxIst++] = IsotopsCls(364, "I-131", 0)                           // 25
-        isotopList[idxIst++] = IsotopsCls(392, "In-113m", 0)                         // 26
-        isotopList[idxIst++] = IsotopsCls(412, "Au-198", 0)                          // 27
-        isotopList[idxIst++] = IsotopsCls(468, "Ir-192", 0)                          // 28
-        isotopList[idxIst++] = IsotopsCls(511, "Annihilation", 0)                    // 29
-        isotopList[idxIst++] = IsotopsCls(538, "Pb-212,Th-232,Ac-228", 0)            // 30
-        isotopList[idxIst++] = IsotopsCls(583, "Tl-208, Th-232, Ac-228", 0)          // 31
-        isotopList[idxIst++] = IsotopsCls(609, "Ra-226, Pb-214, Bi-214", 0)          // 32
-        isotopList[idxIst++] = IsotopsCls(662, "Ba-137, Cs-137", 1683)               // 33
-        isotopList[idxIst++] = IsotopsCls(750, "U-238, U-235, Pa-234m", 0)           // 34
-        isotopList[idxIst++] = IsotopsCls(911, "Th-232, Pb-212, Ac-228, Tl-208", 0)  // 35
-        isotopList[idxIst++] = IsotopsCls(920, "Tl-20", 0)                           // 36
-        isotopList[idxIst++] = IsotopsCls(1001, "U-238, U-235, Pa-234m", 0)          // 37
-        isotopList[idxIst++] = IsotopsCls(1120, "Ra-226, Pb-214, Bi-214", 0)         // 38
-        isotopList[idxIst++] = IsotopsCls(1173, "Co-60", 0)                          // 39
-        isotopList[idxIst++] = IsotopsCls(1332, "Co-60", 0)                          // 40
-        isotopList[idxIst++] = IsotopsCls(1460, "K-40", 0)                           // 41
-        isotopList[idxIst++] = IsotopsCls(1588, "Th-232, Ac-228", 0)                 // 42
-        isotopList[idxIst++] = IsotopsCls(1600, "Th-232, Pb-212, Ac-228, Tl-208", 0) // 43
-        isotopList[idxIst++] = IsotopsCls(1760, "Ra-226, Pb-214, Bi-214", 0)         // 44
-        isotopList[idxIst++] = IsotopsCls(2200, "Ra-226, Pb-214, Bi-214", 0)         // 45
-        isotopList[idxIst++] = IsotopsCls(2614, "Th-232, Pb-212, Ac-228, Tl-208", 0) // 46
-    }
-
     fun initializeBluetoothInterface() {
         if (!::BTT.isInitialized) {
             BTT = BluetoothInterface(mainContext)
@@ -435,7 +325,6 @@ class globalObj {
         GO.saveTrackType = GO.PP.getPropInt(propSaveTrackType)
         GO.unitsMess = GO.PP.getPropInt(propUnits)
         GO.showBatteryPercent = GO.PP.getPropBoolean(propShowBatteryPercent)
-        GO.currentDetector = GO.PP.getPropInt(propDetector).toLong()
     }
 
     /* Запуск таймера для автоматического подключения */
@@ -463,20 +352,4 @@ class globalObj {
             onMacMissing()
         }
     }
-
-    /* База данных */
-
-    private var _database: AppDatabase? = null
-
-    val database: AppDatabase
-        get() {
-            if (_database == null) {
-                _database = AppDatabase.getDatabase(mainContext)
-            }
-            return _database!!
-        }
-
-    val dao: DosimeterDao
-        get() = database.dosimeterDao()
-
 }

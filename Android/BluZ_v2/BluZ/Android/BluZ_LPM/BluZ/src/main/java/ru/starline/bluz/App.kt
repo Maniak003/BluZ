@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.content.ContextCompat
 import com.yandex.mapkit.MapKitFactory
 import ru.starline.bluz.BuildConfig
 import java.io.PrintWriter
@@ -34,6 +35,11 @@ import java.util.Locale
  * **Имя файла:** исторически `YandexMapActivity.kt`. Реальной Activity здесь нет.
  */
 class App : Application() {
+    private companion object {
+        /** Разрешение детектора на линии 662 кэВ в каналах (окно интеграции пика курсора). */
+        const val PEAK_RESOLUTION_CHANNELS = 30
+    }
+
     lateinit var spectrumRenderer: drawSpecter
         private set
     lateinit var historyRenderer: drawHistory
@@ -81,23 +87,15 @@ class App : Application() {
         logRenderer = drawLogs()
         cursorRenderer = drawCursor(
             spectrumRenderer = spectrumRenderer,
-            cursorColorProvider = { GO.ColorActiveCursor },
-            isotopeLookup = { energy ->
-                GO.findIsotop(energy).let { isotope ->
-                    HistoryCursorIsotope(isotope.Energy, isotope.Name, isotope.Activity)
-                }
-            },
-            resolutionWindowProvider = { GO.realResolution },
+            cursorColorProvider = { ContextCompat.getColor(this, R.color.activeColorCursor) },
+            isotopeLookup = IsotopeCatalog::find,
+            resolutionWindowProvider = { PEAK_RESOLUTION_CHANNELS },
         )
         historyCursorRenderer = drawHistoryCursor(
             historyRenderer = historyRenderer,
-            cursorColorProvider = { GO.ColorActiveCursor },
-            isotopeLookup = { energy ->
-                GO.findIsotop(energy).let { isotope ->
-                    HistoryCursorIsotope(isotope.Energy, isotope.Name, isotope.Activity)
-                }
-            },
-            resolutionWindowProvider = { GO.realResolution },
+            cursorColorProvider = { ContextCompat.getColor(this, R.color.activeColorCursor) },
+            isotopeLookup = IsotopeCatalog::find,
+            resolutionWindowProvider = { PEAK_RESOLUTION_CHANNELS },
         )
         settingsPreviewRenderer = drawExmple()
         spectrumRenderer.onSpectrogramUpdated = {

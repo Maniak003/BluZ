@@ -1,5 +1,6 @@
 package ru.starline.bluz
 
+import android.util.Log
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -59,6 +60,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (dosimeterDao === dao) return
         dosimeterDao = dao
         reloadDetectors()
+        loadSelectedDetectorChi(dao)
+    }
+
+    private fun loadSelectedDetectorChi(dao: DosimeterDao) {
+        val detectorId = _state.value.appSettings.selectedDetectorId ?: return
+        viewModelScope.launch {
+            val chiVector = dao.getByIdDetector(detectorId)?.chiVector
+            if (chiVector == null || chiVector.any { !it.isFinite() }) {
+                Log.i("BluZ-BT", "Detector type wrong.")
+                return@launch
+            }
+            DoseCalculator.chiVectorOrg = chiVector
+            _state.update { current -> current.copy(detector = current.detector.copy(chiVectorLoaded = chiVector.size == 1024)) }
+        }
     }
 
     suspend fun initializeTracks() {

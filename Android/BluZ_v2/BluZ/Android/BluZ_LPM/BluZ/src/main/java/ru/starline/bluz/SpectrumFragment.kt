@@ -113,6 +113,7 @@ class SpectrumFragment : Fragment() {
                 renderSpectrumReadouts(state)
                 cursorRenderer.spectrometerTimeSeconds = state.measurements.liveSpectrum?.acquisitionTimeSeconds ?: 0u
                 cursorRenderer.channels = state.measurements.liveSpectrum?.channels ?: 1024
+                spectrumRenderer.flagMLEM = state.detector.chiVectorLoaded
                 cursorRenderer.calibration = state.hardwareConfig.activeConfig?.values?.energyCalibration() ?: EnergyCalibration()
                 renderSpectrumSubtitle(state)
                 renderSpectrometerButton(state)

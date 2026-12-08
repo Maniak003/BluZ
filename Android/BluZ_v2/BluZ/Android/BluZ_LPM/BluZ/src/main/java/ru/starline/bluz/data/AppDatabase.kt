@@ -26,8 +26,8 @@ import ru.starline.bluz.data.entity.*
  *
  * **DAO:** [DosimeterDao]. Все запросы suspend, вызываются из корутин.
  *
- * **Доступ:** через [getDatabase] — singleton с double-check locking. В приложении лежит
- * в `GO.dao` (инициализируется в `MainActivity.onCreate`).
+ * **Доступ:** через [getDatabase] — singleton с double-check locking. Получается
+ * `AppDatabase.getDatabase(context).dosimeterDao()`.
  */
 @Database(
     entities = [Track::class, TrackDetail::class, DetectorType::class],

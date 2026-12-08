@@ -48,11 +48,14 @@ class SaveBqMon {
      * [saveHistogramSPE] с соответствующим количеством каналов.
      */
     fun saveSpecter(context: Context, state: AppUiState) {
+        val detectorName = state.appSettings.selectedDetectorId
+            ?.let { id -> state.detector.available.firstOrNull { it.id == id }?.name }
+            ?: "Unknown."
         val snapshot = state.measurements.liveSpectrum
         val channels = snapshot?.channels ?: 1024
         val counts = snapshot?.counts?.toDoubleArray() ?: DoubleArray(channels)
         if (GO.saveSpecterType == 0) {
-            saveHistogramXML(context, counts, channels, state.measurements, state.hardwareConfig.activeConfig?.values?.energyCalibration() ?: EnergyCalibration())
+            saveHistogramXML(context, counts, channels, state.measurements, state.hardwareConfig.activeConfig?.values?.energyCalibration() ?: EnergyCalibration(), detectorName)
         } else {
             saveHistogramSPE(context, counts, channels)
         }
@@ -133,7 +136,7 @@ class SaveBqMon {
      *
      * Имя файла: `yyyyMMdd_HHmmss.xml` в `/Documents/BluZ/`.
      */
-    fun saveHistogramXML(context: Context, spectrData: DoubleArray, curResolition: Int, measurements: MeasurementState, calibration: EnergyCalibration) {
+    fun saveHistogramXML(context: Context, spectrData: DoubleArray, curResolition: Int, measurements: MeasurementState, calibration: EnergyCalibration, detectorName: String) {
         var dataStr: String
         val calendar = Calendar.getInstance()
         val now = calendar.time
@@ -149,13 +152,6 @@ class SaveBqMon {
         }
 
         try {
-            /* Определение типа детектора */
-            if(GO.curretnDetectorName.isEmpty()) {
-                CoroutineScope(Dispatchers.IO).launch {
-                    val detect = GO.dao.getActiveDetector()
-                    GO.curretnDetectorName = detect.firstOrNull()?.name ?: "Unknown."
-                }
-            }
 
             val SDPath = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS).absolutePath
             val direct = File("$SDPath/BluZ")
@@ -243,7 +239,7 @@ class SaveBqMon {
                 "<Guid>fb3c0393-034b-495b-8ab1-f3011c558a4d</Guid>\n" +
                 "</DeviceConfigReference>\n" +
                 "<ROIConfigReference>\n" +
-                "<Name>${GO.curretnDetectorName}</Name>\n" +
+                "<Name>$detectorName</Name>\n" +
                 "<Guid>63afa7cf-0dc5-44d7-8933-535c84c4c18c</Guid>\n" +
                 "</ROIConfigReference>\n" +
                 "<BackgroundSpectrumFile />\n" +
@@ -292,4 +288,4 @@ class SaveBqMon {
             Log.e("BluZ-BT", "Error: ${e.message}")
         }
     }
-}
+}
