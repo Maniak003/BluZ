@@ -893,13 +893,9 @@ class BluetoothInterface {
     }
 
     /**
-     * Заполняет `sendBuffer` из текущих `GO.prop*` и шлёт `cmd_setup` (0u).
+     * Заполняет `sendBuffer` из [config] и шлёт `cmd_setup` (0u).
      * Раскладка соответствует прошивке (`bluz_app.c`, cmd_setup).
      */
-    @OptIn(ExperimentalUnsignedTypes::class)
-    @Synchronized
-    fun sendConfig() = sendConfig(legacyHardwareConfig())
-
     @OptIn(ExperimentalUnsignedTypes::class)
     @Synchronized
     fun sendConfig(config: HardwareConfigValues) {
@@ -959,45 +955,12 @@ class BluetoothInterface {
         sendPacket(0u, buf)
     }
 
-    private fun legacyHardwareConfig(): HardwareConfigValues = HardwareConfigValues(
-        soundFeedbackEnabled = GO.propSoundKvant != 0,
-        soundFeedbackEveryTenth = GO.propSoundKvant == 2,
-        ledFeedbackEnabled = GO.propLedKvant != 0,
-        ledFeedbackEveryTenth = GO.propLedKvant == 2,
-        level1 = GO.propLevel1,
-        level2 = GO.propLevel2,
-        level3 = GO.propLevel3,
-        soundLevel1 = GO.propSoundLevel1,
-        soundLevel2 = GO.propSoundLevel2,
-        soundLevel3 = GO.propSoundLevel3,
-        vibrationLevel1 = GO.propVibroLevel1,
-        vibrationLevel2 = GO.propVibroLevel2,
-        vibrationLevel3 = GO.propVibroLevel3,
-        autoStartSpectrometer = GO.propAutoStartSpectrometr,
-        cpsToMicroRoentgenPerHour = GO.propCPS2UR,
-        highVoltage = GO.propHVoltage.toInt(),
-        highVoltageTemperatureCoefficient = GO.propHVTempCoef,
-        comparator = GO.propComparator.toInt(),
-        calCoefficientA = GO.propCoef4096A,
-        calCoefficientB = GO.propCoef4096B,
-        calCoefficientC = GO.propCoef4096C,
-        calCoefficientD = GO.propCoef4096D,
-        calCoefficientE = GO.propCoef4096E,
-        resolution = when (GO.spectrResolution) {
-            1 -> SpectrumResolution.CHANNELS_2048
-            2 -> SpectrumResolution.CHANNELS_4096
-            else -> SpectrumResolution.CHANNELS_1024
-        },
-        acquireValue = GO.aqureValue,
-        sampleTime = GO.sampleTime,
-    )
-
     /** Sends the full configuration; the next complete frame is flagged [DeviceFrameUpdate.confirmsConfigWrite], a timeout calls [onFailure]. */
     @OptIn(ExperimentalUnsignedTypes::class)
     fun sendConfig(
         timeoutMs: Long = CONFIG_WRITE_CONFIRM_TIMEOUT_MS,
         onFailure: () -> Unit,
-        config: HardwareConfigValues? = null,
+        config: HardwareConfigValues,
     ): ConfigWriteRequest {
         if (!connected) {
             callbackHandler.post { onFailure() }
@@ -1022,7 +985,7 @@ class BluetoothInterface {
         }
 
         try {
-            sendConfig(config ?: legacyHardwareConfig())
+            sendConfig(config)
             // Очередь GATT может задержать отправку: чужой кадр после этой метки может быть принят за ответ.
             markConfigWriteSent(pending, timeoutMs)
         } catch (error: Exception) {
