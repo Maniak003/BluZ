@@ -62,25 +62,37 @@ class SpectrogrammaFragment : Fragment() {
                 available = appViewModel.state.value.connection.deviceReady,
             )
         }
-        // doOnLayout выполнится, когда у sGramView появятся реальные размеры
-        sGramView.doOnLayout {
+        fun initRenderer() {
             val hSize = sGramView.width
             val vSize = sGramView.height
 
             if (hSize == 0 || vSize == 0) {
                 Log.e("BluZ-BT", "Spectrogramm HSize: $hSize, VSize: $vSize")
-                return@doOnLayout
+                // Размеров ещё нет: повторяем на следующем layout, иначе рендерер так и не инициализируется
+                sGramView.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+                    override fun onLayoutChange(
+                        v: View, left: Int, top: Int, right: Int, bottom: Int,
+                        oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int,
+                    ) {
+                        v.removeOnLayoutChangeListener(this)
+                        initRenderer()
+                    }
+                })
+                return
             }
 
             renderer.init(hSize, vSize, sGramView)
             // Первая отрисовка после layout; при последующих открытиях её делает коллектор ниже
             if (isResumed) renderer.redraw(fullRedraw = true)
         }
+        // doOnLayout выполнится, когда у sGramView появятся реальные размеры
+        sGramView.doOnLayout { initRenderer() }
 
         /* Пока вкладка видна, каждая новая строка рисуется сразу; на открытии — одна полная отрисовка */
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                if (sGramView.isLaidOut && renderer.isInitialized) renderer.redraw(fullRedraw = true)
+                // isLaidOut не проверяем: после отсоединения от окна он false до следующего layout, а перерисовка нужна сразу
+                if (renderer.isInitialized) renderer.redraw(fullRedraw = true)
                 appViewModel.spectrogram.updates.collect { renderer.redraw() }
             }
         }
