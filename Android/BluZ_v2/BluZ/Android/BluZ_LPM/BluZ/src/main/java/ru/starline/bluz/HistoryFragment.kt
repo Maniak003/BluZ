@@ -13,6 +13,7 @@ import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -22,9 +23,6 @@ import kotlinx.coroutines.launch
 import ru.starline.bluz.utils.setControlsEnabled
 
 class HistoryFragment : Fragment() {
-
-    private val app: App
-        get() = requireActivity().application as App
 
     private val appViewModel: AppViewModel by lazy(LazyThreadSafetyMode.NONE) {
         ViewModelProvider(requireActivity())[AppViewModel::class.java]
@@ -41,21 +39,17 @@ class HistoryFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View? = inflater.inflate(R.layout.history_layout, container, false)
 
-    override fun onResume() {
-        super.onResume()
-            val renderer = app.historyRenderer
-            appViewModel.state.value.measurements.historySpectrum?.let { historySpecterType = historyType(it) }
-            if (appViewModel.state.value.measurements.historySpectrum == null) renderer.clearSpectrum()
-            /* Отрисовку при открытии делает коллектор state (стартует на RESUMED) */
-            renderer.init()
-    }
-
     @SuppressLint("ClickableViewAccessibility")
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val renderer = app.historyRenderer
-        val cursorRenderer = app.historyCursorRenderer
+        val renderer = drawHistory()
+        val cursorRenderer = drawHistoryCursor(
+            historyRenderer = renderer,
+            cursorColorProvider = { ContextCompat.getColor(requireContext(), R.color.activeColorCursor) },
+            isotopeLookup = IsotopeCatalog::find,
+            resolutionWindowProvider = { PEAK_RESOLUTION_CHANNELS },
+        )
         val dnlCheck: CheckBox = view.findViewById(R.id.cbHistoryDNL)
         val smaCheck: CheckBox = view.findViewById(R.id.cbHistorySMA)
         historyDurationView = view.findViewById(R.id.bzHistDuration)
@@ -77,7 +71,7 @@ class HistoryFragment : Fragment() {
                     /* Если вкладка ещё не RESUMED, рисует коллектор state при открытии */
                     if (isResumed) {
                         renderer.clearHistory()
-                        renderer.redrawSpecter(historySpecterType)
+                        renderer.redrawSpecter(historySpecterType, appViewModel.state.value.measurements.historySpectrum)
                     }
                 }
             }
@@ -139,8 +133,7 @@ class HistoryFragment : Fragment() {
             appViewModel.state.collect { state ->
                 renderHistoryReadouts(state)
                 cursorRenderer.historyDisplayState = state.historyDisplay
-                cursorRenderer.historyTimeSeconds = state.measurements.historySpectrum?.acquisitionTimeSeconds ?: 0u
-                cursorRenderer.channels = state.measurements.historySpectrum?.channels ?: 1024
+                cursorRenderer.snapshot = state.measurements.historySpectrum
                 cursorRenderer.calibration = state.hardwareConfig.activeConfig?.values?.energyCalibration() ?: EnergyCalibration()
                 setControlsEnabled(
                     listOf(btnHistoryLoad, btnHistoryClear),
@@ -152,12 +145,10 @@ class HistoryFragment : Fragment() {
                 val snapshot = state.measurements.historySpectrum
                 if (snapshot == null) {
                     if (lastHistoryRevision != null) {
-                        renderer.clearSpectrum()
                         lastHistoryRevision = null
                         shouldRedraw = true
                     }
                 } else if (snapshot.revision != lastHistoryRevision) {
-                    renderer.updateHistorySpectrum(snapshot)
                     historySpecterType = historyType(snapshot)
                     lastHistoryRevision = snapshot.revision
                     shouldRedraw = true
@@ -174,8 +165,9 @@ class HistoryFragment : Fragment() {
 
                 if (shouldSyncControls) {
                     syncingControls = true
-                    renderer.applyDnlEnabled()
-                    dnlCheck.isChecked = state.historyDisplay.dnlEnabled && renderer.ResolutionHistory == 4096
+                    val channels = snapshot?.channels ?: 1024
+                    renderer.applyDnlEnabled(channels)
+                    dnlCheck.isChecked = state.historyDisplay.dnlEnabled && channels == 4096
                     smaCheck.isChecked = state.historyDisplay.smaEnabled
                     syncingControls = false
                 }
@@ -183,7 +175,7 @@ class HistoryFragment : Fragment() {
                 /* До первого layout рисует onGlobalLayout */
                 if (shouldRedraw && renderer.imgView.isLaidOut && renderer.HSize > 0 && renderer.VSize > 0) {
                     renderer.clearHistory()
-                    renderer.redrawSpecter(historySpecterType)
+                    renderer.redrawSpecter(historySpecterType, snapshot)
                 }
             }
             }
@@ -255,8 +247,6 @@ class HistoryFragment : Fragment() {
 
 
     override fun onDestroyView() {
-        app.historyRenderer.cbDnl = null
-        app.historyCursorRenderer.historyIsotopView = null
         historyDurationView = null
         historyIntegralView = null
         historyAverageView = null

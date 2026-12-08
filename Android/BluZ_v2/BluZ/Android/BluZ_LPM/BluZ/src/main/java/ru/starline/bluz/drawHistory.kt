@@ -27,7 +27,8 @@ class drawHistory {
     private lateinit var histBitmap: Bitmap
     private lateinit var histCanvas: Canvas
     public lateinit var imgView : ImageView
-    public var historyData: DoubleArray = DoubleArray(4096)
+    /** Рабочий буфер отрисовки: заполняется из снапшота при каждой перерисовке, данных не хранит. */
+    private val sourceData: DoubleArray = DoubleArray(4096)
     public var tmpHistoryData: DoubleArray = DoubleArray(4096)
     public var flagDNL: Boolean = false
     public var flagSMA: Boolean = false
@@ -45,20 +46,6 @@ class drawHistory {
     val isInitialized: Boolean
         get() = this::histCanvas.isInitialized
 
-    fun updateHistorySpectrum(snapshot: SpectrumSnapshot) {
-        if (snapshot.channels !in 1..historyData.size || snapshot.counts.size != snapshot.channels) return
-        ResolutionHistory = snapshot.channels
-        historyData.fill(0.0)
-        for (index in 0 until snapshot.channels) {
-            historyData[index] = snapshot.counts[index]
-        }
-    }
-
-    fun clearSpectrum() {
-        historyData.fill(0.0)
-        tmpHistoryData.fill(0.0)
-    }
-
     fun applyDisplayState(state: HistoryDisplayState, graph: GraphSettings) {
         flagDNL = state.dnlEnabled
         flagSMA = state.smaEnabled
@@ -68,9 +55,9 @@ class drawHistory {
     }
 
     /** DNL определён только для 4096 каналов: при 1024/2048 прибор суммирует соседние каналы. */
-    fun applyDnlEnabled() {
+    fun applyDnlEnabled(channels: Int) {
         val box = cbDnl ?: return
-        box.isEnabled = ResolutionHistory == 4096
+        box.isEnabled = channels == 4096
         box.alpha = if (box.isEnabled) 1f else 0.35f
         /* Галочку не показываем, пока DNL не может работать; сам флаг сохраняется. */
         TooltipCompat.setTooltipText(box, box.context.getString(R.string.hintDnl4096))
@@ -97,11 +84,22 @@ class drawHistory {
     }
     /** Отрисовка исторического спектра в [histCanvas]. Похожа на [drawSpecter.redrawSpecter],
      *  но без MLEM, zoom/pan и калибровки. Имеет guard на инициализацию [histCanvas] +
-     *  ненулевые размеры — иначе тихо выходит. */
-    fun redrawSpecter(spType: Int) {
+     *  ненулевые размеры — иначе тихо выходит. [snapshot] == null рисует пустой спектр. */
+    fun redrawSpecter(spType: Int, snapshot: SpectrumSnapshot?) {
         if (!this::histCanvas.isInitialized || HSize <= 0 || VSize <= 0) {
             Log.w("BluZ-BT", "history canvas not ready: HSize=$HSize VSize=$VSize")
             return
+        }
+        val counts = snapshot?.counts
+        if (snapshot != null) {
+            if (snapshot.channels !in 1..sourceData.size || snapshot.counts.size != snapshot.channels) return
+            ResolutionHistory = snapshot.channels
+        }
+        sourceData.fill(0.0)
+        if (counts != null) {
+            for (index in 0 until counts.size) {
+                sourceData[index] = counts[index]
+            }
         }
         Log.d("BluZ-BT", "Type: $spType HSize: $HSize VSize: $VSize, Res: $ResolutionHistory")
         //Log.d("BluZ-BT", "Draw specter.")
@@ -119,9 +117,9 @@ class drawHistory {
             MF[idx] = 0.0
         }
         indexMF = 0
-        applyDnlEnabled()
+        applyDnlEnabled(ResolutionHistory)
         /* Спектр событий приходит целиком, поэтому коррекция без накопления между вызовами */
-        val source = if (flagDNL && ResolutionHistory == 4096) DnlCorrector().apply(historyData) else historyData
+        val source = if (flagDNL && ResolutionHistory == 4096) DnlCorrector().apply(sourceData) else sourceData
         for (ttt: Int in 0 until ResolutionHistory - smoothingWindow) {
             if (ttt > rejectedChannels) {
                 /* SMA фильтр */
@@ -178,7 +176,7 @@ class drawHistory {
         imgView.setImageBitmap(histBitmap)
     }
 
-    /** Заливает [histCanvas] чёрным. Не сбрасывает [historyData]. */
+    /** Заливает [histCanvas] чёрным. */
     fun clearHistory() {
         //Log.d("BluZ-BT", "Clear specter.")
         if ((HSize > 0) and (VSize > 0)) {

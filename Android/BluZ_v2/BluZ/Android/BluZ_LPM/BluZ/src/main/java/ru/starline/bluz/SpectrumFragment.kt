@@ -68,10 +68,6 @@ class SpectrumFragment : Fragment() {
         get() = app.spectrumRenderer
     private val cursorRenderer: drawCursor
         get() = app.cursorRenderer
-    private val historyRenderer: drawHistory
-        get() = app.historyRenderer
-    private val historyCursorRenderer: drawHistoryCursor
-        get() = app.historyCursorRenderer
     private val appViewModel: AppViewModel by lazy(LazyThreadSafetyMode.NONE) {
         ViewModelProvider(requireActivity())[AppViewModel::class.java]
     }

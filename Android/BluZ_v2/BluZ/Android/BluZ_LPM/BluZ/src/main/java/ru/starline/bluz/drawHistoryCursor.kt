@@ -33,11 +33,10 @@ class drawHistoryCursor(
     public var curChan: Int = 0
     public lateinit var cursorView: ImageView
     public var historyIsotopView: TextView? = null
-    /** Число каналов показанной истории и калибровка активного конфига; ставятся фрагментом из state. */
-    public var channels: Int = 1024
+    /** Показанный снапшот истории и калибровка активного конфига; ставятся фрагментом из state. */
+    public var snapshot: SpectrumSnapshot? = null
     public var calibration: EnergyCalibration = EnergyCalibration()
     public var historyDisplayState: HistoryDisplayState = HistoryDisplayState()
-    public var historyTimeSeconds: UInt = 0u
     private var HSize: Int = 0
     private var VSize: Int = 0
     private lateinit var cursorBitmap: Bitmap
@@ -123,7 +122,7 @@ class drawHistoryCursor(
     public fun showCorsor(x: Float, y: Float) {
         if (drawCursorInit) {
             val calibration = calibration
-            val channels = channels
+            val channels = snapshot?.channels ?: 1024
             val hasCalibration = calibration.isCalibrated
             val aCursor: Paint = Paint()
             aCursor.color = cursorColorProvider()
@@ -189,12 +188,12 @@ class drawHistoryCursor(
                     val isotopeChannel = calibration.energyToChannel(isotope.energy.toFloat(), channels)
                     val low = isotopeChannel - resolutionWindow
                     val high = isotopeChannel + resolutionWindow
-                    val historyData = historyRenderer.historyData
-                    val n = historyData.size
+                    val historyData = snapshot?.counts
+                    val n = historyData?.size ?: 0
                     // Активность считается только если окно [low..high] целиком внутри спектра
                     // и в справочнике указана энергозависимая чувствительность (Activity > 0).
-                    val historyTime = historyTimeSeconds
-                    if (isotope.activity == 0 || low < 0 || high >= n || historyTime == 0u) {
+                    val historyTime = snapshot?.acquisitionTimeSeconds ?: 0u
+                    if (historyData == null || isotope.activity == 0 || low < 0 || high >= n || historyTime == 0u) {
                         historyIsotopView?.text = historyIsotopView?.context?.getString(R.string.isotope_info, isotope.name, isotope.energy.toString())
                     } else {
                         /*

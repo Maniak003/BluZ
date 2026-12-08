@@ -23,8 +23,8 @@ import java.util.Locale
  *  1. Применяет тему через [ThemePrefs.apply] — нужно ДО создания Activity, чтобы
  *     `AppCompatDelegate.setDefaultNightMode` сработал
  *  2. Инициализирует Yandex MapKit с API-ключом из `BuildConfig.MAPKIT_API_KEY`
- *  3. **Создаёт singleton draw-объекты** ([drawSpecter], [drawSGramm], [drawHistory],
- *     [drawCursor], [drawHistoryCursor]) и хранит их в полях `App`.
+ *  3. **Создаёт singleton draw-объекты** ([drawSpecter], [drawSGramm],
+ *     [drawCursor]) и хранит их в полях `App`.
  *
  * **Почему draw-объекты живут здесь, а не в [MainActivity].** Activity пересоздаётся при
  * повороте экрана; данные спектра ([drawSpecter.spectrData], 4096 значений) и истории —
@@ -35,20 +35,11 @@ import java.util.Locale
  * **Имя файла:** исторически `YandexMapActivity.kt`. Реальной Activity здесь нет.
  */
 class App : Application() {
-    private companion object {
-        /** Разрешение детектора на линии 662 кэВ в каналах (окно интеграции пика курсора). */
-        const val PEAK_RESOLUTION_CHANNELS = 30
-    }
-
     lateinit var spectrumRenderer: drawSpecter
-        private set
-    lateinit var historyRenderer: drawHistory
         private set
     lateinit var cursorRenderer: drawCursor
         private set
     lateinit var spectrogramRenderer: drawSGramm
-        private set
-    lateinit var historyCursorRenderer: drawHistoryCursor
         private set
     /** Единственное BLE-соединение приложения; создаётся при первом обращении. */
     val bluetoothInterface: BluetoothInterface by lazy { BluetoothInterface(this) }
@@ -63,15 +54,8 @@ class App : Application() {
 
         spectrumRenderer = drawSpecter()
         spectrogramRenderer = drawSGramm(spectrumRenderer)
-        historyRenderer = drawHistory()
         cursorRenderer = drawCursor(
             spectrumRenderer = spectrumRenderer,
-            cursorColorProvider = { ContextCompat.getColor(this, R.color.activeColorCursor) },
-            isotopeLookup = IsotopeCatalog::find,
-            resolutionWindowProvider = { PEAK_RESOLUTION_CHANNELS },
-        )
-        historyCursorRenderer = drawHistoryCursor(
-            historyRenderer = historyRenderer,
             cursorColorProvider = { ContextCompat.getColor(this, R.color.activeColorCursor) },
             isotopeLookup = IsotopeCatalog::find,
             resolutionWindowProvider = { PEAK_RESOLUTION_CHANNELS },
@@ -144,3 +128,5 @@ class App : Application() {
         }
     }
 }
+/** Разрешение детектора на линии 662 кэВ в каналах (окно интеграции пика курсора). */
+internal const val PEAK_RESOLUTION_CHANNELS = 30
