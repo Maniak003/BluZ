@@ -9,10 +9,11 @@ import kotlinx.coroutines.launch
 import ru.starline.bluz.utils.setControlsEnabled
 
 internal fun Fragment.bindBleAvailability(controls: List<View>) {
+    val bluetooth = (requireActivity().application as App).bluetoothInterface
     var lastAvailability: Boolean? = null
 
     fun updateAvailability() {
-        val available = GO.deviceReady
+        val available = bluetooth.deviceReady
         if (available == lastAvailability) return
         lastAvailability = available
         setControlsEnabled(controls, available)
@@ -20,10 +21,10 @@ internal fun Fragment.bindBleAvailability(controls: List<View>) {
 
     updateAvailability()
     viewLifecycleOwner.lifecycleScope.launch {
-        GO.BTT.status.collectLatest { status ->
+        bluetooth.status.collectLatest { status ->
             updateAvailability()
-            if (status is BleStatus.Connected && !GO.deviceReady) {
-                GO.BTT.deviceFrameUpdates.first()
+            if (status is BleStatus.Connected && !bluetooth.deviceReady) {
+                bluetooth.deviceFrameUpdates.first()
                 updateAvailability()
             }
         }

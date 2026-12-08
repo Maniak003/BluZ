@@ -878,7 +878,7 @@ class SettingsFragment : Fragment() {
 
         scanJob = viewLifecycleOwner.lifecycleScope.launch {
             // BluetoothInterface.scanForDevices сам уже возвращает Job, но удобнее обернуть.
-            val bluetooth = app.bluetoothInterface ?: return@launch
+            val bluetooth = app.bluetoothInterface
             val innerJob = bluetooth.scanForDevices(scanDurationMs,
                 onFound = { mac ->
                     if (!isAdded) return@scanForDevices
@@ -927,7 +927,7 @@ class SettingsFragment : Fragment() {
      *  BLE-связь приложение→прибор всегда через GATT-write. Если мы уже подключены к этому MAC,
      *  повторное нажатие шлёт команду мгновенно, без переподключения. */
     private fun pingDevice(mac: String) {
-        val bluetooth = app.bluetoothInterface ?: return
+        val bluetooth = app.bluetoothInterface
         val selectedAddress = appViewModel.state.value.appSettings.selectedDeviceAddress
         // Быстрый путь: уже подключены к нужному прибору — просто шлём команду.
         if (bluetooth.connected && selectedAddress == mac) {
@@ -940,9 +940,9 @@ class SettingsFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             // Меняем MAC — рвём текущее GATT-соединение (если есть) и автореконнект-таймер,
             // чтобы потом гарантированно подключиться к новому MAC.
-            app.stopBluetoothReconnectTimer()
+            app.bluetoothInterface.reconnectTimer.stopTimer()
             bluetooth.destroyDevice()
-            app.setLegacyBluetoothAddress(mac)
+            app.bluetoothInterface.macAddress = mac
             persistSelectedDeviceAddress(mac)
 
             // Ждём, пока StateFlow покинет состояние Connected (последствие destroyDevice).
@@ -953,7 +953,7 @@ class SettingsFragment : Fragment() {
             }
 
             bluetooth.initLeDevice()
-            app.startBluetoothReconnectTimer()
+            app.bluetoothInterface.reconnectTimer.startTimer()
 
             val ok = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
                 bluetooth.status.first { it is BleStatus.Connected }
@@ -970,14 +970,14 @@ class SettingsFragment : Fragment() {
         val currentAddress = appViewModel.state.value.appSettings.selectedDeviceAddress
         val changed = !currentAddress.equals(mac, ignoreCase = true)
         if (changed) {
-            app.stopBluetoothReconnectTimer()
-            app.bluetoothInterface?.destroyDevice()
+            app.bluetoothInterface.reconnectTimer.stopTimer()
+            app.bluetoothInterface.destroyDevice()
         }
-        app.setLegacyBluetoothAddress(mac)
+        app.bluetoothInterface.macAddress = mac
         settingsViews.textMACADR.setText(mac)
         persistSelectedDeviceAddress(mac)
         Toast.makeText(requireContext(), getString(R.string.settings_toast_mac_saved, mac), Toast.LENGTH_SHORT).show()
-        app.startBluetoothReconnectTimer()
+        app.bluetoothInterface.reconnectTimer.startTimer()
     }
 
     private fun persistSelectedDeviceAddress(mac: String) {
@@ -1002,7 +1002,7 @@ class SettingsFragment : Fragment() {
      */
     private fun showBatteryCalibrationDialog() {
         val state = appViewModel.state.value
-        if (!state.connection.deviceReady || app.bluetoothInterface?.connected != true) {
+        if (!state.connection.deviceReady || !app.bluetoothInterface.connected) {
             Toast.makeText(requireContext(), getString(R.string.msg_device_not_connected), Toast.LENGTH_SHORT).show()
             return
         }
@@ -1100,7 +1100,7 @@ class SettingsFragment : Fragment() {
      * режима показывается универсальный инструктаж ([showAutoCalibrationInstructionAndStart]).
      */
     private fun showAutoCalibrationModeDialog() {
-        if (app.bluetoothInterface?.connected != true) {
+        if (!app.bluetoothInterface.connected) {
             Toast.makeText(requireContext(), getString(R.string.msg_device_not_connected), Toast.LENGTH_SHORT).show()
             return
         }
@@ -1185,7 +1185,7 @@ class SettingsFragment : Fragment() {
 
     /** Standalone подбор только компаратора при текущих ВВ и полиноме. */
     private fun showStandaloneComparatorTuningDialog() {
-        if (app.bluetoothInterface?.connected != true) {
+        if (!app.bluetoothInterface.connected) {
             Toast.makeText(requireContext(), getString(R.string.msg_device_not_connected), Toast.LENGTH_SHORT).show()
             return
         }

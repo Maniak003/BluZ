@@ -51,7 +51,7 @@ class LogFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        app.bluetoothInterface?.let(appViewModel::observeBle)
+        appViewModel.observeBle(app.bluetoothInterface)
 
         val btnSaveAppLogs: Button = view.findViewById(R.id.buttonSaveAppLog)
         btnSaveAppLogs.setOnClickListener {

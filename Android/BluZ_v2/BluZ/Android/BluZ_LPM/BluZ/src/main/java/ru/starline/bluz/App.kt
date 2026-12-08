@@ -56,21 +56,8 @@ class App : Application() {
         private set
     lateinit var settingsPreviewRenderer: drawExmple
         private set
-    var bluetoothInterface: BluetoothInterface? = null
-        private set
-
-    fun attachBluetoothInterface(bluetooth: BluetoothInterface) {
-        bluetoothInterface = bluetooth
-    }
-
-    fun stopBluetoothReconnectTimer() = GO.tmFull.stopTimer()
-
-    fun startBluetoothReconnectTimer() = GO.tmFull.startTimer()
-
-    fun setLegacyBluetoothAddress(address: String) {
-        GO.LEMAC = address
-    }
-
+    /** Единственное BLE-соединение приложения; создаётся при первом обращении. */
+    val bluetoothInterface: BluetoothInterface by lazy { BluetoothInterface(this) }
 
     override fun onCreate() {
         super.onCreate()

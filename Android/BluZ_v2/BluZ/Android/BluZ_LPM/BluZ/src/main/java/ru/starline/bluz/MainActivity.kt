@@ -99,7 +99,7 @@ public var PI: Int = 0
  *
  * **Подводный камень.** Все вызовы `ContextCompat.getColor(...)` внутри [applyDoseReadouts]
  * должны использовать `this` (Activity-контекст с темой),
- * а НЕ `GO.mainContext` (Application-контекст без переопределения uiMode).
+ * а НЕ Application-контекст (без переопределения uiMode).
  */
 public class MainActivity : FragmentActivity() {
 
@@ -176,8 +176,8 @@ public class MainActivity : FragmentActivity() {
             KeyEvent.KEYCODE_VOLUME_DOWN -> {
                 // Обработка события "-"
                 //Toast.makeText(this, "Кнопка -", Toast.LENGTH_SHORT).show()
-                if (GO.BTT.connected) {
-                    GO.BTT.sendCommand(9u)
+                if (bluetooth.connected) {
+                    bluetooth.sendCommand(9u)
                 }
 
                 true
@@ -252,8 +252,8 @@ public class MainActivity : FragmentActivity() {
         if (allGranted) {
             Log.d("BluZ-BT", "All permission granted!")
             AppLogStore.append("Permission granted.", 3)
-            GO.allPermissionAccept = true
-            GO.startBluetoothTimer(::onMacNotSet)
+            bluetooth.reconnectTimer.permissionsGranted = true
+            bluetooth.reconnectTimer.launch(::onMacNotSet)
             // initApplication()
         } else {
             // Проверяем, нужно ли показать объяснение или отправить в настройки
@@ -275,6 +275,9 @@ public class MainActivity : FragmentActivity() {
     }*/
 
 
+    private val bluetooth: BluetoothInterface
+        get() = (application as App).bluetoothInterface
+
     @RequiresApi(Build.VERSION_CODES.Q)
     @OptIn(ExperimentalUnsignedTypes::class)
     /** MAC прибора не задан — показать подсказку и открыть вкладку настроек. */
@@ -290,7 +293,6 @@ public class MainActivity : FragmentActivity() {
         if (savedInstanceState != null) {
             AppLogStore.append("Second create !", 0)
         }
-        GO.mainContext = applicationContext
         val mainLayout = findViewById<View>(R.id.main)
         /* Использование всего экрана, место занятое челкой, тоже используется. */
         //enableEdgeToEdge()
@@ -363,8 +365,7 @@ public class MainActivity : FragmentActivity() {
         */
         GO.PP = propControl(applicationContext)
         GO.readConfigParameters()
-        GO.initializeBluetoothInterface()
-        (application as App).attachBluetoothInterface(GO.BTT)
+        bluetooth.macAddress = GO.PP.getPropStr(GO.propCfgADDRESS)
         if (GO.fullScrn) {
             enableEdgeToEdge()
         }
@@ -372,8 +373,8 @@ public class MainActivity : FragmentActivity() {
         //val activity = requireActivity()
         val graphSettings = appViewModel.state.value.appSettings.graph
         mainLayout.setPadding(graphSettings.paddingLeft, mainLayout.paddingTop, graphSettings.paddingRight, mainLayout.paddingBottom)
-        GO.startBluetoothTimer(::onMacNotSet)
-        appViewModel.observeBle(GO.BTT)
+        bluetooth.reconnectTimer.launch(::onMacNotSet)
+        appViewModel.observeBle(bluetooth)
         appViewModel.setStatusClockPage(viewPager.currentItem)
 
         observeStatusStrip()
@@ -446,7 +447,7 @@ public class MainActivity : FragmentActivity() {
 
     private fun observeFrameSideEffects() {
         lifecycleScope.launch {
-            GO.BTT.deviceFrameUpdates.collect { update ->
+            bluetooth.deviceFrameUpdates.collect { update ->
                 val recordingTrackId = appViewModel.state.value.track.recordingTrackId
                 if (recordingTrackId != null) {
                     recordTrackPoint(update.frame, recordingTrackId)
@@ -511,7 +512,7 @@ public class MainActivity : FragmentActivity() {
      * Запрашивает все нужные runtime-разрешения: `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT`
      * (Android 12+), `ACCESS_FINE_LOCATION`, `POST_NOTIFICATIONS` (Android 13+).
      *
-     * Если все уже есть — выставляет `GO.allPermissionAccept = true` и сразу инициализирует
+     * Если все уже есть — выставляет `bluetooth.reconnectTimer.permissionsGranted = true` и сразу инициализирует
      * BLE. Иначе запускает [requestPermissionLauncher] с диалогом-объяснением для тех
      * разрешений, по которым `shouldShowRequestPermissionRationale` вернул true.
      */
@@ -557,9 +558,8 @@ public class MainActivity : FragmentActivity() {
             //}
         } else {
             // Все разрешения уже есть
-            GO.allPermissionAccept = true
+            bluetooth.reconnectTimer.permissionsGranted = true
             AppLogStore.append("All permission granted.", 3)
-            //GO.startBluetoothTimer()
         }
     }
 
@@ -745,7 +745,7 @@ public class MainActivity : FragmentActivity() {
      * Вызывается из click-listener на табе «Выход» в bottom-nav (см. [setupNavigation]).
      */
     private fun performExit() {
-        if (!GO.needTerminate) {
+        if (!bluetooth.terminateRequested) {
             val recordingTrackId = appViewModel.state.value.track.recordingTrackId
             if (recordingTrackId != null) {
                 if (!hasPermissions()) {
@@ -772,9 +772,8 @@ public class MainActivity : FragmentActivity() {
                     }
                 }
             }
-            GO.tmFull.stopTimer()
-            GO.oneShotBLETimer = false
-            GO.BTT.destroyDevice()
+            bluetooth.reconnectTimer.release()
+            bluetooth.destroyDevice()
         }
         finishAndRemoveTask()
     }

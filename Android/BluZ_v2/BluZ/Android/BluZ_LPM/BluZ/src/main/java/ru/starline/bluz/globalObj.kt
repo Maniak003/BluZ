@@ -75,28 +75,18 @@ class globalObj {
 
     public var showBatteryPercent: Boolean = false
 
-    public var allPermissionAccept: Boolean = false
-    public var LEMAC: String = ""               // default 00:08:E1:2A:12:34
-    public lateinit var mainContext: Context
-    public var whVersInfo: UInt = 0u
     public var unitsMess: Int = 0
-    public lateinit var BTT:  BluetoothInterface
-    public var initBT: Boolean = false
     public lateinit var PP: propControl
-    public var needTerminate: Boolean = false
-    public val tmFull = intervalTimer()
 
     // Phase C Spectrum hero — set by SpectrumFragment, nullable
 
     // Phase D History hero — nullable
 
     // Phase D2 Dose hero — nullable
-    public var deviceReady: Boolean = false             // Handshake принят и получен первый полный кадр прибора
     //private var saveStat1: String = ""
     //private var saveStat2: String = ""
     //private var saveStat3: String = ""
     public var overloadFlag: Boolean = false            // Флаг перегрузки
-    public var oneShotBLETimer: Boolean = false
 
     /* GPS */
     public var map: Map? = null
@@ -108,9 +98,6 @@ class globalObj {
     /*
     *   Элементы управления закладки Setup
     */
-    lateinit var editHVoltage: EditText
-    lateinit var editHVTempCoef: EditText
-    lateinit var textHVActual: TextView
     public var fullScrn: Boolean = false                // Флаг для полноэкранного режима
     /*
     *   Цвета для курсора
@@ -197,114 +184,6 @@ class globalObj {
                            * 652 или 1676 или 2700 или 4748 - Контрольная сумма.
     */
 
-
-    /**
-     * Рендерит все dose-readouts (Spectrum hero, Dose hero, legacy `txtStat3`, status pill
-     * NORMAL/L1/L2/L3/OVERLOAD) из кэшированного состояния в [globalObj].
-     *
-     * **Не зависит от пришедшего фрейма** — берёт значения из `GO.pulsePerSec`, `GO.cps`,
-     * `GO.overloadFlag`, `GO.unitsMess`, `activeConfig`. Поэтому
-     * безопасно вызывать в любой момент (например, после клика на dose-readout —
-     * мгновенная перерисовка без ожидания следующего BLE-фрейма).
-     *
-     * **Логика по `propCPS2UR`:**
-     *  - `> 0` → расчёт дозы через [formatDoseScaled], с учётом единиц `unitsMess` (мкР/ч / мкЗв/ч)
-     *    и авто-скейла μ → м → база
-     *  - `<= 0` → показываем CPS как есть (`"425"`, `"412.34 cps"`), чтобы пользователь не
-     *    думал, что прибор сломан, видя `"0.00 мкР/ч"`
-     *
-     * **Уровень тревоги** (`alarmLvl`):
-     *  - 4 (OVERLOAD) → pill `bg_bz_chip_danger` / `bz_on_danger`, title "Перегрузка"
-     *  - 3 (L3) → то же + title "Превышение порога 3"
-     *  - 2 (L2) → pill `bg_bz_chip_accent` / `bz_alert_l2`, title "Превышение порога 2"
-     *  - 1 (L1) → то же + `bz_warn`, title "Превышение порога 1"
-     *  - 0 (NORMAL) → `bz_accent`, title "В норме"
-     */
-    /**
-     * Фактическое (компенсированное) ВВ в окне настроек — та же формула, что `hvCompensate()` в прошивке:
-     * HV = HV0 + HVTC/1000 · (20 − T), в пределах 0..1023. Без подключённого прибора — прочерк.
-     */
-    fun updateHvActual() {
-        if (!::textHVActual.isInitialized) return
-        val hv0 = editHVoltage.text.toString().trim().toIntOrNull()
-        val tc = editHVTempCoef.text.toString().trim().toIntOrNull()
-        textHVActual.text = if (!BTT.connected || hv0 == null || tc == null) {
-            "—"
-        } else {
-            val level = (hv0 + tc / 1000.0f * (20.0f - tempMC)).coerceIn(0.0f, 1023.0f)
-            (level + 0.5f).toInt().toString()
-        }
-    }
-
-    /** Auto-scale dose-rate from base micro-unit (мкР/ч or мкЗв/ч) up to milli and base.
-     *  Returns formatted value text + unit label. */
-    /**
-     * Авто-скейл единиц измерения дозы: μ → м → база.
-     *
-     * Берёт значение в **базовой микро-единице** (мкР/ч) и при больших полях переключает
-     * на читаемую кратную: 1000 → м, 1_000_000 → база (Р/ч или Зв/ч).
-     *
-     * | microR | useSievert=false | useSievert=true (×0.01) |
-     * |---|---|---|
-     * | 425 | `"425.00 мкР/ч"` | `"4.250 мкЗв/ч"` |
-     * | 1 500 | `"1.500 мР/ч"` | `"15.000 мкЗв/ч"` |
-     * | 250 000 | `"250.000 мР/ч"` | `"2.500 мЗв/ч"` |
-     * | 2 500 000 | `"2.500 Р/ч"` | `"25.000 мЗв/ч"` |
-     *
-     * @param microR Значение в мкР/ч (даже если `useSievert == true` — конвертация ×0.01 внутри).
-     * @param useSievert true → семейство мкЗв/ч/мЗв/ч/Зв/ч, false → мкР/ч/мР/ч/Р/ч.
-     * @return Пара `(formattedValue, unitLabel)`.
-     */
-    private fun formatDoseScaled(microR: Float, useSievert: Boolean): Pair<String, String> {
-        // Convert from мкР/ч → мкЗв/ч if requested (factor 0.01 used elsewhere in the app)
-        var value: Float = if (useSievert) microR * 0.01f else microR
-        val units: kotlin.Array<String> = if (useSievert)
-            arrayOf(R.string.setup_unit_usvh, R.string.unit_msvh, R.string.unit_svh).map { mainContext.getString(it) }.toTypedArray()
-        else
-            arrayOf(R.string.setup_unit_urh, R.string.unit_mrh, R.string.unit_rh).map { mainContext.getString(it) }.toTypedArray()
-
-        val label: String
-        val fmt: String
-        when {
-            value >= 1_000_000f -> {
-                value /= 1_000_000f
-                label = units[2]
-                fmt = "%.3f"
-            }
-            value >= 1_000f -> {
-                value /= 1_000f
-                label = units[1]
-                fmt = "%.3f"
-            }
-            else -> {
-                label = units[0]
-                fmt = if (useSievert) "%.3f" else "%.2f"
-            }
-        }
-        return Pair(fmt.format(value), label)
-    }
-
-
-    /* Форматирование длительности: секунды или hh:mm:ss (с dd: префиксом при >= 1 дня) */
-    fun formatClock(totalSec: Int, showSeconds: Boolean): String {
-        if (showSeconds) return mainContext.getString(R.string.clock_seconds, totalSec)
-        val dd = totalSec / 86400
-        val hh = (totalSec % 86400) / 3600
-        val mm = (totalSec % 3600) / 60
-        val ss = totalSec % 60
-        return if (dd > 0) {
-            String.format("%02d:%02d:%02d:%02d", dd, hh, mm, ss)
-        } else {
-            String.format("%02d:%02d:%02d", hh, mm, ss)
-        }
-    }
-
-    fun initializeBluetoothInterface() {
-        if (!::BTT.isInitialized) {
-            BTT = BluetoothInterface(mainContext)
-        }
-    }
-
     /*
     *   Чтение всех параметров из конфигурационного файла
     */
@@ -314,7 +193,6 @@ class globalObj {
      * Вызывается в [MainActivity.onCreate] при старте приложения.
      */
     fun readConfigParameters() {
-        GO.LEMAC = GO.PP.getPropStr(propCfgADDRESS)
         /*
         *   Формат для сохранения спектра
         *   0 - BqMon
@@ -325,31 +203,5 @@ class globalObj {
         GO.saveTrackType = GO.PP.getPropInt(propSaveTrackType)
         GO.unitsMess = GO.PP.getPropInt(propUnits)
         GO.showBatteryPercent = GO.PP.getPropBoolean(propShowBatteryPercent)
-    }
-
-    /* Запуск таймера для автоматического подключения */
-    /**
-     * Запускает [tmFull] ([intervalTimer]) — авто-реконнект таймер. Каждые 10 секунд
-     * проверяет [BluetoothInterface.connected]; если false → `destroyDevice + initLeDevice`.
-     *
-     * Вызывается в [MainActivity.onCreate] после получения всех разрешений и проверок.
-     * Повторный запуск блокируется через [oneShotBLETimer], повторное расписание — через [intervalTimer].
-     */
-    fun startBluetoothTimer(onMacMissing: () -> Unit) {
-        if (GO.oneShotBLETimer) {
-            return
-        }
-        AppLogStore.append("Start BLE timer.", 4)
-        GO.oneShotBLETimer = true
-        GO.needTerminate = false
-        Log.d("BluZ-BT", "mac addr: " + GO.LEMAC)
-
-        if (GO.LEMAC.length == 17 &&  GO.LEMAC[0] != 'X') { // MAC адрес настроен, продолжаем работу.
-            Log.d("BluZ-BT", "Start timer")
-            GO.tmFull.startTimer();
-        } else {                                            // MAC адрес не настроен, переходим к настройкам
-            AppLogStore.append("MAC address not set.", 0)
-            onMacMissing()
-        }
     }
 }

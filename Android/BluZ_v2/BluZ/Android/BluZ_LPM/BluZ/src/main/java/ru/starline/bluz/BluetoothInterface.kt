@@ -76,7 +76,7 @@ import kotlin.system.exitProcess
  * **Команды отправки** — [sendCommand]. Командные коды 0..12 описаны в DEVELOPER_GUIDE.md
  * раздел 5.3. Для команд с параметрами заполняется [sendBuffer] заранее.
  *
- * **Reconnect.** [GO.tmFull] (`intervalTimer`) каждые 10 секунд проверяет [connected];
+ * **Reconnect.** [reconnectTimer] ([ReconnectTimer]) каждые 10 секунд проверяет [connected];
  * если false → `destroyDevice() + initLeDevice()`.
  *
  * **Discovery-режим** (поиск всех приборов в эфире) — отдельный API [scanForDevices].
@@ -97,6 +97,17 @@ class BluetoothInterface(private val context: Context) {
     private val NOTIFICATION_INTERVAL_S: Int = 5
     private var writePending = false
     var connected: Boolean = false
+    /** MAC прибора (`XX:XX:XX:XX:XX:XX`); пусто или начинается с `X` — не задан. */
+    @Volatile
+    var macAddress: String = ""
+    /** Handshake принят и получен первый полный кадр прибора. */
+    @Volatile
+    var deviceReady: Boolean = false
+        private set
+    /** Bluetooth выключен: [ReconnectTimer] завершит процесс на ближайшем тике. */
+    @Volatile
+    var terminateRequested: Boolean = false
+    val reconnectTimer = ReconnectTimer(this)
     private val callbackHandler = Handler(Looper.getMainLooper())
     private val configWriteLock = Any()
     private var pendingConfigWrite: PendingConfigWrite? = null
@@ -163,7 +174,7 @@ class BluetoothInterface(private val context: Context) {
             AppLogStore.append("BLE disable.", 0)
             return MainScope().launch { onComplete() }
         }
-        GO.tmFull.stopTimer()
+        reconnectTimer.stopTimer()
         destroyDevice()
         connected = false
         AppLogStore.append("Start discovery scan ($durationMs ms).", 3)
@@ -185,7 +196,7 @@ class BluetoothInterface(private val context: Context) {
     // --- Connect ---
 
     /**
-     * Подключается к прибору по `GO.LEMAC` через GATT.
+     * Подключается к прибору по [macAddress] через GATT.
      *
      * **Шаги:**
      *  1. Валидация MAC (длина 17, не начинается с 'X')
@@ -199,7 +210,7 @@ class BluetoothInterface(private val context: Context) {
      */
     @SuppressLint("MissingPermission")
     fun initLeDevice() {
-        if (GO.LEMAC.length != 17 || GO.LEMAC[0] == 'X') {
+        if (macAddress.length != 17 || macAddress[0] == 'X') {
             MainScope().launch {
                 withContext(Dispatchers.Main) {
                     Toast.makeText(context, context.getString(R.string.bt_toast_mac_not_set), Toast.LENGTH_LONG).show()
@@ -216,15 +227,15 @@ class BluetoothInterface(private val context: Context) {
                     Toast.makeText(context, context.getString(R.string.bt_toast_disabled_terminated), Toast.LENGTH_LONG).show()
                 }
             }
-            GO.needTerminate = true
+            terminateRequested = true
             return
         }
         /* Старый GATT обязан быть закрыт: после close() его колбэки до нас не доходят */
         destroyDevice()
-        device = BTA.getRemoteDevice(GO.LEMAC.uppercase())
-        AppLogStore.append("MAC:${GO.LEMAC}, Status: ${BTA.state}", 1)
+        device = BTA.getRemoteDevice(macAddress.uppercase())
+        AppLogStore.append("MAC:${macAddress}, Status: ${BTA.state}", 1)
         if (device == null) {
-            Log.i("BluZ-BT", "Error: Device: ${GO.LEMAC} not connected.")
+            Log.i("BluZ-BT", "Error: Device: ${macAddress} not connected.")
             AppLogStore.append("Device not connect.", 0)
             return
         }
@@ -253,7 +264,7 @@ class BluetoothInterface(private val context: Context) {
     @Synchronized
     private fun resetHandshake() {
         hwState = HwInfoState.IDLE
-        GO.deviceReady = false
+        deviceReady = false
     }
 
     /**
@@ -270,7 +281,7 @@ class BluetoothInterface(private val context: Context) {
     }
 
     /**
-     * Вызывается тиком [MyTimerTask]: если ответа на hw info или первого кадра после команды 13
+     * Вызывается тиком [ReconnectTimer]: если ответа на hw info или первого кадра после команды 13
      * нет дольше [HW_INFO_TIMEOUT_MS] - отказ.
      */
     @Synchronized
@@ -288,7 +299,6 @@ class BluetoothInterface(private val context: Context) {
     @Synchronized
     private fun onHardwareInfo(major: UInt, minor: UInt) {
         if (hwState != HwInfoState.PENDING) return
-        GO.whVersInfo = major
         when {
             major > SUPPORTED_PROTOCOL_MAJOR ->
                 rejectDevice("Device protocol version $major.$minor is newer than the app supports. Please update the app.")
@@ -392,8 +402,6 @@ class BluetoothInterface(private val context: Context) {
             if (!charFlag) AppLogStore.append("Characteristics not found.", 0)
             if (!gatt.requestMtu(MAX_MTU)) {
                 AppLogStore.append("Error set MTU.", 0)
-            } else {
-                GO.initBT = true
             }
         }
 
@@ -652,7 +660,7 @@ class BluetoothInterface(private val context: Context) {
             )
 
             firstFrameSeen = true
-            GO.deviceReady = true
+            deviceReady = true
             processDeviceFrame(frame)
         }
 
@@ -716,7 +724,7 @@ class BluetoothInterface(private val context: Context) {
      * очистка очереди записи. Эмитит `BleStatus.Disconnected`.
      *
      * Вызывается из `STATE_DISCONNECTED` коллбэка (там `disconnect()` уже ничего не делает),
-     * из [intervalTimer] перед реконнектом, из [initLeDevice] и из [SettingsFragment.pingDevice]
+     * из [ReconnectTimer] перед реконнектом, из [initLeDevice] и из [SettingsFragment.pingDevice]
      * при смене целевого MAC.
      */
     @SuppressLint("MissingPermission")
