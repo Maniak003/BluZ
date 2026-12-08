@@ -39,7 +39,6 @@ import kotlin.math.sqrt
 import com.yandex.mapkit.map.Map
 import com.yandex.mapkit.map.PlacemarkMapObject
 import com.yandex.runtime.image.ImageProvider
-import kotlinx.coroutines.flow.MutableSharedFlow
 import ru.starline.bluz.data.AppDatabase
 import ru.starline.bluz.data.dao.DosimeterDao
 import ru.starline.bluz.data.entity.TrackDetail
@@ -53,8 +52,6 @@ import kotlin.math.round
  * никто не будет — слишком велик объём. Содержит:
  *  - Ссылки на [BluetoothInterface], БД-DAO, MapKit-карту
  *  - Все измерения с прибора ([cps], [tempMC], [battLevel], etc)
- *  - `prop*`-поля (то, что пользователь хочет — настройки в SharedPreferences `device.properties`)
- *  - `HW*`-поля (то, что прибор сейчас имеет — копируется из [DeviceFrame.hardwareConfig])
  *  - Ссылки на View (lateinit для долгоживущих в Activity, nullable для view внутри фрагментов)
  *  - Палитру [radClrs] для отрисовки треков на карте
  *  - Справочник изотопов через [loadIsotop]
@@ -66,15 +63,12 @@ import kotlin.math.round
  *    привязываются в `onViewCreated`, обнуляются в `onDestroyView`
  *  - View-ссылки для legacy-статистики и фрагментов
  *  - Числовые поля (`cps`, `tempMC`, etc) — обычные, не сбрасываются между фрагментами
- *  - `prop*` ↔ `HW*` синхронизируются через [copyHardwareConfigToAppSettings] (HW→prop) и
- *    [SettingsFragment] Save+Write (prop → прибор)
  *
  * Создан 27 июня 2024 автором приложения. Текущий объём ~1100 строк.
  *
  * @see [formatClock] — утилита форматирования длительности с днями
  */
 class globalObj {
-    val deviceConfigUpdates = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     public val propCfgADDRESS: String = "Address"
     public val propCfgBLEDeviceName: String = "BluZ"
     public val propCfgLevel1: String = "Level1"
@@ -330,7 +324,6 @@ class globalObj {
     lateinit var sampleTimeEdit: EditText
     lateinit var textAppLogLevel: EditText
     lateinit var textXZoom: EditText
-    var aqureValue: Int = 100
     public lateinit var cbFullScrn: CheckBox            // Управление полноэкранным режимом
     public var fullScrn: Boolean = false                // Флаг для полноэкранного режима
     /*
@@ -339,7 +332,6 @@ class globalObj {
     public var ColorEraseCursor: Int = 0
     public var ColorActiveCursor: Int = 0
 
-    public var spectrResolution: Int = 0            // Разрешение спектра из настроек
     public var needCalibrate: Boolean = false       // Флаг для инициализации закладки настроек под текущее разрешение прибора
     public var cps: Float = 0.0f                    // Среднее cps
     // TODO: выяснить назначение накопительного среднего CPS и счётчика интервалов.
@@ -350,29 +342,6 @@ class globalObj {
     public var pulsePerSec: UInt = 0u               // CPS за короткий интервал.
     public var realResolution: Int = 30             // Разрешение на линии 662 кЭв в каналах
 
-    /* Параметры для хранения в приборе */
-    public var propSoundKvant: Int = 0              // Озвучка прихода частицы
-    public var propLedKvant: Int = 0                // Подсветка прихода частицы
-    public var propLevel1: Int = 0                  // Значение первого уровня
-    public var propLevel2: Int = 0                  // Значение второго уровня
-    public var propLevel3: Int = 0                  // Значение третьего уровня
-    public var propSoundLevel1: Boolean = true      // Разрешение звука первого уровня
-    public var propSoundLevel2: Boolean = true      // Разрешение звука второго уровня
-    public var propSoundLevel3: Boolean = true      // Разрешение звука третьего уровня
-    public var propVibroLevel1: Boolean = true      // Разрешение вибро первого уровня
-    public var propVibroLevel2: Boolean = true      // Разрешение вибро второго уровня
-    public var propVibroLevel3: Boolean = true      // Разрешение вибро третьего уровня
-    public var propAutoStartSpectrometr: Boolean = false
-    public var propCPS2UR: Float = 0.0f             // Коэффициент пересчета CPS в uRh
-    public var propCoef4096A: Float = 0.0f
-    public var propCoef4096B: Float = 0.0f
-    public var propCoef4096C: Float = 0.0f
-    public var propCoef4096D: Float = 0.0f
-    public var propCoef4096E: Float = 0.0f
-    public var propComparator: UShort = 0u          // Уровень компаратора
-    public var propHVoltage: UShort = 0u            // Уровень высокого напряжения
-    public var propHVTempCoef: Int = 0             // Температурная коррекция высокого напряжения, 0.001 кода DAC на °C
-    public var sampleTime: Int = 0
 
     public lateinit var btnSaveBQ: ImageButton
     /*
@@ -450,45 +419,12 @@ class globalObj {
     */
 
 
-    public var HWpropSoundKvant: Boolean = false      // Озвучка прихода частицы
-    public var HWpropClick10: Boolean = false         // Деление на 10 при озвучке события
-    public var HWpropLedKvant: Boolean = true         // Подсветка прихода частицы
-    public var HWpropLed10: Boolean = false           // Деление на 10 при работе светодиода
-    public var HWpropLevel1: Int = 0
-    public var HWpropLevel2: Int = 0
-    public var HWpropLevel3: Int = 0
-    public var HWpropSoundLevel1: Boolean = true
-    public var HWpropSoundLevel2: Boolean = true
-    public var HWpropSoundLevel3: Boolean = true
-    public var HWpropVibroLevel1: Boolean = true
-    public var HWpropVibroLevel2: Boolean = true
-    public var HWpropVibroLevel3: Boolean = true
-
-    public var HWpropCPS2UR: Float = 0.0f
-
-    public var HWpropHVoltage: UShort = 0u
-    public var HWpropHVTempCoef: Int = 0
-
-    public var HWpropComparator: UShort = 0u
-
-    public var HWspectrResolution: Int = 0
-
-    public var HWpropAutoStartSpectrometr: Boolean = false
-
-    public var HWCoef4096A: Float = 0.0f
-    public var HWCoef4096B: Float = 0.0f
-    public var HWCoef4096C: Float = 0.0f
-    public var HWCoef4096D: Float = 0.0f
-    public var HWCoef4096E: Float = 0.0f
-    public var HWAqureValue: UShort = 0u
-    public var HWSampleTime: UByte = 0u
-
     /**
      * Рендерит все dose-readouts (Spectrum hero, Dose hero, legacy `txtStat3`, status pill
      * NORMAL/L1/L2/L3/OVERLOAD) из кэшированного состояния в [globalObj].
      *
      * **Не зависит от пришедшего фрейма** — берёт значения из `GO.pulsePerSec`, `GO.cps`,
-     * `GO.overloadFlag`, `GO.unitsMess`, `GO.propCPS2UR`, `GO.propLevel1/2/3`. Поэтому
+     * `GO.overloadFlag`, `GO.unitsMess`, `activeConfig`. Поэтому
      * безопасно вызывать в любой момент (например, после клика на dose-readout —
      * мгновенная перерисовка без ожидания следующего BLE-фрейма).
      *
@@ -687,138 +623,6 @@ class globalObj {
         isotopList[idxIst++] = IsotopsCls(2614, "Th-232, Pb-212, Ac-228, Tl-208", 0) // 46
     }
 
-    /*
-    *   Чтение параметров прибора в закладку Setup
-    */
-    /**
-    * Копирует текущий аппаратный конфиг из `HW*` в настройки приложения `prop*`.
-     *
-    * `HW*`-поля копируются из [HardwareConfig] каждого принятого фрейма.
-     */
-    fun copyHardwareConfigToAppSettings() {
-        if (GO.HWpropLedKvant) {
-            if (HWpropLed10) {
-               GO.propLedKvant = 2
-            } else {
-               GO.propLedKvant = 1
-            }
-        } else {
-            GO.propLedKvant = 0
-        }
-        //Log.d("BluZ-BT","LedKvant: ${GO.HWpropLedKvant}")
-        if (GO.HWpropSoundKvant) {
-            if (GO.HWpropClick10) {
-                GO.propSoundKvant = 2
-            } else {
-                GO.propSoundKvant = 1
-            }
-        } else {
-            GO.propSoundKvant = 0
-        }
-        GO.propCoef4096A = GO.HWCoef4096A
-        GO.propCoef4096B = GO.HWCoef4096B
-        GO.propCoef4096C = GO.HWCoef4096C
-        GO.propCoef4096D = GO.HWCoef4096D
-        GO.propCoef4096E = GO.HWCoef4096E
-
-        GO.propLevel1 = GO.HWpropLevel1
-        GO.propLevel2 = GO.HWpropLevel2
-        GO.propLevel3 = GO.HWpropLevel3
-
-        GO.propSoundLevel1 = GO.HWpropSoundLevel1
-        GO.propSoundLevel2 = GO.HWpropSoundLevel2
-        GO.propSoundLevel3 = GO.HWpropSoundLevel3
-
-        GO.propVibroLevel1 = GO.HWpropVibroLevel1
-        GO.propVibroLevel2 = GO.HWpropVibroLevel2
-        GO.propVibroLevel3 = GO.HWpropVibroLevel3
-
-        GO.propCPS2UR = GO.HWpropCPS2UR
-        GO.propHVoltage = GO.HWpropHVoltage
-        GO.propHVTempCoef = GO.HWpropHVTempCoef
-        GO.propComparator = GO.HWpropComparator
-        GO.propAutoStartSpectrometr = GO.HWpropAutoStartSpectrometr
-        GO.aqureValue = GO.HWAqureValue.toInt()
-        /* Время выборки АЦП */
-        if (GO.HWSampleTime > 7u) {
-            GO.sampleTime = 0
-        } else {
-            GO.sampleTime = GO.HWSampleTime.toInt()
-        }
-        /* Текущее разрешение спектрометра */
-        GO.spectrResolution = GO.HWspectrResolution
-    }
-
-    /** Updates the cached hardware configuration and spectrum-resolution metadata only. */
-    fun updateHardwareConfigSnapshot(config: HardwareConfig, frameType: Int) {
-        HWpropLedKvant = config.ledKvant
-        HWpropSoundKvant = config.soundKvant
-        HWpropSoundLevel1 = config.soundLevel1
-        HWpropSoundLevel2 = config.soundLevel2
-        HWpropSoundLevel3 = config.soundLevel3
-        HWpropVibroLevel1 = config.vibroLevel1
-        HWpropVibroLevel2 = config.vibroLevel2
-        HWpropVibroLevel3 = config.vibroLevel3
-        HWpropAutoStartSpectrometr = config.autoStartSpectrometer
-        HWpropClick10 = config.click10
-        HWpropLed10 = config.led10
-        HWpropLevel1 = config.level1
-        HWpropLevel2 = config.level2
-        HWpropLevel3 = config.level3
-        HWpropCPS2UR = config.cps2ur
-        HWpropHVoltage = config.hVoltage
-        HWpropComparator = config.comparator
-        HWpropHVTempCoef = config.hvTempCoef
-        HWCoef4096A = config.coef4096A
-        HWCoef4096B = config.coef4096B
-        HWCoef4096C = config.coef4096C
-        HWCoef4096D = config.coef4096D
-        HWCoef4096E = config.coef4096E
-        HWAqureValue = config.acquireValue
-        HWSampleTime = config.sampleTime
-
-        when (frameType) {
-            1 -> { drawSPECTER.ResolutionSpectr = 1024; HWspectrResolution = 0 }
-            2 -> { drawSPECTER.ResolutionSpectr = 2048; HWspectrResolution = 1 }
-            3 -> { drawSPECTER.ResolutionSpectr = 4096; HWspectrResolution = 2 }
-            4 -> { drawHISTORY.ResolutionHistory = 1024; HWspectrResolution = 0 }
-            5 -> { drawHISTORY.ResolutionHistory = 2048; HWspectrResolution = 1 }
-            6 -> { drawHISTORY.ResolutionHistory = 4096; HWspectrResolution = 2 }
-        }
-    }
-    /**
-     * Сохраняет только настройки прибора из `GO.prop*` в `device.properties`.
-     * Вызывается после чтения конфигурации прибора и при записи всех настроек.
-     */
-    fun saveHardwareConfigToPreferences() {
-        GO.PP.prop.edit()
-            .putInt(propCfgResolution, GO.spectrResolution) // Разрешение спектра
-            .putInt(propCfgComparator, GO.propComparator.toInt()) // Порог компаратора
-            .putInt(propCfgHV, GO.propHVoltage.toInt()) // Высокое напряжение
-            .putInt(propCfgHVTempCoef, GO.propHVTempCoef) // Температурная коррекция ВВ
-            .putFloat(propCfgCoef4096A, GO.propCoef4096A) // Коэффициент калибровки A
-            .putFloat(propCfgCoef4096B, GO.propCoef4096B) // Коэффициент калибровки B
-            .putFloat(propCfgCoef4096C, GO.propCoef4096C) // Коэффициент калибровки C
-            .putFloat(propCfgCoef4096D, GO.propCoef4096D) // Коэффициент калибровки D
-            .putFloat(propCfgCoef4096E, GO.propCoef4096E) // Коэффициент калибровки E
-            .putFloat(propCfgCPS2UR, GO.propCPS2UR) // Пересчёт CPS в мощность дозы
-            .putBoolean(propCfgVibroLevel1, GO.propVibroLevel1) // Вибрация порога 1
-            .putBoolean(propCfgVibroLevel2, GO.propVibroLevel2) // Вибрация порога 2
-            .putBoolean(propCfgVibroLevel3, GO.propVibroLevel3) // Вибрация порога 3
-            .putBoolean(propCfgSoundLevel1, GO.propSoundLevel1) // Звук порога 1
-            .putBoolean(propCfgSoundLevel2, GO.propSoundLevel2) // Звук порога 2
-            .putBoolean(propCfgSoundLevel3, GO.propSoundLevel3) // Звук порога 3
-            .putInt(propCfgLevel1, GO.propLevel1) // Уровень порога 1
-            .putInt(propCfgLevel2, GO.propLevel2) // Уровень порога 2
-            .putInt(propCfgLevel3, GO.propLevel3) // Уровень порога 3
-            .putBoolean(propCfgStartSpectrometr, GO.propAutoStartSpectrometr) // Автозапуск спектрометра
-            .putInt(propCfgLedKvant, GO.propLedKvant) // Режим LED-индикации импульсов
-            .putInt(propCfgSoundKvant, GO.propSoundKvant) // Режим звуковой индикации импульсов
-            .putInt(propAquracy, GO.aqureValue) // Точность дозиметра
-            .putInt(propSampleTime, GO.sampleTime) // Время выборки АЦП
-            .apply()
-    }
-
     fun initializeBluetoothInterface() {
         if (!::BTT.isInitialized) {
             BTT = BluetoothInterface()
@@ -829,50 +633,18 @@ class globalObj {
     *   Чтение всех параметров из конфигурационного файла
     */
     /**
-     * Загружает все `prop*`-поля из SharedPreferences `device.properties` в память.
+     * Загружает прикладные настройки (MAC, формат сохранения, единицы и т.д.) из `device.properties`.
      *
-     * Вызывается в [MainActivity.onCreate] при старте приложения. После этого `prop*`
-     * отражают сохранённое состояние; до получения первого фрейма от прибора `HW*` пустые.
+     * Вызывается в [MainActivity.onCreate] при старте приложения.
      */
     fun readConfigParameters() {
         GO.LEMAC = GO.PP.getPropStr(propCfgADDRESS)
-        /*
-        *       Параметры прибора
-        */
-        GO.propSoundKvant = GO.PP.getPropInt(propCfgSoundKvant)
-        GO.propLedKvant = GO.PP.getPropInt(propCfgLedKvant)
-        GO.propAutoStartSpectrometr = GO.PP.getPropBoolean(propCfgStartSpectrometr)
-        GO.propSoundLevel1 = GO.PP.getPropBoolean(propCfgSoundLevel1)
-        GO.propSoundLevel2 = GO.PP.getPropBoolean(propCfgSoundLevel2)
-        GO.propSoundLevel3 = GO.PP.getPropBoolean(propCfgSoundLevel3)
-        GO.propVibroLevel1 = GO.PP.getPropBoolean(propCfgVibroLevel1)
-        GO.propVibroLevel2 = GO.PP.getPropBoolean(propCfgVibroLevel2)
-        GO.propVibroLevel3 = GO.PP.getPropBoolean(propCfgVibroLevel3)
-        GO.propLevel1 = GO.PP.getPropInt(propCfgLevel1)
-        GO.propLevel2 = GO.PP.getPropInt(propCfgLevel2)
-        GO.propLevel3 = GO.PP.getPropInt(propCfgLevel3)
-        GO.propCoef4096A = GO.PP.getPropFloat(propCfgCoef4096A)
-        GO.propCoef4096B = GO.PP.getPropFloat(propCfgCoef4096B)
-        GO.propCoef4096C = GO.PP.getPropFloat(propCfgCoef4096C)
-        GO.propCoef4096D = GO.PP.getPropFloat(propCfgCoef4096D)
-        GO.propCoef4096E = GO.PP.getPropFloat(propCfgCoef4096E)
-        GO.propCPS2UR = GO.PP.getPropFloat(propCfgCPS2UR)
-        GO.propHVoltage = GO.PP.getPropInt(propCfgHV).toUShort()
-        GO.propHVTempCoef = GO.PP.getPropInt(propCfgHVTempCoef)
-        GO.propComparator = GO.PP.getPropInt(propCfgComparator).toUShort()
-        GO.spectrResolution = GO.PP.getPropInt(propCfgResolution)
-
         /*
         *   Формат для сохранения спектра
         *   0 - BqMon
         *   1 - CSV
         */
         GO.saveSpecterType = GO.PP.getPropInt(propCfgSaveSpecterType)
-        GO.aqureValue = GO.PP.getPropInt(propAquracy)
-        GO.sampleTime = GO.PP.getPropInt(propSampleTime)
-        if (GO.sampleTime < 0 || GO.sampleTime > 7) {
-            GO.sampleTime = 0
-        }
         GO.fullScrn = GO.PP.getPropBoolean(propFullScrn)
         GO.saveTrackType = GO.PP.getPropInt(propSaveTrackType)
         GO.unitsMess = GO.PP.getPropInt(propUnits)
@@ -895,7 +667,7 @@ class globalObj {
         AppLogStore.append("Start BLE timer.", 4)
         GO.oneShotBLETimer = true
         GO.needTerminate = false
-        Log.d("BluZ-BT", "mac addr: " + GO.LEMAC + " Resolution: " + GO.spectrResolution.toString())
+        Log.d("BluZ-BT", "mac addr: " + GO.LEMAC)
 
         if (GO.LEMAC.length == 17 &&  GO.LEMAC[0] != 'X') { // MAC адрес настроен, продолжаем работу.
             Log.d("BluZ-BT", "Start timer")

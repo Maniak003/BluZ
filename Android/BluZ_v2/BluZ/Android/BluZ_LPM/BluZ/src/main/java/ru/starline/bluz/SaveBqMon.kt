@@ -44,7 +44,7 @@ class SaveBqMon {
     */
     /**
      * Диспетчер сохранения спектра: выбирает формат (XML или CSV) по [globalObj.saveSpecterType]
-     * и разрешение по [globalObj.HWspectrResolution] → вызывает [saveHistogramXML] или
+     * и разрешение по снапшоту спектра → вызывает [saveHistogramXML] или
      * [saveHistogramSPE] с соответствующим количеством каналов.
      */
     fun saveSpecter(context: Context, state: AppUiState) {
@@ -52,7 +52,7 @@ class SaveBqMon {
         val channels = snapshot?.channels ?: 1024
         val counts = snapshot?.counts?.toDoubleArray() ?: DoubleArray(channels)
         if (GO.saveSpecterType == 0) {
-            saveHistogramXML(context, counts, channels, state.measurements)
+            saveHistogramXML(context, counts, channels, state.measurements, state.hardwareConfig.activeConfig?.values?.energyCalibration() ?: EnergyCalibration())
         } else {
             saveHistogramSPE(context, counts, channels)
         }
@@ -133,7 +133,7 @@ class SaveBqMon {
      *
      * Имя файла: `yyyyMMdd_HHmmss.xml` в `/Documents/BluZ/`.
      */
-    fun saveHistogramXML(context: Context, spectrData: DoubleArray, curResolition: Int, measurements: MeasurementState) {
+    fun saveHistogramXML(context: Context, spectrData: DoubleArray, curResolition: Int, measurements: MeasurementState, calibration: EnergyCalibration) {
         var dataStr: String
         val calendar = Calendar.getInstance()
         val now = calendar.time
@@ -208,18 +208,18 @@ class SaveBqMon {
             val kRes = 4096.0 / curResolition
             var polynomialOrder = 2
             val resolutionStr =
-                "<Coefficient>${GO.propCoef4096E * kRes}</Coefficient>\n" +
-                "<Coefficient>${GO.propCoef4096D * kRes}</Coefficient>\n" +
-                "<Coefficient>${GO.propCoef4096C * kRes}</Coefficient>\n" +
-                if (GO.propCoef4096B != 0f) {
+                "<Coefficient>${calibration.e * kRes}</Coefficient>\n" +
+                "<Coefficient>${calibration.d * kRes}</Coefficient>\n" +
+                "<Coefficient>${calibration.c * kRes}</Coefficient>\n" +
+                if (calibration.b != 0f) {
                     polynomialOrder++
-                    "<Coefficient>${GO.propCoef4096B * kRes}</Coefficient>\n"
+                    "<Coefficient>${calibration.b * kRes}</Coefficient>\n"
                 } else {
                     ""
                 } +
-                if (GO.propCoef4096A != 0f) {
+                if (calibration.a != 0f) {
                     polynomialOrder++
-                    "<Coefficient>${GO.propCoef4096A * kRes}</Coefficient>"
+                    "<Coefficient>${calibration.a * kRes}</Coefficient>"
                 } else {
                     ""
                 }
