@@ -35,7 +35,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             appSettings = initialAppSettings,
             hardwareConfig = HardwareConfigState(
                 activeConfig = ActiveHardwareConfig(persistedHardwareConfig),
-                draft = persistedHardwareConfig,
             ),
             dose = DoseRateCalculator.calculate(
                 MeasurementState(),
@@ -427,9 +426,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         spectrumCalibration.fitCalibration(spectrumCalibration.getCalibrationPoints(), degree)
 
     fun spectrumEnergyAt(channel: Int, resolution: SpectrumResolution): Float? {
-        val config = _state.value.hardwareConfig.draft
-            ?: _state.value.hardwareConfig.activeConfig?.values
-            ?: return null
+        val config = _state.value.hardwareConfig.activeConfig?.values ?: return null
         return config.energyCalibration().channelToEnergy(channel, resolution.channels)
     }
 
@@ -438,12 +435,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             ?: appPreferences.loadActiveHardwareConfig()
 
 
-    fun updateHardwareConfigDraft(config: HardwareConfigValues, persist: Boolean = false) {
-        if (persist) appPreferences.saveActiveHardwareConfig(config)
-        _state.update { current ->
-            current.copy(hardwareConfig = current.hardwareConfig.copy(draft = config))
-        }
+    private var pendingPolynomial: HardwareConfigValues? = null
+
+    /** Передаёт коэффициенты калибровки спектра в экран настроек; они попадут в поля при его открытии. */
+    fun offerCalibrationPolynomial(config: HardwareConfigValues) {
+        pendingPolynomial = config
     }
+
+    /** Отдаёт переданные коэффициенты один раз. */
+    fun takeCalibrationPolynomial(): HardwareConfigValues? =
+        pendingPolynomial.also { pendingPolynomial = null }
 
     /** Запускает запись; итог (`true` - подтверждена, `false` - отказ или таймаут) приходит в [configWriteResults]. */
     fun writeHardwareConfig(config: HardwareConfigValues): Boolean {
@@ -650,11 +651,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             ActiveHardwareConfig(configValues)
                         } else {
                             current.hardwareConfig.activeConfig
-                        },
-                        draft = if (updatesActiveConfig) {
-                            configValues
-                        } else {
-                            current.hardwareConfig.draft
                         },
                     )
                     val measurements = current.measurements.copy(

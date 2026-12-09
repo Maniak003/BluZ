@@ -153,7 +153,7 @@ class SettingsFragment : Fragment() {
     override fun onResume() {
         super.onResume()
 
-        val config = appViewModel.state.value.hardwareConfig.draft ?: return
+        val config = appViewModel.takeCalibrationPolynomial() ?: return
         val df = DecimalFormat("###0.##################", DecimalFormatSymbols(Locale.US))
         view?.findViewById<EditText>(R.id.editPolA)?.setText(df.format(config.calCoefficientA))
         view?.findViewById<EditText>(R.id.editPolB)?.setText(df.format(config.calCoefficientB))
@@ -536,11 +536,14 @@ class SettingsFragment : Fragment() {
         )
 
         viewLifecycleOwner.lifecycleScope.launch {
-            var lastConfigFrameAt: Long? = null
+            var shown: ActiveHardwareConfig? = null
             appViewModel.state.collect { state ->
-                val frameAt = state.hardwareConfig.latestObserved?.receivedAtElapsedRealtimeMs
-                if (frameAt != null && frameAt != lastConfigFrameAt) {
-                    lastConfigFrameAt = frameAt
+                updateHvActual() // температура/готовность меняются независимо от перезагрузки полей
+                // Поля берутся из activeConfig при открытии и при его смене (подключение, подтверждённая запись),
+                // а не на каждом кадре (раз в 5 с) — иначе ввод пользователя затирается.
+                val active = state.hardwareConfig.activeConfig
+                if (active != null && active != shown) {
+                    shown = active
                     reloadDeviceConfigParameters()
                 }
             }
@@ -549,7 +552,7 @@ class SettingsFragment : Fragment() {
         settingsViews.btnWriteToDevice.setOnClickListener {
             if (!appViewModel.state.value.connection.deviceReady) return@setOnClickListener
             val currentState = appViewModel.state.value
-            val previousConfig = currentState.hardwareConfig.draft ?: HardwareConfigValues()
+            val previousConfig = currentState.hardwareConfig.activeConfig?.values ?: HardwareConfigValues()
             val isSievert = currentState.appSettings.doseUnitMode == DoseUnitMode.MICRO_SIEVERT
             val config = previousConfig.copy(
                 soundFeedbackEnabled = !settingsViews.rbClickNone.isChecked,
@@ -594,7 +597,6 @@ class SettingsFragment : Fragment() {
                 sampleTime = (settingsViews.sampleTimeEdit.text.toString().trim().toIntOrNull() ?: previousConfig.sampleTime)
                     .coerceIn(0, 7),
             )
-            appViewModel.updateHardwareConfigDraft(config, persist = true)
             val controls = deviceSettingViews + listOf(settingsViews.btnWriteToDevice) + deviceActionButtons
             setControlsEnabled(controls, enabled = false)
             viewLifecycleOwner.lifecycleScope.launch {
@@ -1489,9 +1491,7 @@ class SettingsFragment : Fragment() {
     }
 
     private fun reloadDeviceConfigParameters() {
-        val config = appViewModel.state.value.hardwareConfig.activeConfig?.values
-            ?: appViewModel.state.value.hardwareConfig.draft
-            ?: return
+        val config = appViewModel.state.value.hardwareConfig.activeConfig?.values ?: return
         val isSievert = appViewModel.state.value.appSettings.doseUnitMode == DoseUnitMode.MICRO_SIEVERT
         when {
             !config.soundFeedbackEnabled -> settingsViews.rbClickNone.isChecked = true

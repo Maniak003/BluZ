@@ -115,9 +115,7 @@ class BluZMapFragment : Fragment() {
     }
 
     private fun currentCpsToDoseCoefficient(): Float =
-        appViewModel.state.value.hardwareConfig.draft?.cpsToMicroRoentgenPerHour
-            ?: appViewModel.state.value.hardwareConfig.activeConfig?.values?.cpsToMicroRoentgenPerHour
-            ?: 0f
+        appViewModel.state.value.hardwareConfig.activeConfig?.values?.cpsToMicroRoentgenPerHour ?: 0f
 
     private var mapInputListener: InputListener? = null
     private var allTrackPoints: List<TrackPoint> = emptyList()
@@ -891,7 +889,7 @@ class BluZMapFragment : Fragment() {
 
     private fun addLiveTrackPoint(point: TrackPoint, state: AppUiState) {
         if (point.latitude == 0.0 || point.longitude == 0.0) return
-        val config = state.hardwareConfig.draft ?: state.hardwareConfig.activeConfig?.values
+        val config = state.hardwareConfig.activeConfig?.values
         val dose = DoseRateCalculator.cpsToMicroRoentgenPerHour(
             point.cps,
             config?.cpsToMicroRoentgenPerHour ?: currentCpsToDoseCoefficient(),

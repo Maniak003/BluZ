@@ -215,7 +215,6 @@ enum class HardwareConfigWritePhase {
 data class HardwareConfigState(
     val activeConfig: ActiveHardwareConfig? = null,
     val latestObserved: ObservedHardwareConfig? = null,
-    val draft: HardwareConfigValues? = null,
     val writePhase: HardwareConfigWritePhase = HardwareConfigWritePhase.IDLE,
     val writeError: String? = null,
 )

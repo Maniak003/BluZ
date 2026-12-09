@@ -232,8 +232,7 @@ class SpectrumFragment : Fragment() {
                 val points = appViewModel.spectrumCalibrationPoints()
                 val result = appViewModel.fitSpectrumCalibration(calState - 1)
                 if (result.isValid) {
-                    val currentConfig = appViewModel.state.value.hardwareConfig.draft
-                        ?: appViewModel.state.value.hardwareConfig.activeConfig?.values
+                    val currentConfig = appViewModel.state.value.hardwareConfig.activeConfig?.values
                         ?: HardwareConfigValues()
                     val coefficients = when (calState) {
                         3 -> {
@@ -262,9 +261,10 @@ class SpectrumFragment : Fragment() {
                             calCoefficientE = result.coefficients[0].toFloat(),
                         )
                     }
-                    appViewModel.updateHardwareConfigDraft(coefficients)
+                    appViewModel.offerCalibrationPolynomial(coefficients)
                     for ((channel, expectedEnergy) in points) {
-                        val calculatedEnergy = appViewModel.spectrumEnergyAt(channel.toInt(), coefficients.resolution) ?: continue
+                        val calculatedEnergy = coefficients.energyCalibration()
+                            .channelToEnergy(channel.toInt(), coefficients.resolution.channels)
                         val error = abs(calculatedEnergy - expectedEnergy.toFloat())
                         Log.d("BluZ-BT", "Канал ${channel.toInt()}: ожидаемо=${expectedEnergy}%.1f, получено=${calculatedEnergy}%.1f, ошибка=${error}%.3f кэВ")
                     }
@@ -513,7 +513,6 @@ class SpectrumFragment : Fragment() {
         }
         val config = state.hardwareConfig.activeConfig?.values
             ?: state.hardwareConfig.latestObserved?.values
-            ?: state.hardwareConfig.draft
         val calibrated = config != null &&
             (config.calCoefficientA != 0f || config.calCoefficientB != 0f || config.calCoefficientC != 0f)
         val maximumEnergy = if (calibrated) {

@@ -726,8 +726,7 @@ public class MainActivity : FragmentActivity() {
                                 putLong("current_track_id", recordingTrackId)
                                 putFloat(
                                     "cps_2_doze",
-                                    appViewModel.state.value.hardwareConfig.draft?.cpsToMicroRoentgenPerHour
-                                        ?: appViewModel.state.value.hardwareConfig.activeConfig?.values?.cpsToMicroRoentgenPerHour
+                                    appViewModel.state.value.hardwareConfig.activeConfig?.values?.cpsToMicroRoentgenPerHour
                                         ?: 0f
                                 )
                             }
