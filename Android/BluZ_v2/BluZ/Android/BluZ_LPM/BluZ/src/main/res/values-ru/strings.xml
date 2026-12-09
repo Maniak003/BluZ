@@ -276,9 +276,9 @@
     <string name="textSaveSetup">Экспорт</string>
     <string name="textRestoreSetup">Импорт</string>
     <string name="textFind">Найти</string>
-    <string name="textClearLog">Очистить лог прибора</string>
-    <string name="log_btn_clear_app">Очистить лог приложения</string>
-    <string name="log_btn_save_app">Сохранить лог в файл</string>
+    <string name="textClearLog">Очистить прибор</string>
+    <string name="log_btn_clear_app">Очистить прил.</string>
+    <string name="log_btn_save_app">Сохранить</string>
     <string name="stopRec">Стоп</string>
     <string name="startRec">Запись</string>
     <string name="resetLogs">Журнал очищен</string>

@@ -5,9 +5,9 @@
     <string name="textScan">Scan</string>
     <string name="textSaveBQ">BqMon</string>
     <string name="textLoadSpectr">Load</string>
-    <string name="textClearLog">Clear device log</string>
-    <string name="log_btn_clear_app">Clear app log</string>
-    <string name="log_btn_save_app">Save log to file</string>
+    <string name="textClearLog">Clear device</string>
+    <string name="log_btn_clear_app">Clear app</string>
+    <string name="log_btn_save_app">Save</string>
     <string name="saveComplete">Save complete</string>
     <string name="historyRequest">Request history</string>
     <string name="resetDosimeter">Reset complete</string>

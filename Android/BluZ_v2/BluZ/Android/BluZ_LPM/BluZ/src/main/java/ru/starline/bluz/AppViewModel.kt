@@ -60,6 +60,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         AppLogStore.levelThreshold = initialAppSettings.applicationLogLevel
+        AppLogStore.append(
+            "App started: BluZ ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), " +
+                "Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}), " +
+                "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+            1
+        )
     }
 
     fun observeDetectorDao(dao: DosimeterDao) {
