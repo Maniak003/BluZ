@@ -5,7 +5,9 @@
     <string name="textScan">Scan</string>
     <string name="textSaveBQ">BqMon</string>
     <string name="textLoadSpectr">Load</string>
-    <string name="textClearLog">Clear</string>
+    <string name="textClearLog">Clear device log</string>
+    <string name="log_btn_clear_app">Clear app log</string>
+    <string name="log_btn_save_app">Save log to file</string>
     <string name="saveComplete">Save complete</string>
     <string name="historyRequest">Request history</string>
     <string name="resetDosimeter">Reset complete</string>
@@ -211,7 +213,6 @@
     <string name="log_toast_dir_error">Directory create error</string>
     <string name="log_toast_saved">Log %1$s saved</string>
     <string name="log_toast_file_error">File create error</string>
-    <string name="log_toast_hw_request">Request HW info</string>
     <string name="action_clear">Clear</string>
     <string name="history_header">ALARM SPECTRUM</string>
     <string name="history_device_stats">DEVICE STATISTICS</string>

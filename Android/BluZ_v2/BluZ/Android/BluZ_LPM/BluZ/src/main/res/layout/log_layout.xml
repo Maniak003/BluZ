@@ -9,8 +9,7 @@
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:gravity="right"
-        android:orientation="horizontal"
+        android:orientation="vertical"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -19,8 +18,8 @@
         <!-- Log text columns -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_weight="2"
+            android:layout_height="0dp"
+            android:layout_weight="1"
             android:orientation="horizontal">
 
             <ScrollView
@@ -68,19 +67,18 @@
 
         <!-- Action buttons -->
         <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:layout_weight="0"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:background="@color/bz_surface"
+            android:orientation="horizontal"
             android:paddingStart="4dp"
-            android:paddingEnd="4dp"
-            android:orientation="vertical">
+            android:paddingEnd="4dp">
 
             <Button
                 android:id="@+id/buttonClearLog"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_weight="1"
                 android:backgroundTint="@color/bz_surface_3"
                 android:text="@string/textClearLog"
                 android:textAllCaps="false"
@@ -89,34 +87,25 @@
 
             <Button
                 android:id="@+id/buttonClearAppLog"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_weight="1"
                 android:backgroundTint="@color/bz_surface_3"
-                android:text="AppClr"
+                android:text="@string/log_btn_clear_app"
                 android:textAllCaps="false"
                 android:textColor="@color/bz_danger"
                 android:textSize="12sp" />
 
             <Button
                 android:id="@+id/buttonSaveAppLog"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_weight="1"
                 android:backgroundTint="@color/bz_surface_3"
-                android:text="@string/action_save"
+                android:text="@string/log_btn_save_app"
                 android:textAllCaps="false"
                 android:textColor="@color/bz_accent"
                 android:textSize="12sp" />
-
-            <Button
-                android:id="@+id/btnGetHWInfo"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:backgroundTint="@color/bz_surface_3"
-                android:text="hwinf"
-                android:textColor="@color/bz_accent" />
         </LinearLayout>
     </LinearLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

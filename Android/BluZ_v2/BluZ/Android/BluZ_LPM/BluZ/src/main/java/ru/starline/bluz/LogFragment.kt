@@ -96,14 +96,6 @@ class LogFragment : Fragment() {
             AppLogStore.clear()
         }
 
-        /* Запрос аппаратного конфига */
-        val btnGetHWInfo: Button = view.findViewById(R.id.btnGetHWInfo)
-        btnGetHWInfo.setOnClickListener {
-            if (appViewModel.sendDeviceCommand(10u)) {
-                Toast.makeText(requireContext(), getString(R.string.log_toast_hw_request), Toast.LENGTH_SHORT).show()
-            }
-        }
-
         val btnClearLog: Button = view.findViewById(R.id.buttonClearLog)
         btnClearLog.setOnClickListener {
             if (appViewModel.sendDeviceCommand(4u)) {
@@ -111,7 +103,7 @@ class LogFragment : Fragment() {
             }
         }
 
-        bindBleAvailability(appViewModel, listOf(btnGetHWInfo, btnClearLog))
+        bindBleAvailability(appViewModel, listOf(btnClearLog))
         val renderer = drawLogs()
         renderer.logView = view.findViewById(R.id.logScrolView)
         renderer.logsText = view.findViewById(R.id.logsText)

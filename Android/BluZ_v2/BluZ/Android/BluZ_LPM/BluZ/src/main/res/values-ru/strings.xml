@@ -180,7 +180,6 @@
     <string name="log_toast_dir_error">Ошибка создания каталога</string>
     <string name="log_toast_saved">Журнал %1$s сохранён</string>
     <string name="log_toast_file_error">Ошибка создания файла</string>
-    <string name="log_toast_hw_request">Запрос информации об устройстве</string>
     <string name="action_clear">Очистить</string>
     <string name="history_header">ТРЕВОЖНЫЙ СПЕКТР</string>
     <string name="history_device_stats">СТАТИСТИКА ПРИБОРА</string>
@@ -277,7 +276,9 @@
     <string name="textSaveSetup">Экспорт</string>
     <string name="textRestoreSetup">Импорт</string>
     <string name="textFind">Найти</string>
-    <string name="textClearLog">Очистить</string>
+    <string name="textClearLog">Очистить лог прибора</string>
+    <string name="log_btn_clear_app">Очистить лог приложения</string>
+    <string name="log_btn_save_app">Сохранить лог в файл</string>
     <string name="stopRec">Стоп</string>
     <string name="startRec">Запись</string>
     <string name="resetLogs">Журнал очищен</string>
