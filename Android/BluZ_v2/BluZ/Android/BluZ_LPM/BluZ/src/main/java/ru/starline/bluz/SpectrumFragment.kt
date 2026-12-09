@@ -164,41 +164,35 @@ class SpectrumFragment : Fragment() {
             }
         )
 
-        var lastDist = 0.0f
-        var resizeKf = 0.0f
-        var xPos = 0.0f
+        val pinch = PinchTracker()
 
         cursorRenderer.cursorView.setOnTouchListener { _, event ->
             when {
                 event.pointerCount == 2 -> {
-                    val x1 = event.getX(0)
-                    val x2 = event.getX(1)
-                    val dist = kotlin.math.hypot(x1 - x2, x2 - x1)
+                    val step = pinch.update(
+                        event.getX(0), event.getX(1),
+                        PinchTracker.MIN_DIST_DP * resources.displayMetrics.density,
+                    )
                     val viewState = appViewModel.state.value
-                    if (xPos > 0) {
+                    step.panDelta?.let { delta ->
                         val maxOffset = (spectrumRenderer.ResolutionSpectr * spectrumRenderer.xSize - spectrumRenderer.HSize)
                             .toFloat().coerceAtLeast(0f)
-                        val offset = (viewState.spectrumDisplay.horizontalOffset + (xPos - x1) * 0.5f)
+                        val offset = (viewState.spectrumDisplay.horizontalOffset + delta * 0.5f)
                             .coerceIn(0f, maxOffset)
                         appViewModel.updateSpectrumDisplay(viewState.spectrumDisplay.copy(horizontalOffset = offset))
                     }
-                    if (lastDist > 0) {
-                        resizeKf = kotlin.math.abs(dist / lastDist)
-                        val currentState = appViewModel.state.value
-                        val graph = currentState.appSettings.graph
-                        val zoom = (graph.spectrumZoom * resizeKf).coerceIn(1f, 5f)
+                    val currentState = appViewModel.state.value
+                    val graph = currentState.appSettings.graph
+                    step.zoom(graph.spectrumZoom)?.let { zoom ->
                         appViewModel.updateAppSettings(
                             currentState.appSettings.copy(graph = graph.copy(spectrumZoom = zoom)),
                             persist = event.action == MotionEvent.ACTION_POINTER_UP || event.action == MotionEvent.ACTION_UP,
                         )
                     }
-                    lastDist = dist
-                    xPos = x1
                     true
                 }
                 event.pointerCount == 1 -> {
-                    lastDist = 0.0f
-                    xPos = 0.0f
+                    pinch.reset()
                     val rawX = event.x
                     val rawY = event.y
                     if (event.action == MotionEvent.ACTION_DOWN ||

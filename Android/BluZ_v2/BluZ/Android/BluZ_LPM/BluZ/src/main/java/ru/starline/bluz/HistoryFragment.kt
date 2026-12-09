@@ -197,38 +197,32 @@ class HistoryFragment : Fragment() {
         }
 
 
-        var xPos = 0.0f
-        var lastDist = 0.0f
-        var resizeKf = 0.0f
+        val pinch = PinchTracker()
 
         cursorRenderer.cursorView.setOnTouchListener { _, event ->
             when {
                 event.pointerCount == 2 -> {
-                    val x1 = event.getX(0)
-                    val x2 = event.getX(1)
-                    val dist = kotlin.math.hypot(x1 - x2, x2 - x1)
-                    if (xPos > 0) {
+                    val step = pinch.update(
+                        event.getX(0), event.getX(1),
+                        PinchTracker.MIN_DIST_DP * resources.displayMetrics.density,
+                    )
+                    step.panDelta?.let { delta ->
                         val display = appViewModel.state.value.historyDisplay
                         val maxOffset = (renderer.ResolutionHistory * renderer.xSize - renderer.HSize)
                             .toFloat().coerceAtLeast(0f)
-                        val offset = (display.horizontalOffset + (xPos - x1) * 0.5f)
+                        val offset = (display.horizontalOffset + delta * 0.5f)
                             .coerceIn(0f, maxOffset)
                         appViewModel.updateHistoryDisplay(display.copy(horizontalOffset = offset))
                     }
-                    if (lastDist > 0) {
-                        resizeKf = kotlin.math.abs(dist / lastDist)
-                        val display = appViewModel.state.value.historyDisplay
-                        val zoom = (display.zoom * resizeKf).coerceIn(1f, 5f)
+                    val display = appViewModel.state.value.historyDisplay
+                    step.zoom(display.zoom)?.let { zoom ->
                         appViewModel.updateHistoryDisplay(display.copy(zoom = zoom))
                     }
-                    lastDist = dist
-                    xPos = x1
                     true
                 }
 
                 event.pointerCount == 1 -> {
-                    lastDist = 0.0f
-                    xPos = 0.0f
+                    pinch.reset()
                     val rawX = event.x
                     val rawY = event.y
                     if (event.action == MotionEvent.ACTION_DOWN ||
