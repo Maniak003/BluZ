@@ -614,8 +614,7 @@ class BleMonitoringService : Service() {
     private fun updateNotification(cps: Float, rssi: Int): Notification {
         val hasCoef = cps2doze > 0f
         val magnitudeLine = if (currentMagnitude > 0) "\nMagnitude: %.2f uT".format(currentMagnitude) else ""
-        val useSievert = getSharedPreferences("device.properties", Context.MODE_PRIVATE)
-            .getInt("UnitsMess", 0) == 1
+        val useSievert = AppPreferences(this).isSievert()
 
         val formattedCps: String = if (!hasFirstPacket) {
             // До первого пакета — прочерки, чтобы не показывать ложные нули.

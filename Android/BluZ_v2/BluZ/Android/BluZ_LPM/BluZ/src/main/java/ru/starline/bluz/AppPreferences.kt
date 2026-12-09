@@ -9,6 +9,8 @@ class AppPreferences(context: Context) {
         Context.MODE_PRIVATE,
     )
 
+    fun isSievert(): Boolean = preferences.getInt(KEY_UNITS, 0) == 1
+
     fun loadAppSettings(): AppSettings = AppSettings(
         selectedDeviceAddress = preferences.getString(KEY_ADDRESS, "").orEmpty(),
         doseUnitMode = if (preferences.getInt(KEY_UNITS, 0) == 1) {
