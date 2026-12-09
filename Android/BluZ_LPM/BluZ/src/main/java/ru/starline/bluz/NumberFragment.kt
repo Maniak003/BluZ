@@ -785,7 +785,13 @@ class NumberFragment : Fragment() {
                             /* Получим координаты касания */
                             val x1 = event.getX(0)                     // Первая точка касания
                             val x2 = event.getX(1)                     // Вторая точка касания
-                            val dist = kotlin.math.hypot(x1 - x2, x2 - x1)  // Получим текущую дистанцию
+                            // Реальная дистанция между пальцами (по X и Y), а не только |dx|
+                            val dist = kotlin.math.hypot(x1 - x2, event.getY(0) - event.getY(1))
+                            if (dist < 60f) {                                       // Пальцы сошлись/пересеклись - не масштабируем, иначе спектр "прыгает"
+                                lastDist = 0.0f
+                                xPos = x1
+                                return@setOnTouchListener true
+                            }
                             if (xPos > 0) {
                                 GO.xPosition += (xPos - x1) * 0.5f                  // Перемещение масштабированного спектра
                                 if (GO.xPosition < 0) {                             // Минимальная позиция не может быть отрицательной.
@@ -796,7 +802,8 @@ class NumberFragment : Fragment() {
                                 }
                             }
                             if (lastDist > 0) {                                     // Предыдущая дистанция должна быть актуальна
-                                resizeKf = kotlin.math.abs(dist / lastDist)     // Вычислим изменение относительно предыдущего масштаба
+                                // Вычислим изменение относительно предыдущего масштаба (степень 2 - ускоряет зум)
+                                resizeKf = (dist / lastDist).let { it * it }
                                 GO.xZoom = GO.xZoom * resizeKf
                                 if (GO.xZoom < 1) {                                 // Масштаб не меньше 1:1
                                     GO.xZoom = 1.0f
