@@ -230,32 +230,20 @@ object AutoCalibrator {
         }
 
         // Шаг 7. Финальное решение по уточнённым центроидам.
-        // Для тройки — квадратичный полином, для пары — линейный (через две точки, A=0).
+        // Линейная калибровка по крайним якорям: E = B·ch + C в каналах текущего разрешения.
+        val first = refined.first()
+        val last = refined.last()
+        val deltaCh = last.channel - first.channel
+        if (deltaCh <= 0f) return Result.UnreasonableFit(FitProblem(R.string.ac_fit_degenerate))
+        val chB = (last.expectedEnergyKev - first.expectedEnergyKev) / deltaCh
+        val chC = first.expectedEnergyKev - chB * first.channel
+
+        // В приборе полином по x = ch · (4096 / channels): E = d·x + e, d = B / k.
         val finalA = 0f
         val finalB = 0f
         val finalC = 0f
-        val finalD = 0f
-        val finalE = 0f
-        /*
-        val (finalA, finalB, finalC) = if (refined.size == 3) {
-            val mtrx = Mtrx()
-            mtrx.sysArray[0][0] = refined[0].channel.toDouble()
-            mtrx.sysArray[0][1] = refined[0].expectedEnergyKev.toDouble()
-            mtrx.sysArray[1][0] = refined[1].channel.toDouble()
-            mtrx.sysArray[1][1] = refined[1].expectedEnergyKev.toDouble()
-            mtrx.sysArray[2][0] = refined[2].channel.toDouble()
-            mtrx.sysArray[2][1] = refined[2].expectedEnergyKev.toDouble()
-            mtrx.sysEq()
-            if (!mtrx.solved) return Result.UnreasonableFit(FitProblem(R.string.ac_fit_degenerate))
-            Triple(mtrx.cA, mtrx.cB, mtrx.cC)
-        } else {
-            // Линейный fit по двум точкам: A = 0, B = ΔE/Δch, C = E1 - B·ch1
-            val ch1 = refined[0].channel.toDouble(); val e1 = refined[0].expectedEnergyKev.toDouble()
-            val ch2 = refined[1].channel.toDouble(); val e2 = refined[1].expectedEnergyKev.toDouble()
-            val b = ((e2 - e1) / (ch2 - ch1)).toFloat()
-            val c = (e1 - b * ch1).toFloat()
-            Triple(0.0f, b, c)
-        }*/
+        val finalD = chB / (4096f / channels)
+        val finalE = chC
 
         // Sanity финального полинома.
         val sanity = checkPolynomialSanity(finalA, finalB, finalC, finalD, finalE, channels)
@@ -263,8 +251,7 @@ object AutoCalibrator {
 
         // RMS-невязка предсказанных энергий vs ожидаемых.
         val residualKev = sqrt(refined.sumOf { p ->
-            val predicted = finalA * p.channel * p.channel + finalB * p.channel + finalC
-            val diff = predicted - p.expectedEnergyKev
+            val diff = chB * p.channel + chC - p.expectedEnergyKev
             (diff * diff).toDouble()
         } / refined.size).toFloat()
 
@@ -316,11 +303,9 @@ object AutoCalibrator {
         val e2 = fallbackAnchorPair[1].toFloat()  // 609
         val b = (e2 - e1) / (rightAnchor.channel - leftAnchor.channel)
         val c = e1 - b * leftAnchor.channel
-        val d = 0f
-        val e = 0f
         android.util.Log.i("BluZ-AutoCalib",
             "Pair fit: left=${leftAnchor.channel} (prom=${leftAnchor.prominence.toInt()}) right=${rightAnchor.channel} (prom=${rightAnchor.prominence.toInt()}) → B=$b C=$c")
-        if (checkPolynomialSanity(0.0f, b, c, d, e, channels) != null) {
+        if (checkPolynomialSanity(0f, 0f, 0f, b / (4096f / channels), c, channels) != null) {
             android.util.Log.w("BluZ-AutoCalib", "Pair fit fails sanity: B=$b C=$c")
             return null
         }
@@ -563,7 +548,8 @@ object AutoCalibrator {
         val relFwhm = 0.08 * sqrt(662.0 / energyKev.coerceAtLeast(1))
         val fwhmKev = energyKev * relFwhm
         // dE/dch = 2·A·ch + B. Для канала пика 609 кэВ это примерно B.
-        val chAt = predictChannel(energyKev, 0f, 0f, cA, cB, cC, channels) ?: (channels / 2.0)
+        // cA/cB/cC — канальные коэффициенты E = A·ch² + B·ch + C (не формат прибора).
+        val chAt = if (cB > 0f) (energyKev - cC) / cB.toDouble() else channels / 2.0
         val dE_dCh = 2.0 * cA * chAt + cB
         if (dE_dCh <= 0) return (channels * 0.02)  // fallback: 2% от полного диапазона
         return fwhmKev / dE_dCh
@@ -575,27 +561,24 @@ object AutoCalibrator {
      * с диапазоном 0–3500 кэВ на 1024/2048/4096 каналов.
      */
     private fun checkPolynomialSanity(cA: Float, cB: Float, cC: Float, cD: Float, cE: Float, channels: Int): FitProblem? {
-        // **Монотонность.** Энергия должна расти с номером канала на всём диапазоне.
-        // Производная E'(ch) = 2·A·ch + B; минимум на конце шкалы ch=channels-1.
-        // Если в каком-то канале E'(ch) ≤ 0, полином немонотонный — нефизично,
-        // даже если численно описывает 3 заданные точки. Это типичная ловушка
-        // квадратичной подгонки на тройке близких к линейности пиков.
-        val derivAtEnd = 2f * cA * (channels - 1) + cB
+        // Коэффициенты в формате прибора: E = a·x⁴ + b·x³ + c·x² + d·x + e, x = ch · 4096/channels.
+        val xEnd = (channels - 1) * (4096.0 / channels)
+        // **Монотонность.** Энергия должна расти с номером канала на всём диапазоне;
+        // проверяем производную на правом конце шкалы.
+        val derivAtEnd = (4.0 * cA * xEnd * xEnd * xEnd + 3.0 * cB * xEnd * xEnd +
+            2.0 * cC * xEnd + cD).toFloat()
         if (derivAtEnd <= 0f) {
             return FitProblem(R.string.ac_fit_non_monotonic, listOf(channels - 1, derivAtEnd))
         }
-        // |A| ограничен сверху. Реальная нелинейность маленького сцинтиллятора на низких
-        // энергиях даёт A до ~2e-3 (натянуто шкала 0..3500 кэВ при правильной идентификации
-        // тройки 82/352/609 — A ≈ 1.5e-3). Порог 5e-3 пропускает реальную физику,
-        // отбраковывает явно нефизичные полиномы.
-        if (abs(cA) > 0.005f) return FitProblem(R.string.ac_fit_coef_a, listOf(cA))
-        // B в коридоре ×0.2..×5 от ожидаемого 3500/channels.
-        val expectedB = TARGET_FULL_RANGE_KEV.toFloat() / channels
-        if (cB < expectedB * 0.2f || cB > expectedB * 5.0f) {
-            return FitProblem(R.string.ac_fit_coef_b, listOf(cB, expectedB))
+        // |c| ограничен сверху — явно нефизичная нелинейность.
+        if (abs(cC) > 0.005f) return FitProblem(R.string.ac_fit_coef_a, listOf(cC))
+        // d в коридоре ×0.2..×5 от ожидаемого 3500/4096 (шкала x всегда 4096).
+        val expectedD = TARGET_FULL_RANGE_KEV.toFloat() / 4096f
+        if (cD < expectedD * 0.2f || cD > expectedD * 5.0f) {
+            return FitProblem(R.string.ac_fit_coef_b, listOf(cD, expectedD))
         }
-        // C — допускаем ±300 кэВ.
-        if (abs(cC) > 300f) return FitProblem(R.string.ac_fit_coef_c, listOf(cC))
+        // e — допускаем ±300 кэВ.
+        if (abs(cE) > 300f) return FitProblem(R.string.ac_fit_coef_c, listOf(cE))
         return null
     }
 }

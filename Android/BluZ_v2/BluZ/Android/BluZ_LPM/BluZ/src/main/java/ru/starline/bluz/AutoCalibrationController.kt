@@ -667,7 +667,7 @@ class AutoCalibrationController(
                     }
                     Log.i("BluZ-AutoCalib", "Refine $i: effective target ch for 609 keV with C=${result.cC} → $targetCh")
                     val curCh609 = AutoCalibrator.predictChannel(609, result.cA, result.cB, result.cC, result.cD, result.cE, channels)
-                    if (curCh609 == null) {
+                    if (curCh609 == null || curCh609 < 0) {
                         Log.w("BluZ-AutoCalib", "Refine $i: cannot predict ch_609, skipping")
                         prevV = finalHv; prevCh609 = null
                         continue
@@ -752,7 +752,8 @@ class AutoCalibrationController(
             finalCA = initCA; finalCB = initCB; finalCC = initCC; finalCD = initCD; finalCE = initCE
             finalPeaks = emptyList(); finalResidual = 0f
         }
-        val finalELast = finalCA * (channels - 1) * (channels - 1) + finalCB * (channels - 1) + finalCC
+        val finalELast = EnergyCalibration(finalCA, finalCB, finalCC, finalCD, finalCE)
+            .channelToEnergy(channels - 1, channels)
         _state.value = _state.value.copy(
             phase = Phase.AWAITING_APPLY,
             message = host.getString(R.string.ac_done_apply),
