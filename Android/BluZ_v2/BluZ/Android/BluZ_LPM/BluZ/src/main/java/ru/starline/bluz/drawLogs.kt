@@ -65,7 +65,7 @@ class drawLogs {
      * Для каждого ненулевого `act` (код события 1..18) выбирается имя события + цвет:
      *  - Turn on, Level 1/2/3, Normal, Dosimeter/Spectrometer reset, Write to flash,
      *    Start/Stop spectrometer, Clear logs, Change resolution, Change bits, Overload,
-     *    Calibrate Batt, Low battery, Clear history, Need upgrade
+     *    Calibrate Batt, Low battery, Clear history, Inhibit alarms
      *
      * Время вычисляется как `unixNow - (measurementTimeSeconds - tm) * 1000` — конвертация относительного
      * timestamp прибора в абсолютный.
@@ -97,10 +97,11 @@ class drawLogs {
                     15 -> "Calibrate Batt"
                     16 -> "<font color=#FF2EE8>Low battery"
                     17 -> "Clear history"
-                    18 -> "<font color=#FF2EE8>Need upgrade."
+                    18 -> "Inhibit alarms"
                     19 -> "Request HW config."
                     20 -> "<font color=#FF2EE8>Timer recovered"
-                    else -> "Unknown: ${entry.action.toInt()}"
+                    21 -> "Unknown command"
+                    else -> "Unknown:${entry.action.toInt()}"
                 }
                 var logTime = unixTime - (measurementTimeSeconds.toInt() - entry.timestamp.toLong()) * 1000
                 s = s + sdf.format(logTime) + " " + eventStr + "</font><br>"

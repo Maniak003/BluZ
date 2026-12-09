@@ -227,8 +227,8 @@ GPS-карта Yandex MapKit с цветными маркерами радиац
 | Красный | Level 2 — превышение порога 2 |
 | Пурпурный | Level 3 — превышение порога 3 |
 | Зелёный | Normal — возврат к норме |
-| Ярко-розовый | Overload — перегрузка детектора; Low battery — низкий заряд; Need upgrade — требуется обновление прошивки; Timer recovered — восстановление таймера |
-| Основной цвет текста | Turn on, Dosimeter reset, Spectrometer reset, Write to flash, Start/Stop spectrometer, Clear logs, Change resolution, Change bits of chan, Calibrate Batt, Clear history, Request HW config |
+| Ярко-розовый | Overload — перегрузка детектора; Low battery — низкий заряд; Timer recovered — восстановление таймера |
+| Основной цвет текста | Turn on, Dosimeter reset, Spectrometer reset, Write to flash, Start/Stop spectrometer, Clear logs, Change resolution, Change bits of chan, Calibrate Batt, Clear history, Inhibit alarms, Request HW config, Unknown command |
 
 ### Правый журнал: лог приложения (`appLogText`)
 
