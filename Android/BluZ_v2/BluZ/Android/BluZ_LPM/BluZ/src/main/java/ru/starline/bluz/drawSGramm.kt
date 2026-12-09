@@ -33,6 +33,7 @@ class drawSGramm(private val buffer: SpectrogramBuffer) {
     private val rowPixels = IntArray(SpectrogramBuffer.COLS)
     private val srcRect = android.graphics.Rect()
     private val dstRect = android.graphics.RectF()
+    private val scalePaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
     private var spectrumMax = Double.NEGATIVE_INFINITY
     private var spectrumMin = Double.POSITIVE_INFINITY
@@ -215,7 +216,7 @@ class drawSGramm(private val buffer: SpectrogramBuffer) {
             if (to <= from) return
             srcRect.set(0, from, cols, to)
             dstRect.set(0f, dstTopRow * kfVSize, dstWidth, (dstTopRow + to - from) * kfVSize)
-            sGramCanvas.drawBitmap(rowBitmap, srcRect, dstRect, null)
+            sGramCanvas.drawBitmap(rowBitmap, srcRect, dstRect, scalePaint)
         }
         sGramBitmap.eraseColor(Color.BLACK)
         if (count < rows) {
