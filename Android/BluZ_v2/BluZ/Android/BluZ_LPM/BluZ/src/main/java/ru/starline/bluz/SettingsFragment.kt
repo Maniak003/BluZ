@@ -948,22 +948,11 @@ class SettingsFragment : Fragment() {
 
         Toast.makeText(requireContext(), getString(R.string.scan_toast_ping_connecting, mac), Toast.LENGTH_SHORT).show()
         viewLifecycleOwner.lifecycleScope.launch {
-            // Меняем MAC — рвём текущее GATT-соединение (если есть) и автореконнект-таймер,
-            // чтобы потом гарантированно подключиться к новому MAC.
-            app.bluetoothInterface.reconnectTimer.stopTimer()
-            bluetooth.destroyDevice()
+            // Меняем MAC — автомат подключения синхронно рвёт текущее GATT-соединение (статус уже
+            // не Connected, `first { Connected }` ниже не поймает старое соединение) и подключается к новому MAC.
             app.bluetoothInterface.macAddress = mac
             persistSelectedDeviceAddress(mac)
-
-            // Ждём, пока StateFlow покинет состояние Connected (последствие destroyDevice).
-            // Этот шаг исключает ложное срабатывание `first { Connected }` ниже от
-            // предыдущего, ещё не разорванного соединения.
-            kotlinx.coroutines.withTimeoutOrNull(2_000L) {
-                bluetooth.status.first { it !is BleStatus.Connected }
-            }
-
-            bluetooth.initLeDevice()
-            app.bluetoothInterface.reconnectTimer.startTimer()
+            bluetooth.connectionController.restart()
 
             val ok = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
                 bluetooth.status.first { it is BleStatus.Connected }
@@ -979,15 +968,15 @@ class SettingsFragment : Fragment() {
     private fun applySelectedMac(mac: String) {
         val currentAddress = appViewModel.state.value.appSettings.selectedDeviceAddress
         val changed = !currentAddress.equals(mac, ignoreCase = true)
-        if (changed) {
-            app.bluetoothInterface.reconnectTimer.stopTimer()
-            app.bluetoothInterface.destroyDevice()
-        }
         app.bluetoothInterface.macAddress = mac
         settingsViews.textMACADR.setText(mac)
         persistSelectedDeviceAddress(mac)
         Toast.makeText(requireContext(), getString(R.string.settings_toast_mac_saved, mac), Toast.LENGTH_SHORT).show()
-        app.bluetoothInterface.reconnectTimer.startTimer()
+        /* Тот же MAC не рвём, если связь работает или идёт попытка; после отказа или паузы повторяем явно */
+        val connectionState = app.bluetoothInterface.connectionController.state
+        if (changed || (connectionState != ConnectionController.State.ONLINE && connectionState != ConnectionController.State.CONNECTING)) {
+            app.bluetoothInterface.connectionController.restart()
+        }
     }
 
     private fun persistSelectedDeviceAddress(mac: String) {

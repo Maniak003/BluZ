@@ -142,7 +142,7 @@ class DeviceViewModel : ViewModel() {
 `globalObj.kt` и `propControl.kt` удалены. Их роли:
 - Состояние приложения — `AppViewModel.state` (`AppUiState`).
 - Настройки — `AppPreferences` (`device.properties`).
-- BLE-соединение — `App.bluetoothInterface` (`macAddress`, `deviceReady`, `reconnectTimer`).
+- BLE-соединение — `App.bluetoothInterface` (`macAddress`, `deviceReady`, `connectionController`).
 - Рисование — рендереры в `App`.
 - Изотопы — `IsotopeCatalog`; энергетическая калибровка — `EnergyCalibration`.
 
@@ -152,8 +152,8 @@ class DeviceViewModel : ViewModel() {
 **Файл:** `MainActivity.kt`
 
 `FragmentActivity` — точка входа приложения. Ответственности:
-- Получение `App.bluetoothInterface` и запуск `reconnectTimer`
-- Запуск BLE-таймера и подписка на потоки данных
+- Получение `App.bluetoothInterface` и запуск `connectionController`
+- Запуск автомата подключения и подписка на потоки данных
 - `observeBleStatus()` — обновление индикатора подключения
 - `observeDeviceFrames()` → `applyFrameToState()` + `applyFrameToUi()`
 - GPS: `getLastKnownLocation()`, `getFreshLocation()`, `recordTrackPoint()`
@@ -286,7 +286,7 @@ MainActivity.onCreate()
   ├── bluetooth.macAddress = selectedDeviceAddress
   ├── setupViewPager()           (6 фрагментов NumberFragment)
   ├── requestPermissions()       (BT + Location)
-  ├── bluetooth.reconnectTimer.launch()   (таймер реконнекта)
+  ├── bluetooth.connectionController.start()   (автомат подключения)
   ├── deviceViewModel.observeBle(bluetooth)
   ├── observeBleStatus()         (lifecycleScope)
   └── observeDeviceFrames()      (lifecycleScope)

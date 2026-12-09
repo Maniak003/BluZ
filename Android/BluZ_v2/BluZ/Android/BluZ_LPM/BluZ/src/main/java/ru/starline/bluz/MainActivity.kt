@@ -244,15 +244,15 @@ public class MainActivity : FragmentActivity() {
     ) { permissions ->
         Log.d("BluZ-BT", "Получен результат запроса разрешений: $permissions")
 
+        // Автомату подключения нужны только BLE-разрешения, отказ в уведомлениях ему не мешает
+        bluetooth.connectionController.setPermissionsGranted(hasPermissions())
+
         // Проверяем, все ли разрешения получены
         val allGranted = permissions.values.all { it }
 
         if (allGranted) {
             Log.d("BluZ-BT", "All permission granted!")
             AppLogStore.append("Permission granted.", 3)
-            bluetooth.reconnectTimer.permissionsGranted = true
-            bluetooth.reconnectTimer.launch(::onMacNotSet)
-            // initApplication()
         } else {
             // Проверяем, нужно ли показать объяснение или отправить в настройки
             if (shouldShowRequestPermissionRationale(permissions.keys.toTypedArray())) {
@@ -361,12 +361,16 @@ public class MainActivity : FragmentActivity() {
         //val activity = requireActivity()
         val graphSettings = appViewModel.state.value.appSettings.graph
         mainLayout.setPadding(graphSettings.paddingLeft, mainLayout.paddingTop, graphSettings.paddingRight, mainLayout.paddingBottom)
-        bluetooth.reconnectTimer.launch(::onMacNotSet)
         appViewModel.observeBle(bluetooth)
         appViewModel.setStatusClockPage(viewPager.currentItem)
 
         observeStatusStrip()
         observeFrameSideEffects()
+        lifecycleScope.launch {
+            bluetooth.connectionController.macMissing.collect { onMacNotSet() }
+        }
+        /* Последним: к этому моменту заданы MAC и разрешения, подписки на BLE готовы */
+        bluetooth.connectionController.start()
     }
 
     private fun observeStatusStrip() {
@@ -500,11 +504,12 @@ public class MainActivity : FragmentActivity() {
      * Запрашивает все нужные runtime-разрешения: `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT`
      * (Android 12+), `ACCESS_FINE_LOCATION`, `POST_NOTIFICATIONS` (Android 13+).
      *
-     * Если все уже есть — выставляет `bluetooth.reconnectTimer.permissionsGranted = true` и сразу инициализирует
-     * BLE. Иначе запускает [requestPermissionLauncher] с диалогом-объяснением для тех
+     * Сообщает автомату подключения, есть ли BLE-разрешения ([hasPermissions]). Если каких-то нет —
+     * запускает [requestPermissionLauncher] с диалогом-объяснением для тех
      * разрешений, по которым `shouldShowRequestPermissionRationale` вернул true.
      */
     private fun checkAndRequestPermissions() {
+        bluetooth.connectionController.setPermissionsGranted(hasPermissions())
         val permissionsToRequest = mutableListOf<String>()
 
         // Проверяем location permissions
@@ -546,7 +551,6 @@ public class MainActivity : FragmentActivity() {
             //}
         } else {
             // Все разрешения уже есть
-            bluetooth.reconnectTimer.permissionsGranted = true
             AppLogStore.append("All permission granted.", 3)
         }
     }
@@ -705,13 +709,13 @@ public class MainActivity : FragmentActivity() {
      *  1. Пишет в SharedPreferences `app_state`: `device_mac`, `current_track_id`, `cps_2_doze`
      *  2. `startForegroundService(Intent(this, BleMonitoringService::class.java))`
      *
-     * Затем останавливает таймер реконнекта, скан и GATT-соединение, и вызывает
+     * Затем останавливает автомат подключения (он закрывает GATT) и вызывает
      * `finishAndRemoveTask()`.
      *
      * Вызывается из click-listener на табе «Выход» в bottom-nav (см. [setupNavigation]).
      */
     private fun performExit() {
-        if (!bluetooth.terminateRequested) {
+        if (bluetooth.adapterEnabled) {
             val recordingTrackId = appViewModel.state.value.track.recordingTrackId
             if (recordingTrackId != null) {
                 if (!hasPermissions()) {
@@ -737,9 +741,8 @@ public class MainActivity : FragmentActivity() {
                     }
                 }
             }
-            bluetooth.reconnectTimer.release()
-            bluetooth.destroyDevice()
         }
+        bluetooth.connectionController.stop()
         finishAndRemoveTask()
     }
 

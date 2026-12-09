@@ -2,6 +2,7 @@ package ru.starline.bluz
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
@@ -76,15 +77,17 @@ import kotlin.system.exitProcess
  * **Команды отправки** — [sendCommand]. Командные коды 0..12 описаны в DEVELOPER_GUIDE.md
  * раздел 5.3. Для команд с параметрами заполняется [sendBuffer] заранее.
  *
- * **Reconnect.** [reconnectTimer] ([ReconnectTimer]) каждые 10 секунд проверяет [connected];
- * если false → `destroyDevice() + initLeDevice()`.
+ * **Подключение и reconnect.** Ведёт [connectionController] ([ConnectionController]): проверяет
+ * разрешения, MAC и адаптер, вызывает [initLeDevice], ограничивает попытку 30 секундами и при
+ * неудаче повторяет через 1.5 с.
  *
  * **Discovery-режим** (поиск всех приборов в эфире) — отдельный API [scanForDevices].
  */
 class BluetoothInterface(private val context: Context) {
     private val BTM = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
     private val BTA = BTM.adapter
-    private val BTS = BTA.bluetoothLeScanner
+    /* Сканер появляется только при включённом адаптере, поэтому читается при каждом обращении */
+    private val BTS get() = BTA.bluetoothLeScanner
     private var gatt: BluetoothGatt? = null
     private var device: BluetoothDevice? = null
     private var writeBuffer: ArrayList<ByteArray>? = null
@@ -100,14 +103,17 @@ class BluetoothInterface(private val context: Context) {
     /** MAC прибора (`XX:XX:XX:XX:XX:XX`); пусто или начинается с `X` — не задан. */
     @Volatile
     var macAddress: String = ""
+    /** Заданный корректный MAC; заглушка `XX:XX:...` и недописанный адрес считаются незаданными. */
+    val macConfigured: Boolean
+        get() = BluetoothAdapter.checkBluetoothAddress(macAddress.uppercase())
+    val adapterEnabled: Boolean
+        get() = BTA.isEnabled
     /** Handshake принят и получен первый полный кадр прибора. */
     @Volatile
     var deviceReady: Boolean = false
         private set
-    /** Bluetooth выключен: [ReconnectTimer] завершит процесс на ближайшем тике. */
-    @Volatile
-    var terminateRequested: Boolean = false
-    val reconnectTimer = ReconnectTimer(this)
+    val connectionController = ConnectionController(this, context)
+    private var activeScans = 0
     private val callbackHandler = Handler(Looper.getMainLooper())
     private val configWriteLock = Any()
     private var pendingConfigWrite: PendingConfigWrite? = null
@@ -174,11 +180,17 @@ class BluetoothInterface(private val context: Context) {
             AppLogStore.append("BLE disable.", 0)
             return MainScope().launch { onComplete() }
         }
-        reconnectTimer.stopTimer()
-        destroyDevice()
-        connected = false
+        activeScans++
+        connectionController.pauseForScan()
         AppLogStore.append("Start discovery scan ($durationMs ms).", 3)
-        BTS.startScan(discoveryCallback)
+        try {
+            BTS.startScan(discoveryCallback)
+        } catch (e: Exception) {
+            AppLogStore.append("startScan error: ${e.message}", 0)
+            activeScans--
+            connectionController.resumeAfterScan()
+            return MainScope().launch { onComplete() }
+        }
         val job = MainScope().launch {
             try {
                 kotlinx.coroutines.delay(durationMs)
@@ -187,6 +199,8 @@ class BluetoothInterface(private val context: Context) {
                     AppLogStore.append("stopScan error: ${e.message}", 2)
                 }
                 AppLogStore.append("Discovery finished. ${found.size} device(s).", 3)
+                /* Последний скан вернул автоподключение, если пользователь не выбрал MAC сам (restart уже запустил его) */
+                if (--activeScans == 0) connectionController.resumeAfterScan()
                 onComplete()
             }
         }
@@ -198,47 +212,24 @@ class BluetoothInterface(private val context: Context) {
     /**
      * Подключается к прибору по [macAddress] через GATT.
      *
-     * **Шаги:**
-     *  1. Валидация MAC (длина 17, не начинается с 'X')
-     *  2. `bluetoothAdapter.getRemoteDevice(mac).connectGatt(autoConnect=false)`
-     *  3. Дальше работает [gattCallback]: onConnectionStateChange → discoverServices →
-     *     onServicesDiscovered → requestMtu(251) → onMtuChanged → setCharacteristicNotification
-     *  4. Эмитит в [_status]: `Connecting` → `Connected`
+     * Вызывается только из [ConnectionController], который уже проверил разрешения, MAC и адаптер
+     * и закрыл прежний GATT ([destroyDevice]).
      *
-     * **Подводный камень.** Если уже было соединение (например при ping другого MAC) —
-     * сначала вызвать [destroyDevice]. Иначе будет race.
+     * **Шаги:**
+     *  1. `bluetoothAdapter.getRemoteDevice(mac).connectGatt(autoConnect=false)`
+     *  2. Дальше работает [gattCallback]: onConnectionStateChange → discoverServices →
+     *     onServicesDiscovered → requestMtu(251) → onMtuChanged → setCharacteristicNotification
+     *  3. Эмитит в [_status]: `Connecting` → `Connected`
+     *
+     * @return false, если GATT создать не удалось
      */
     @SuppressLint("MissingPermission")
-    fun initLeDevice() {
-        if (macAddress.length != 17 || macAddress[0] == 'X') {
-            MainScope().launch {
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(context, context.getString(R.string.bt_toast_mac_not_set), Toast.LENGTH_LONG).show()
-                }
-            }
-            return
-        }
+    internal fun initLeDevice(): Boolean {
         writeBuffer = ArrayList()
         Log.d("BluZ-BT", "Accept connect...")
         AppLogStore.append("Accept connect.", 1)
-        if (!BTA.isEnabled) {
-            MainScope().launch {
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(context, context.getString(R.string.bt_toast_disabled_terminated), Toast.LENGTH_LONG).show()
-                }
-            }
-            terminateRequested = true
-            return
-        }
-        /* Старый GATT обязан быть закрыт: после close() его колбэки до нас не доходят */
-        destroyDevice()
         device = BTA.getRemoteDevice(macAddress.uppercase())
         AppLogStore.append("MAC:${macAddress}, Status: ${BTA.state}", 1)
-        if (device == null) {
-            Log.i("BluZ-BT", "Error: Device: ${macAddress} not connected.")
-            AppLogStore.append("Device not connect.", 0)
-            return
-        }
         Log.i("BluZ-BT", "Try gatt connect.")
         AppLogStore.append("Try gatt connect.", 1)
         resetHandshake()
@@ -247,22 +238,24 @@ class BluetoothInterface(private val context: Context) {
         if (gatt == null) {
             Log.i("BluZ-BT", "Error: Gatt create failed.")
             AppLogStore.append("Gatt create failed.", 0)
+            return false
         }
+        return true
     }
 
     // --- Handshake hw info ---
 
     /* Рукопожатие: после подключения запрашиваем hw info, до ответа остальные фреймы игнорируются */
     @Volatile private var hwState = HwInfoState.IDLE
-    private var hwRequestedAt = 0L
-    /** Момент включения автонотификации (команда 13) и признак того, что после неё пришёл первый кадр */
-    private var notifyRequestedAt = 0L
+    /** Признак того, что после команды 13 пришёл первый кадр */
     @Volatile private var firstFrameSeen = false
+    private val handshakeTimeout = Runnable { handshakeTimedOut() }
 
-    /* Переходы состояния рукопожатия идут из потоков таймера и GATT, поэтому под общей блокировкой */
+    /* Переходы состояния рукопожатия идут из главного потока и GATT, поэтому под общей блокировкой */
     /** Сброс рукопожатия: при каждом разрыве и перед каждым новым подключением. */
     @Synchronized
     private fun resetHandshake() {
+        callbackHandler.removeCallbacks(handshakeTimeout)
         hwState = HwInfoState.IDLE
         deviceReady = false
     }
@@ -275,22 +268,17 @@ class BluetoothInterface(private val context: Context) {
     @Synchronized
     private fun beginHandshake(): Boolean {
         if (hwState != HwInfoState.IDLE) return false
-        hwRequestedAt = SystemClock.elapsedRealtime()
         hwState = HwInfoState.PENDING
+        callbackHandler.postDelayed(handshakeTimeout, HW_INFO_TIMEOUT_MS)
         return true
     }
 
-    /**
-     * Вызывается тиком [ReconnectTimer]: если ответа на hw info или первого кадра после команды 13
-     * нет дольше [HW_INFO_TIMEOUT_MS] - отказ.
-     */
+    /** Нет ответа на hw info или первого кадра после команды 13 за [HW_INFO_TIMEOUT_MS] - отказ. */
     @Synchronized
-    fun checkHandshakeTimeout() {
-        if (hwState == HwInfoState.PENDING
-            && SystemClock.elapsedRealtime() - hwRequestedAt >= HW_INFO_TIMEOUT_MS) {
+    private fun handshakeTimedOut() {
+        if (hwState == HwInfoState.PENDING) {
             rejectDevice("Device did not answer the hardware info request. Please update the device firmware.")
-        } else if (hwState == HwInfoState.READY && !firstFrameSeen
-            && SystemClock.elapsedRealtime() - notifyRequestedAt >= HW_INFO_TIMEOUT_MS) {
+        } else if (hwState == HwInfoState.READY && !firstFrameSeen) {
             rejectDevice("Device did not send data after the notification interval was set. Please reconnect the device.")
         }
     }
@@ -309,8 +297,9 @@ class BluetoothInterface(private val context: Context) {
                 AppLogStore.append("Proto version: $major.$minor", 1)
                 hwState = HwInfoState.READY
                 _status.tryEmit(BleStatus.Connected)
-                notifyRequestedAt = SystemClock.elapsedRealtime()
                 firstFrameSeen = false
+                callbackHandler.removeCallbacks(handshakeTimeout)
+                callbackHandler.postDelayed(handshakeTimeout, HW_INFO_TIMEOUT_MS)
                 setNotificationInterval(NOTIFICATION_INTERVAL_S, true)
             }
         }
@@ -324,6 +313,8 @@ class BluetoothInterface(private val context: Context) {
     @Synchronized
     private fun rejectDevice(message: String) {
         hwState = HwInfoState.REJECTED
+        callbackHandler.removeCallbacks(handshakeTimeout)
+        connectionController.onRejected()
         Log.w("BluZ-BT", message)
         AppLogStore.append(message, 0)
         MainScope().launch {
@@ -334,6 +325,17 @@ class BluetoothInterface(private val context: Context) {
     }
 
     // --- GATT callback ---
+
+    /** Настройка GATT не удалась (нет характеристик, MTU, CCCD): попытка считается проваленной. */
+    private fun setupFailed(source: BluetoothGatt?, reason: String) {
+        Log.e("BluZ-BT", reason)
+        AppLogStore.append(reason, 0)
+        connectionController.onLinkFailed(source, reason)
+    }
+
+    /** [source] - это текущий GATT, а не закрытый или заменённый. Нужен контроллеру для отсева запоздавших событий. */
+    @Synchronized
+    internal fun isCurrentGatt(source: BluetoothGatt?): Boolean = source != null && source === gatt
 
     @OptIn(ExperimentalUnsignedTypes::class)
     private val gattCallback = object : BluetoothGattCallback() {
@@ -376,7 +378,7 @@ class BluetoothInterface(private val context: Context) {
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     Log.i("BluZ-BT", "Disconnect.")
                     AppLogStore.append("Disconnect.", 1)
-                    destroyDevice()
+                    connectionController.onLinkFailed(gatt, "Disconnect, status $status.")
                 }
             }
         }
@@ -399,21 +401,22 @@ class BluetoothInterface(private val context: Context) {
                     charFlag = true
                 }
             }
-            if (!charFlag) AppLogStore.append("Characteristics not found.", 0)
-            if (!gatt.requestMtu(MAX_MTU)) {
-                AppLogStore.append("Error set MTU.", 0)
+            if (!charFlag) {
+                setupFailed(gatt, "Characteristics not found.")
+                return
             }
+            if (!gatt.requestMtu(MAX_MTU)) setupFailed(gatt, "Error set MTU.")
         }
 
         override fun onDescriptorWrite(gatt: BluetoothGatt?, descriptor: BluetoothGattDescriptor, status: Int) {
             if (descriptor.characteristic !== rdCharacteristic) return
             if (status != BluetoothGatt.GATT_SUCCESS) {
-                Log.e("BluZ-BT", "Error: Write characteristic failed.")
-                AppLogStore.append("Write characteristic failed.", 0)
+                setupFailed(gatt, "Write characteristic failed.")
             } else {
                 Log.i("BluZ-BT", "Connect success.")
                 AppLogStore.append("Write characteristic Ok.", 3)
                 connected = true
+                connectionController.onLinkReady(gatt)
                 if (beginHandshake()) {
                     AppLogStore.append("Request HW info.", 1)
                     sendCommand(10u)
@@ -438,21 +441,21 @@ class BluetoothInterface(private val context: Context) {
             Log.d("BluZ-BT", "mtu size $mtu, status $status")
             AppLogStore.append("mtu $mtu status $status", 3)
             if (wrCharacteristic == null) {
-                AppLogStore.append("characteristic not writable - 1", 0)
+                setupFailed(gatt, "characteristic not writable - 1")
                 return
             }
             val writeProps = wrCharacteristic!!.properties
             if ((writeProps and (BluetoothGattCharacteristic.PROPERTY_WRITE +
                         BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)) == 0) {
-                AppLogStore.append("characteristic not writable - 2", 0)
+                setupFailed(gatt, "characteristic not writable - 2")
                 return
             }
             if (!gatt.setCharacteristicNotification(rdCharacteristic, true)) {
-                AppLogStore.append("No notification for read characteristic", 0)
+                setupFailed(gatt, "No notification for read characteristic")
                 return
             }
             val readDescriptor = rdCharacteristic!!.getDescriptor(BLUETOOTH_LE_CCCD) ?: run {
-                AppLogStore.append("No BLUETOOTH_LE_CCCD descriptor", 0)
+                setupFailed(gatt, "No BLUETOOTH_LE_CCCD descriptor")
                 return
             }
             val readProps = rdCharacteristic!!.properties
@@ -466,19 +469,17 @@ class BluetoothInterface(private val context: Context) {
                     BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
                 }
                 else -> {
-                    AppLogStore.append("No ind/notify for read char ($readProps)", 0)
+                    setupFailed(gatt, "No ind/notify for read char ($readProps)")
                     return
                 }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val result = gatt.writeDescriptor(readDescriptor, descriptorValue)
-                if (result != 0) AppLogStore.append("Failed to write descriptor", 4)
+                if (result != 0) setupFailed(gatt, "Failed to write descriptor")
             } else {
                 @Suppress("DEPRECATION")
                 readDescriptor.value = descriptorValue
-                if (!gatt.writeDescriptor(readDescriptor)) {
-                    AppLogStore.append("Failed to write descriptor", 0)
-                }
+                if (!gatt.writeDescriptor(readDescriptor)) setupFailed(gatt, "Failed to write descriptor")
             }
         }
 
@@ -660,6 +661,7 @@ class BluetoothInterface(private val context: Context) {
             )
 
             firstFrameSeen = true
+            callbackHandler.removeCallbacks(handshakeTimeout)
             deviceReady = true
             processDeviceFrame(frame)
         }
@@ -723,9 +725,7 @@ class BluetoothInterface(private val context: Context) {
      * Идемпотентное освобождение GATT: `disconnect() + close()`, обнуление references,
      * очистка очереди записи. Эмитит `BleStatus.Disconnected`.
      *
-     * Вызывается из `STATE_DISCONNECTED` коллбэка (там `disconnect()` уже ничего не делает),
-     * из [ReconnectTimer] перед реконнектом, из [initLeDevice] и из [SettingsFragment.pingDevice]
-     * при смене целевого MAC.
+     * Вызывается только из [ConnectionController]: при неудаче попытки, смене MAC, выходе и остановке.
      */
     @SuppressLint("MissingPermission")
     @Synchronized
