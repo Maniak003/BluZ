@@ -92,7 +92,7 @@ public var PI: Int = 0
  *
  * **Жизненный цикл:**
  *  1. [attachBaseContext] оборачивает Context с принудительным `uiMode` темы
- *  2. [onCreate] — полная инициализация (см. документ DEVELOPER_GUIDE.md раздел 4.1)
+ *  2. [onCreate] — полная инициализация (см. DEVELOPER_GUIDE.md)
  *  3. [onResume] — повторное применение темы, проверка фонового сервиса
  *
  * **Подводный камень.** Все вызовы `ContextCompat.getColor(...)` внутри [applyDoseReadouts]

@@ -74,7 +74,7 @@ import androidx.core.graphics.drawable.toBitmap
  *
  * **Известное ограничение.** Android может троттлить background BLE scan вне foreground —
  * сервис иногда не сразу цепляет пакеты. Это системная особенность, обходов на стороне
- * приложения нет (см. project_state.md → known limitations).
+ * приложения нет.
  */
 class BleMonitoringService : Service() {
     private lateinit var sensorManager: SensorManager

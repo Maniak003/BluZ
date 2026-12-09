@@ -52,7 +52,7 @@ object ThemePrefs {
      * в Configuration. Возвращает контекст, через который Android правильно резолвит
      * ресурсы по теме (значения из `values-night/` для тёмной).
      *
-     * Вызывать в `MainActivity.attachBaseContext`. См. также DEVELOPER_GUIDE.md раздел 12.
+     * Вызывать в `MainActivity.attachBaseContext`. См. также ARCHITECTURE.md.
      */
     fun wrapContextWithTheme(base: Context): Context {
         val dayTheme = isDayTheme(base)

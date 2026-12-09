@@ -8,7 +8,7 @@ package ru.starline.bluz
  * **Размер фрейма** зависит от [frameType] и разрешения спектра. Header — 58 байт,
  * далее dosimeterData (512 байт), log (250 байт), spectrum/history (resolution × 2 байт), CRC (2 байта).
  *
- * @property frameType 0..6 — тип фрейма (см. таблицу в DEVELOPER_GUIDE.md раздел 5.2):
+ * @property frameType 0..6 — тип фрейма (см. BLE_PROTOCOL.md):
  *  - 0 = только дозиметр + лог
  *  - 1..3 = + spectrum 1024/2048/4096
  *  - 4..6 = + history 1024/2048/4096

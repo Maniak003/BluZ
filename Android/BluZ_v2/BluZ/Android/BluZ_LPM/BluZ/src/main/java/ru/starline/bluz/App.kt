@@ -26,7 +26,6 @@ import java.util.Locale
  * Draw-объекты здесь не живут: каждый фрагмент создаёт свой и рисует то, что лежит в
  * [AppViewModel] (state и [AppViewModel.spectrogram]).
  *
- * **Имя файла:** исторически `YandexMapActivity.kt`. Реальной Activity здесь нет.
  */
 class App : Application() {
     /** Единственное BLE-соединение приложения; создаётся при первом обращении. */
