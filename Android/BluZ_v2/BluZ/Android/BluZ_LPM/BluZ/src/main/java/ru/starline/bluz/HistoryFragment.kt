@@ -89,7 +89,8 @@ class HistoryFragment : Fragment() {
         val btnHistorySave: Button = view.findViewById(R.id.buttonHistorySave)
         btnHistorySave.setOnClickListener {
             val saveBqMon = SaveBqMon()
-            saveBqMon.saveSpecter(requireContext(), appViewModel.state.value)
+            val state = appViewModel.state.value
+            saveBqMon.saveSpecter(requireContext(), state, state.measurements.historySpectrum)
             Toast.makeText(requireContext(), R.string.saveComplete, Toast.LENGTH_LONG).show()
         }
 

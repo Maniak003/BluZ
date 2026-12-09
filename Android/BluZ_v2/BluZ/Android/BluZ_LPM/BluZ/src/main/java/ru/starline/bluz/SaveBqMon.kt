@@ -47,15 +47,14 @@ class SaveBqMon {
      * и разрешение по снапшоту спектра → вызывает [saveHistogramXML] или
      * [saveHistogramSPE] с соответствующим количеством каналов.
      */
-    fun saveSpecter(context: Context, state: AppUiState) {
+    fun saveSpecter(context: Context, state: AppUiState, snapshot: SpectrumSnapshot? = state.measurements.liveSpectrum) {
         val detectorName = state.appSettings.selectedDetectorId
             ?.let { id -> state.detector.available.firstOrNull { it.id == id }?.name }
             ?: "Unknown."
-        val snapshot = state.measurements.liveSpectrum
         val channels = snapshot?.channels ?: 1024
         val counts = snapshot?.counts?.toDoubleArray() ?: DoubleArray(channels)
         if (state.appSettings.spectrumExportFormat == SpectrumExportFormat.BQMON) {
-            saveHistogramXML(context, counts, channels, state.measurements, state.hardwareConfig.activeConfig?.values?.energyCalibration() ?: EnergyCalibration(), detectorName)
+            saveHistogramXML(context, counts, channels, state.measurements, snapshot, state.hardwareConfig.activeConfig?.values?.energyCalibration() ?: EnergyCalibration(), detectorName)
         } else {
             saveHistogramSPE(context, counts, channels)
         }
@@ -136,7 +135,7 @@ class SaveBqMon {
      *
      * Имя файла: `yyyyMMdd_HHmmss.xml` в `/Documents/BluZ/`.
      */
-    fun saveHistogramXML(context: Context, spectrData: DoubleArray, curResolition: Int, measurements: MeasurementState, calibration: EnergyCalibration, detectorName: String) {
+    fun saveHistogramXML(context: Context, spectrData: DoubleArray, curResolition: Int, measurements: MeasurementState, snapshot: SpectrumSnapshot?, calibration: EnergyCalibration, detectorName: String) {
         var dataStr: String
         val calendar = Calendar.getInstance()
         val now = calendar.time
@@ -245,7 +244,7 @@ class SaveBqMon {
                 "<BackgroundSpectrumFile />\n" +
                 "<StartTime>" + startTime + "</StartTime>\n" +
                 "<EndTime>" + endTime + "</EndTime>\n" +
-                "<PresetTime>" + (measurements.liveSpectrum?.acquisitionTimeSeconds ?: 0u).toString() + "</PresetTime>\n" +
+                "<PresetTime>" + (snapshot?.acquisitionTimeSeconds ?: 0u).toString() + "</PresetTime>\n" +
                 "<EnergySpectrum>\n" +
                 "<NumberOfChannels>" +
                 "$curResolition" +
@@ -259,9 +258,9 @@ class SaveBqMon {
                 "$resolutionStr\n" +
                 "</Coefficients>\n" +
                 "</EnergyCalibration>\n" +
-                "<ValidPulseCount>" + (measurements.liveSpectrum?.pulseCount ?: 0u).toInt() + "</ValidPulseCount>\n" +
-                "<TotalPulseCount>" + (measurements.liveSpectrum?.pulseCount ?: 0u).toInt() + "</TotalPulseCount>\n" +
-                "<MeasurementTime>" + (measurements.liveSpectrum?.acquisitionTimeSeconds ?: 0u).toString() + "</MeasurementTime>\n" +
+                "<ValidPulseCount>" + (snapshot?.pulseCount ?: 0u).toInt() + "</ValidPulseCount>\n" +
+                "<TotalPulseCount>" + (snapshot?.pulseCount ?: 0u).toInt() + "</TotalPulseCount>\n" +
+                "<MeasurementTime>" + (snapshot?.acquisitionTimeSeconds ?: 0u).toString() + "</MeasurementTime>\n" +
                 "<NumberOfSamples>0</NumberOfSamples>\n" +
                 "<Spectrum>\n"
             outputStream.write(dataStr.toByteArray())

@@ -174,10 +174,7 @@ public class MainActivity : FragmentActivity() {
             KeyEvent.KEYCODE_VOLUME_DOWN -> {
                 // Обработка события "-"
                 //Toast.makeText(this, "Кнопка -", Toast.LENGTH_SHORT).show()
-                if (bluetooth.connected) {
-                    bluetooth.sendCommand(9u)
-                }
-
+                appViewModel.sendDeviceCommand(9u)
                 true
             }
             else -> super.onKeyUp(keyCode, event)
@@ -279,7 +276,7 @@ public class MainActivity : FragmentActivity() {
     /** MAC прибора не задан — показать подсказку и открыть вкладку настроек. */
     private fun onMacNotSet() {
         Toast.makeText(this, getString(R.string.mac_not_set), Toast.LENGTH_LONG).show()
-        viewPager.setCurrentItem(4, false)
+        viewPager.setCurrentItem(5, false)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
