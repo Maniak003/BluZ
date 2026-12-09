@@ -1,10 +1,12 @@
 package ru.starline.bluz
 
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
@@ -55,6 +57,11 @@ class DoseFragment : Fragment() {
     private var drawnSamples: ImmutableDoubleSeries? = null
     private var needsRedraw = true
 
+    private companion object {
+        /** Во сколько раз график шире видимой области: 2 в портрете, 1 (без прокрутки) в ландшафте. */
+        const val DOSE_GRAPH_SCREENS_PORTRAIT = 2
+        const val DOSE_GRAPH_SCREENS_LANDSCAPE = 1
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -106,13 +113,27 @@ class DoseFragment : Fragment() {
             }
         }
 
-        renderer.dozView.viewTreeObserver.addOnGlobalLayoutListener(
+        /* В портрете график шире видимой области и листается горизонтально. */
+        val graphScreens = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            DOSE_GRAPH_SCREENS_LANDSCAPE
+        } else {
+            DOSE_GRAPH_SCREENS_PORTRAIT
+        }
+        val scroll: HorizontalScrollView = view.findViewById(R.id.dozScroll)
+        scroll.viewTreeObserver.addOnGlobalLayoutListener(
             object : ViewTreeObserver.OnGlobalLayoutListener {
                 override fun onGlobalLayout() {
-                    renderer.dozView.viewTreeObserver.removeOnGlobalLayoutListener(this)
-                    renderer.Init(forceRecreate = true)
-                    needsRedraw = true
-                    redrawDozimeterIfNeeded()
+                    scroll.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    /* HorizontalScrollView измеряет ребёнка по ширине как UNSPECIFIED и игнорирует
+                     * layoutParams.width, поэтому ширину задаём через minimumWidth. */
+                    renderer.dozView.minimumWidth = scroll.width * graphScreens
+                    renderer.dozView.post {
+                        renderer.Init(forceRecreate = true)
+                        needsRedraw = true
+                        redrawDozimeterIfNeeded()
+                        /* Свежие данные справа — открываем график с правого края */
+                        scroll.scrollTo(renderer.dozView.width, 0)
+                    }
                 }
             }
         )

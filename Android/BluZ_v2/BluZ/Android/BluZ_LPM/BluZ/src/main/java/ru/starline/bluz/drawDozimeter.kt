@@ -65,7 +65,7 @@ class drawDozimeter {
     */
     /** Рисует две линии: основной сигнал (`dozPaint`, тонкая) и SMA-сглаживание окном 20
      *  (`dozPaintSMA`, толстая). Авто-масштабирование по [maxY] - [minY]. Если значения
-     *  не меняются — линия по центру экрана. Слева — отступ [offsetX] для подписей. */
+     *  не меняются — линия по центру экрана. */
     fun redrawDozimeter(samples: ImmutableDoubleSeries) {
         if (samples.size != dozimeterSize) return
         //Log.d("BluZ-BT", "Dosimeter redraw.")
@@ -77,7 +77,7 @@ class drawDozimeter {
             Log.w("BluZ-BT", "dozView not initialized, call init() first")
             return
         }
-        var offsetX = 50.0f
+        var offsetX = 0.0f
         var maxY: Double = 0.0
         var minY: Double = 65536.0
         var maxYSMA: Double = 0.0
@@ -90,12 +90,15 @@ class drawDozimeter {
         var dozX: Float = 0.0f
         var dozKoef: Double
         var SMAWindow: Int = 20
-        var dozPaint: Paint = Paint()
+        /* Сырые отсчёты квантованы целыми секундами прошивки — рисуем их тускло, тренд даёт SMA. */
+        var dozPaint: Paint = Paint(Paint.ANTI_ALIAS_FLAG)
         dozPaint.color = graphColors.dosimeter ?: ContextCompat.getColor(dozView.context, R.color.ColorDosimeter)
-        dozPaint.strokeWidth = 2.0f
-        var dozPaintSMA: Paint = Paint()
+        dozPaint.alpha = 90
+        dozPaint.strokeWidth = 1.0f
+        var dozPaintSMA: Paint = Paint(Paint.ANTI_ALIAS_FLAG)
         dozPaintSMA.color = graphColors.dosimeterSma ?: ContextCompat.getColor(dozView.context, R.color.ColorDosimeterSMA)
         dozPaintSMA.strokeWidth = 4.0f
+        dozPaintSMA.strokeCap = Paint.Cap.ROUND
         var mIdx: Int = 0
         for (iii: Int in 0 until dozimeterSize) {
             if (maxY < samples[iii]) {
@@ -107,11 +110,13 @@ class drawDozimeter {
             }
         }
 
+        /* Скользящее среднее по последним SMAWindow отсчётам. Для первых SMAWindow - 1 точек
+         * полного окна нет — их не считаем и не рисуем, иначе левый край кривой «прыгает». */
         var tmpSM: Double
-        for (ttt: Int in 0 until dozimeterSize - SMAWindow) {
+        for (ttt: Int in SMAWindow - 1 until dozimeterSize) {
             tmpSM = 0.0
             for (k in 0 until SMAWindow) {
-                tmpSM += samples[ttt + k]
+                tmpSM += samples[ttt - k]
             }
             dozimeterSMA[ttt] = tmpSM / SMAWindow
         }
@@ -130,7 +135,6 @@ class drawDozimeter {
             }
         }
         oldY = dozVSize - (samples[0] - minY) * dozKoef
-        oldYSMA = dozVSize - (dozimeterSMA[0] - minY) * dozKoef
         oldX = offsetX.toDouble()
         dozxSize = ((dozHSize - offsetX) / dozimeterSize).toDouble()
         Log.d("BluZ-BT", "Draw dozimeter. dozxSize: $dozxSize  VSize $dozVSize, MAX: $maxY, MIN[$mIdx]: $minY")
@@ -145,18 +149,20 @@ class drawDozimeter {
                 dozPaint
             )
 
-            if (idx < dozimeterSize - SMAWindow) {
+            if (idx >= SMAWindow - 1) {
                 dozYSMA = (dozVSize - (dozimeterSMA[idx] - minY) * dozKoef).toFloat()
-                dozCanvas.drawLine(
-                    oldX.toFloat(),       // Начальный X
-                    oldYSMA.toFloat(),    // Начальный Y
-                    dozX,                 // Конечный X
-                    dozYSMA,              // Конечный Y
-                    dozPaintSMA
-                )
+                if (idx >= SMAWindow) {
+                    dozCanvas.drawLine(
+                        oldX.toFloat(),       // Начальный X
+                        oldYSMA.toFloat(),    // Начальный Y
+                        dozX,                 // Конечный X
+                        dozYSMA,              // Конечный Y
+                        dozPaintSMA
+                    )
+                }
+                oldYSMA = dozYSMA.toDouble()
             }
             oldY = dozY.toDouble()
-            oldYSMA = dozYSMA.toDouble()
             oldX = dozX.toDouble()
         }
         dozView.setImageBitmap(dozBitmap)

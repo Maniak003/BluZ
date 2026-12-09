@@ -205,11 +205,19 @@
                 android:fontFamily="@font/bz_jetbrains_mono" />
         </LinearLayout>
 
-        <ImageView
-            android:id="@+id/dozView"
+        <HorizontalScrollView
+            android:id="@+id/dozScroll"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1" />
+            android:layout_weight="1"
+            android:scrollbars="none"
+            android:overScrollMode="never">
+
+            <ImageView
+                android:id="@+id/dozView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+        </HorizontalScrollView>
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
