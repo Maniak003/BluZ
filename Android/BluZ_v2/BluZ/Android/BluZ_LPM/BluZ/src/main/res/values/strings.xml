@@ -80,6 +80,13 @@
     <string name="settings_toast_cfg_error">Error reading settings: %1$s</string>
     <string name="settings_toast_write_response">Settings saved to device</string>
     <string name="settings_toast_write_timeout">No response from device after saving settings</string>
+    <string name="settings_toast_export_done">Settings exported</string>
+    <string name="settings_toast_import_done">Settings imported</string>
+    <string name="settings_toast_import_bad_file">Not a valid BluZ settings file</string>
+    <string name="settings_import_title">Import settings</string>
+    <string name="settings_import_device_msg">The settings from the file will replace the application settings and will be written to the connected device, overwriting its current settings. Continue?</string>
+    <string name="settings_import_no_device_msg">No device is connected. Only the application settings will be changed. Continue?</string>
+    <string name="settings_import_no_device_section_msg">The file has no device settings. Only the application settings will be changed, the device settings are not affected. Continue?</string>
     <string name="batt_title">Battery calibration</string>
     <string name="batt_voltage">Voltage: %1$.2f V</string>
     <string name="batt_hint">enter measured value</string>

@@ -324,6 +324,18 @@ class SettingsFragment : Fragment() {
         uri?.let { handleChiFileSelection(it) }
     }
 
+    private val exportSettingsLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        uri?.let { exportSettings(it) }
+    }
+
+    private val importSettingsLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        uri?.let { importSettings(it) }
+    }
+
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
@@ -503,12 +515,14 @@ class SettingsFragment : Fragment() {
             // Don't override them here — that breaks day/night theme switching.
         }
 
-        // TODO: Restore all application and device settings from a user-selected file via the Storage Access Framework.
-        // TODO: Export all application and device settings to a user-selected file via the Storage Access Framework.
-        setControlsEnabled(
-            listOf(view.findViewById(R.id.buttonRestoreSetup), view.findViewById(R.id.buttonSaveSetup)),
-            enabled = false
-        )
+        view.findViewById<Button>(R.id.buttonRestoreSetup).apply {
+            isEnabled = true
+            setOnClickListener { importSettingsLauncher.launch(arrayOf("application/json", "text/plain")) }
+        }
+        view.findViewById<Button>(R.id.buttonSaveSetup).apply {
+            isEnabled = true
+            setOnClickListener { exportSettingsLauncher.launch("bluz_settings.json") }
+        }
 
         settingsViews.scanButton.setOnClickListener { startDeviceDiscovery() }
 
@@ -1619,6 +1633,82 @@ class SettingsFragment : Fragment() {
                 Log.e("BluZ-BT", "Error: ${e.message}", e)
                 Toast.makeText(requireContext(), getString(R.string.msg_error_fmt, e.localizedMessage), Toast.LENGTH_LONG).show()
             }
+        }
+    }
+
+    /** Пишет настройки приложения и последнюю известную конфигурацию прибора в JSON-файл ([SettingsFile]). */
+    private fun exportSettings(uri: Uri) {
+        persistAppSettingsFromView()
+        val device = appViewModel.activeHardwareConfigValues().takeIf { appViewModel.state.value.connection.deviceReady }
+        val text = SettingsFile.encode(appViewModel.state.value.appSettings, device)
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    requireContext().contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) }
+                        ?: throw IOException("File write error")
+                }
+                Toast.makeText(requireContext(), R.string.settings_toast_export_done, Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Log.e("BluZ-BT", "Settings export error: ${e.message}", e)
+                Toast.makeText(requireContext(), getString(R.string.msg_error_fmt, e.localizedMessage), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    /**
+     * Читает и разбирает файл настроек, затем просит подтверждение: при подключённом приборе настройки
+     * будут записаны и в него, иначе меняются только настройки приложения.
+     */
+    private fun importSettings(uri: Uri) {
+        lifecycleScope.launch {
+            val imported = try {
+                val text = withContext(Dispatchers.IO) {
+                    requireContext().contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
+                        ?: throw IOException("File read error")
+                }
+                SettingsFile.decode(text, appViewModel.state.value.appSettings, appViewModel.activeHardwareConfigValues())
+            } catch (e: IllegalArgumentException) {
+                Toast.makeText(requireContext(), R.string.settings_toast_import_bad_file, Toast.LENGTH_LONG).show()
+                return@launch
+            } catch (e: Exception) {
+                Log.e("BluZ-BT", "Settings import error: ${e.message}", e)
+                Toast.makeText(requireContext(), getString(R.string.msg_error_fmt, e.localizedMessage), Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val deviceReady = appViewModel.state.value.connection.deviceReady
+            val writeToDevice = imported.device != null && deviceReady
+            AlertDialog.Builder(requireContext())
+                .setTitle(R.string.settings_import_title)
+                .setMessage(
+                    when {
+                        writeToDevice -> R.string.settings_import_device_msg
+                        !deviceReady -> R.string.settings_import_no_device_msg
+                        else -> R.string.settings_import_no_device_section_msg
+                    }
+                )
+                .setPositiveButton(R.string.action_yes) { _, _ -> applyImportedSettings(imported, writeToDevice) }
+                .setNegativeButton(R.string.action_no, null)
+                .show()
+        }
+    }
+
+    private fun applyImportedSettings(imported: ImportedSettings, writeToDevice: Boolean) {
+        appViewModel.updateAppSettings(imported.app)
+        // Поля экрана перечитываются из состояния, иначе onPause перезапишет импортированное старыми значениями.
+        reloadConfigParameters()
+        view?.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.bzSwitchBatteryPercent)
+            ?.isChecked = imported.app.showBatteryPercent
+        view?.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.bzSwitchDayTheme)
+            ?.isChecked = imported.app.themeMode == ThemeMode.DAY
+        changeSpectrType(rgTypeSpec.checkedRadioButtonId)
+        if (!writeToDevice) {
+            Toast.makeText(requireContext(), R.string.settings_toast_import_done, Toast.LENGTH_SHORT).show()
+            return
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val confirmed = appViewModel.writeHardwareConfigConfirmed(imported.device!!)
+            val message = if (confirmed) R.string.settings_toast_write_response else R.string.settings_toast_write_timeout
+            Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
         }
     }
 

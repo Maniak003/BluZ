@@ -49,6 +49,13 @@
     <string name="settings_toast_cfg_error">Ошибка чтения настроек: %1$s</string>
     <string name="settings_toast_write_response">Настройки сохранены в приборе</string>
     <string name="settings_toast_write_timeout">Прибор не ответил на сохранение настроек</string>
+    <string name="settings_toast_export_done">Настройки экспортированы</string>
+    <string name="settings_toast_import_done">Настройки импортированы</string>
+    <string name="settings_toast_import_bad_file">Это не файл настроек BluZ</string>
+    <string name="settings_import_title">Импорт настроек</string>
+    <string name="settings_import_device_msg">Настройки из файла заменят настройки приложения и будут записаны в подключённый прибор, перезаписав его текущие настройки. Продолжить?</string>
+    <string name="settings_import_no_device_msg">Прибор не подключён. Изменятся только настройки приложения. Продолжить?</string>
+    <string name="settings_import_no_device_section_msg">В файле нет настроек прибора. Изменятся только настройки приложения, настройки прибора не затрагиваются. Продолжить?</string>
     <string name="batt_title">Калибровка АКБ</string>
     <string name="batt_voltage">Напряжение: %1$.2f В</string>
     <string name="batt_hint">введите измеренное</string>
