@@ -1,5 +1,6 @@
 package ru.starline.bluz
 
+import kotlin.math.pow
 import kotlin.math.round
 
 object DoseRateCalculator {
@@ -49,6 +50,26 @@ object DoseRateCalculator {
             spectrometerAverageCps = spectrometerAverageCps,
             alarmLevel = alarmLevel,
         )
+    }
+
+    /** MLEM-компенсированная мощность дозы по снапшоту; 0, если калибровка не задана. */
+    fun compensatedRate(snapshot: SpectrumSnapshot, config: HardwareConfigValues?): Float {
+        if (config == null) return 0f
+        if (config.calCoefficientA == 0f && config.calCoefficientB == 0f && config.calCoefficientC == 0f) return 0f
+        val channel = 4095.0
+        val maxEnergy = config.calCoefficientA * channel.pow(4) +
+            config.calCoefficientB * channel.pow(3) +
+            config.calCoefficientC * channel.pow(2) +
+            config.calCoefficientD * channel +
+            config.calCoefficientE
+        if (maxEnergy <= 0) return 0f
+        return DoseCalculator.calculateH10DoseSafe(
+            DoseCalculator.chiVectorOrg,
+            snapshot.counts.toDoubleArray(),
+            false,
+            snapshot.acquisitionTimeSeconds.toDouble(),
+            maxEnergy.toFloat()
+        ).toFloat()
     }
 
     fun cpsToMicroRoentgenPerHour(cps: Float, coefficient: Float): Float =

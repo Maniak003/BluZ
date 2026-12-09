@@ -23,7 +23,6 @@ import java.lang.Math.round
 import java.lang.Math.sqrt
 import java.util.Locale
 import kotlin.math.ln
-import kotlin.math.pow
 import androidx.core.graphics.createBitmap
 
 
@@ -55,7 +54,6 @@ class drawSpecter {
     public lateinit var imgView : ImageView
     public var mlemBuffer = DoubleArray(4096)
     private var updatingDnlCheckBox = false
-    var onCompMedCalculated: ((Float) -> Unit)? = null
     /** Рабочий буфер отрисовки: заполняется из снапшота при каждой перерисовке, данных не хранит. */
     private val sourceData: DoubleArray = DoubleArray(4096)
     public var tmpSpecterData: DoubleArray = DoubleArray(4096)
@@ -274,34 +272,6 @@ class drawSpecter {
 
         //analyzeChiVector(DoseCalculator.chiVectorOrg)
         //debugDoseCalculation(DoseCalculator.chiVectorOrg, sourceData, snapshot.acquisitionTimeSeconds.toDouble())
-
-        /* Проверим наличие калибровки */
-        val maxEnergy = hardwareConfig?.let(::maximumCalibratedEnergyKeV) ?: 0.0
-        val compensatedDose = if (
-            hardwareConfig != null &&
-            (hardwareConfig.calCoefficientA != 0f || hardwareConfig.calCoefficientB != 0f || hardwareConfig.calCoefficientC != 0f) &&
-            maxEnergy > 0
-        ) {
-            DoseCalculator.calculateH10DoseSafe(
-                DoseCalculator.chiVectorOrg,
-                sourceData,
-                false,
-                snapshot.acquisitionTimeSeconds.toDouble(),
-                maxEnergy.toFloat()
-            ).toFloat()
-        } else {
-            0f
-        }
-        onCompMedCalculated?.invoke(compensatedDose)
-    }
-
-    private fun maximumCalibratedEnergyKeV(config: HardwareConfigValues): Double {
-        val channel = 4095.0
-        return config.calCoefficientA * channel.pow(4) +
-            config.calCoefficientB * channel.pow(3) +
-            config.calCoefficientC * channel.pow(2) +
-            config.calCoefficientD * channel +
-            config.calCoefficientE
     }
 
     fun analyzeChiVector(chi: DoubleArray) {

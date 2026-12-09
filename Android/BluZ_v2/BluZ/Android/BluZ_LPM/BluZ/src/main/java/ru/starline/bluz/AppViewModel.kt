@@ -553,18 +553,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun updateCompensatedDose(rateMicroRoentgenPerHour: Float) {
-        _state.update { current ->
-            if (current.dose.compensatedRateMicroRoentgenPerHour == rateMicroRoentgenPerHour) {
-                current
-            } else {
-                current.copy(
-                    dose = current.dose.copy(compensatedRateMicroRoentgenPerHour = rateMicroRoentgenPerHour)
-                )
-            }
-        }
-    }
-
     private var commandSentAtMs = 0L
     private var commandTimeoutJob: Job? = null
 
@@ -711,13 +699,24 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         revision = current.measurements.revision + 1,
                     )
 
+                    /* MLEM-доза зависит только от спектра и калибровки: пересчитываем на каждом новом снапшоте, независимо от открытой вкладки */
+                    val compensatedRate = if (liveSpectrum != null && liveSpectrum !== current.measurements.liveSpectrum) {
+                        DoseRateCalculator.compensatedRate(
+                            liveSpectrum,
+                            hardwareConfig.activeConfig?.values ?: hardwareConfig.latestObserved?.values,
+                        )
+                    } else {
+                        current.dose.compensatedRateMicroRoentgenPerHour
+                    }
+
                     current.copy(
                         connection = current.connection.copy(
                             protocolReady = true,
                             deviceReady = true,
                         ),
                         measurements = measurements,
-                        dose = DoseRateCalculator.calculate(measurements, hardwareConfig.activeConfig),
+                        dose = DoseRateCalculator.calculate(measurements, hardwareConfig.activeConfig)
+                            .copy(compensatedRateMicroRoentgenPerHour = compensatedRate),
                         hardwareConfig = hardwareConfig,
                         hardwareLog = frame.logEntries.toList(),
                     )

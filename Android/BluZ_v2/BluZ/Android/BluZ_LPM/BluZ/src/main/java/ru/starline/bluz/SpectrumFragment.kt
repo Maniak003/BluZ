@@ -101,7 +101,6 @@ class SpectrumFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         val spectrumRenderer = drawSpecter()
-        spectrumRenderer.onCompMedCalculated = appViewModel::updateCompensatedDose
         liveRenderer = spectrumRenderer
         val cursorRenderer = drawCursor(
             spectrumRenderer = spectrumRenderer,

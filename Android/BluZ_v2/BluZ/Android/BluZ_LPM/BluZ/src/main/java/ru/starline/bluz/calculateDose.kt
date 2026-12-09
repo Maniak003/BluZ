@@ -17,7 +17,7 @@ import android.util.Log
  *  - Опционально — пересчёт в мощность дозы через `acquisitionTimeSec`
  *
  * **Безопасный вариант** [calculateH10DoseSafe] — дополнительно чистит NaN и отрицательные
- * значения АЦП. Используется в [drawSpecter.redrawSpecter] для расчёта MLEM-компенсированной
+ * значения АЦП. Используется в [DoseRateCalculator.compensatedRate] для расчёта MLEM-компенсированной
  * мощности дозы (`DoseDisplayState.compensatedRateMicroRoentgenPerHour`).
  */
 object DoseCalculator {
