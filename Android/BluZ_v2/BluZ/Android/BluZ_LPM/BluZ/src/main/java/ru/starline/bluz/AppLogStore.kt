@@ -66,7 +66,7 @@ object AppLogStore {
 
     private fun colorTag(level: Int): String = when (level) {
         0 -> " <font color=#FF0000>"
-        1 -> " <font color=#0000FF>"
+        1 -> " <font color=#4DA3FF>"
         2 -> " <font color=#FFFF00>"
         3 -> " <font color=#00FF00>"
         4 -> " <font color=#3F3F3F>"

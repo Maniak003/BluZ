@@ -110,7 +110,7 @@
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:layout_marginEnd="16dp"
             android:orientation="vertical">
 
             <TextView
@@ -124,7 +124,7 @@
                 android:textStyle="bold" />
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:gravity="bottom"
@@ -139,7 +139,7 @@
                     android:maxLines="1"
                     android:text="0.00"
                     android:textColor="@color/bz_accent"
-                    android:textSize="30sp" />
+                    android:textSize="20sp" />
 
                 <TextView
                     android:id="@+id/bzSpecDoseUnit"
@@ -148,6 +148,7 @@
                     android:layout_marginStart="4dp"
                     android:layout_marginBottom="4dp"
                     android:fontFamily="@font/bz_jetbrains_mono"
+                    android:maxLines="1"
                     android:text="@string/setup_unit_urh"
                     android:textColor="@color/bz_text_dim"
                     android:textSize="11sp" />
@@ -155,7 +156,7 @@
         </LinearLayout>
 
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical">
@@ -171,7 +172,7 @@
                 android:textStyle="bold" />
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:gravity="bottom"
@@ -186,7 +187,7 @@
                     android:maxLines="1"
                     android:text="0.00"
                     android:textColor="@color/bz_text"
-                    android:textSize="30sp" />
+                    android:textSize="20sp" />
 
                 <TextView
                     android:id="@+id/bzSpecAvgUnit"
@@ -195,6 +196,7 @@
                     android:layout_marginStart="4dp"
                     android:layout_marginBottom="4dp"
                     android:fontFamily="@font/bz_jetbrains_mono"
+                    android:maxLines="1"
                     android:text="@string/setup_unit_urh"
                     android:textColor="@color/bz_text_dim"
                     android:textSize="11sp" />
