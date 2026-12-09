@@ -79,6 +79,7 @@ class HistoryFragment : Fragment() {
 
         val btnHistoryLoad: Button = view.findViewById(R.id.buttonLoadHistory)
         val btnHistoryClear: ImageButton = view.findViewById(R.id.buttonClearHistory)
+        bindBleAvailability(appViewModel, listOf(btnHistoryLoad, btnHistoryClear))
         btnHistoryLoad.setOnClickListener {
             if (appViewModel.sendDeviceCommand(5u)) {
                 Toast.makeText(requireContext(), R.string.historyRequest, Toast.LENGTH_LONG).show()

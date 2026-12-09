@@ -107,7 +107,7 @@ class DoseFragment : Fragment() {
                     if (state.measurements.dosimeterSamples != drawnSamples) {
                         needsRedraw = true
                     }
-                    setControlsEnabled(listOf(btnClearDose), state.connection.deviceReady)
+                    setControlsEnabled(listOf(btnClearDose), state.connection.deviceReady && !state.connection.commandBusy)
                     redrawDozimeterIfNeeded()
                 }
             }

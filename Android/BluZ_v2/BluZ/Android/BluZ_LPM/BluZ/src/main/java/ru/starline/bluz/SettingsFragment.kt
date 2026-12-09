@@ -532,6 +532,7 @@ class SettingsFragment : Fragment() {
             settingsViews.aqureEdit, settingsViews.sampleTimeEdit
         )
         bindBleAvailability(
+            appViewModel,
             deviceSettingViews + listOf(settingsViews.btnWriteToDevice) + deviceActionButtons
         )
 
@@ -606,7 +607,7 @@ class SettingsFragment : Fragment() {
                 } else if (appViewModel.state.value.hardwareConfig.writePhase == HardwareConfigWritePhase.FAILED) {
                     Toast.makeText(requireContext(), R.string.settings_toast_write_timeout, Toast.LENGTH_SHORT).show()
                 }
-                setControlsEnabled(controls, enabled = appViewModel.state.value.connection.deviceReady)
+                setControlsEnabled(controls, enabled = appViewModel.state.value.connection.deviceReady && !appViewModel.state.value.connection.commandBusy)
             }
         }
 

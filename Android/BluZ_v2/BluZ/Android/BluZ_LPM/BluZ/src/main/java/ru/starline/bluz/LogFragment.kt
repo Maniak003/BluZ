@@ -111,6 +111,7 @@ class LogFragment : Fragment() {
             }
         }
 
+        bindBleAvailability(appViewModel, listOf(btnGetHWInfo, btnClearLog))
         val renderer = drawLogs()
         renderer.logView = view.findViewById(R.id.logScrolView)
         renderer.logsText = view.findViewById(R.id.logsText)

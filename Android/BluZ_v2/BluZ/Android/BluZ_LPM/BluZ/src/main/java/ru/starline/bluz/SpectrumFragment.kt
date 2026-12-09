@@ -538,7 +538,7 @@ class SpectrumFragment : Fragment() {
     }
 
     private fun renderSpectrumAvailability(state: AppUiState) {
-        val available = state.connection.protocolReady
+        val available = state.connection.protocolReady && !state.connection.commandBusy
         spectrometerButton?.isEnabled = available
         clearSpectrumButton?.isEnabled = available
     }

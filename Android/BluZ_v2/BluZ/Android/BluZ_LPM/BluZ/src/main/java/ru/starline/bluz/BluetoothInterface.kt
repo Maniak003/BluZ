@@ -46,6 +46,9 @@ import kotlin.system.exitProcess
  TX_UUID   : 0000fe82-8e22-4541-9d4c-21edae82ed19
 */
 
+/** Сколько ждать ответный кадр прибора на команду или запись конфига. */
+internal const val COMMAND_CONFIRM_TIMEOUT_MS = 7_000L
+
 /**
  * BLE-стек приложения: подключение к прибору BluZ через GATT, сборка фреймов из MTU-чанков,
  * проверка CRC и эмиссия [DeviceFrame] подписчикам.
@@ -95,7 +98,6 @@ class BluetoothInterface(private val context: Context) {
     private val payloadSize: Int = MAX_MTU - 3
     private val SUPPORTED_PROTOCOL_MAJOR: UInt = 1u
     private val HW_INFO_TIMEOUT_MS: Long = 6000L
-    private val CONFIG_WRITE_CONFIRM_TIMEOUT_MS: Long = 7_000L
     /** Интервал автонотификации прибора в секундах, задаётся после рукопожатия (0 - выключено) */
     private val NOTIFICATION_INTERVAL_S: Int = 5
     private var writePending = false
@@ -897,7 +899,7 @@ class BluetoothInterface(private val context: Context) {
     /** Sends the full configuration; the next complete frame is flagged [DeviceFrameUpdate.confirmsConfigWrite], a timeout calls [onFailure]. */
     @OptIn(ExperimentalUnsignedTypes::class)
     fun sendConfig(
-        timeoutMs: Long = CONFIG_WRITE_CONFIRM_TIMEOUT_MS,
+        timeoutMs: Long = COMMAND_CONFIRM_TIMEOUT_MS,
         onFailure: () -> Unit,
         config: HardwareConfigValues,
     ): ConfigWriteRequest {

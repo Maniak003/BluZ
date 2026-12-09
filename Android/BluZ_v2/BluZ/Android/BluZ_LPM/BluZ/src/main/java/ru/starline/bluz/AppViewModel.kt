@@ -2,9 +2,12 @@ package ru.starline.bluz
 
 import android.util.Log
 import android.app.Application
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -449,7 +452,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Запускает запись; итог (`true` - подтверждена, `false` - отказ или таймаут) приходит в [configWriteResults]. */
     fun writeHardwareConfig(config: HardwareConfigValues): Boolean {
         val bluetooth = observedBluetooth ?: return false
-        if (!_state.value.connection.deviceReady) return false
+        if (!_state.value.connection.deviceReady || !beginCommand()) return false
 
         _state.update { current ->
             current.copy(
@@ -461,6 +464,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         bluetooth.sendConfig(
             onFailure = {
+                endCommand()
                 _state.update { current ->
                     current.copy(
                         hardwareConfig = current.hardwareConfig.copy(
@@ -555,16 +559,44 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private var commandSentAtMs = 0L
+    private var commandTimeoutJob: Job? = null
+
+    /** Занимает прибор под одну команду; `false`, если предыдущая ещё ждёт ответного кадра. */
+    private fun beginCommand(): Boolean {
+        if (_state.value.connection.commandBusy) return false
+        commandSentAtMs = SystemClock.elapsedRealtime()
+        setCommandBusy(true)
+        commandTimeoutJob?.cancel()
+        commandTimeoutJob = viewModelScope.launch {
+            delay(COMMAND_CONFIRM_TIMEOUT_MS)
+            setCommandBusy(false)
+        }
+        return true
+    }
+
+    private fun endCommand() {
+        commandTimeoutJob?.cancel()
+        setCommandBusy(false)
+    }
+
+    private fun setCommandBusy(busy: Boolean) {
+        _state.update { current ->
+            if (current.connection.commandBusy == busy) current
+            else current.copy(connection = current.connection.copy(commandBusy = busy))
+        }
+    }
+
     fun sendDeviceCommand(command: UByte): Boolean {
         val bluetooth = observedBluetooth ?: return false
-        if (!_state.value.connection.protocolReady) return false
+        if (!_state.value.connection.protocolReady || !beginCommand()) return false
         bluetooth.sendCommand(command)
         return true
     }
 
     fun sendBatteryCalibration(voltage: Float): Boolean {
         val bluetooth = observedBluetooth ?: return false
-        if (!_state.value.connection.deviceReady) return false
+        if (!_state.value.connection.deviceReady || !beginCommand()) return false
         bluetooth.sendBatteryCalibration(voltage)
         return true
     }
@@ -575,6 +607,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             btt.status.collect { status ->
+                if (status !is BleStatus.Connected) endCommand()
                 _state.update { current ->
                     current.copy(
                         connection = current.connection.copy(
@@ -601,6 +634,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             btt.deviceFrameUpdates.collect { update ->
                 val frame = update.frame
+                if (frame.headerReceivedAtMs >= commandSentAtMs) endCommand()
                 val updatesActiveConfig = frame.initialConfiguration || update.confirmsConfigWrite
                 val current = _state.value
                 val configValues = frame.hardwareConfig.toStateValues(

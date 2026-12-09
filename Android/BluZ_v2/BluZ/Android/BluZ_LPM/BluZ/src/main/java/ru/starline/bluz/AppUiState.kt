@@ -86,6 +86,8 @@ data class DeviceConnectionState(
     val status: BleStatus = BleStatus.Disconnected,
     val protocolReady: Boolean = false,
     val deviceReady: Boolean = false,
+    /** Команда отправлена, ответного кадра ещё нет: новые команды не принимаются. */
+    val commandBusy: Boolean = false,
     val connectedAddress: String? = null,
     val rssiDbm: Int? = null,
 )
