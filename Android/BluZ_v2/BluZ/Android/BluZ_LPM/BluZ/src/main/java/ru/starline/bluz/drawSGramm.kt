@@ -3,7 +3,6 @@ package ru.starline.bluz
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
 import android.os.Build
 import android.util.Log
 import android.widget.ImageView
@@ -28,15 +27,25 @@ class drawSGramm(private val buffer: SpectrogramBuffer) {
     // Создаем битмап и канвас только когда размеры известны
     private lateinit var sGramCanvas: Canvas
     private lateinit var sGramBitmap: Bitmap
-    /** Спектрограмма в разрешении буфера (колонки x строки кольца), на экран масштабируется целиком. */
-    private lateinit var rowBitmap: Bitmap
-    private val rowPixels = IntArray(SpectrogramBuffer.COLS)
+    /**
+     * Кольцо готовых пиксельных рядов hSize x vSize: новый ряд пишется в [head], на экран кольцо выводится
+     * двумя сегментами 1:1. Одна ячейка буфера попадает ровно в один пиксель, значения внутри пикселя
+     * сворачиваются максимумом: по колонкам (hSize < COLS) и по времени ([framesPerRow] кадров на ряд).
+     */
+    private lateinit var ringBitmap: Bitmap
+    private lateinit var rowMax: DoubleArray
+    private lateinit var rowPixels: IntArray
+    private lateinit var colFrom: IntArray
+    private lateinit var colTo: IntArray
     private val srcRect = android.graphics.Rect()
-    private val dstRect = android.graphics.RectF()
-    private val scalePaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val dstRect = android.graphics.Rect()
+    private var framesPerRow = 1
+    private var filled = 0
+    private var head = 0
+    private var rowsUsed = 0
 
-    private var spectrumMax = Double.NEGATIVE_INFINITY
-    private var spectrumMin = Double.POSITIVE_INFINITY
+    /** Верх шкалы цвета: максимум последних рядов, медленно затухающий; низ шкалы — 0. */
+    private var scaleMax = 0.0
 
     fun interpolateColor(progress: Float, stops: List<ColorStop>): Int {
         // Ограничиваем прогресс от 0.0 до 1.0
@@ -119,8 +128,6 @@ class drawSGramm(private val buffer: SpectrogramBuffer) {
         hSize = hSz
         vSize = vSz
         imageView = targetView
-        spectrumMax = Double.NEGATIVE_INFINITY
-        spectrumMin = Double.POSITIVE_INFINITY
 
         for (i: Int in 1 until clr.size - 1) {
             val hue = i * 270f / clr.size               // От 0 до ~270 градусов
@@ -132,9 +139,13 @@ class drawSGramm(private val buffer: SpectrogramBuffer) {
         //clr = generateTemperaturePalette(256)
         sGramBitmap = createBitmap(hSize, vSize)
         sGramCanvas = Canvas(sGramBitmap)
-        if (!this::rowBitmap.isInitialized) {
-            rowBitmap = createBitmap(SpectrogramBuffer.COLS, SpectrogramBuffer.ROWS)
-        }
+        framesPerRow = (SpectrogramBuffer.ROWS + vSize - 1) / vSize
+        ringBitmap = createBitmap(hSize, vSize)
+        rowMax = DoubleArray(hSize)
+        rowPixels = IntArray(hSize)
+        colFrom = IntArray(hSize) { x -> x * SpectrogramBuffer.COLS / hSize }
+        colTo = IntArray(hSize) { x -> maxOf(colFrom[x] + 1, (x + 1) * SpectrogramBuffer.COLS / hSize) }
+        resetRing()
         isInitialized = true
         targetView.setImageBitmap(sGramBitmap)
     }
@@ -144,7 +155,15 @@ class drawSGramm(private val buffer: SpectrogramBuffer) {
         if (isInitialized) targetView.setImageBitmap(sGramBitmap)
     }
 
-    /* Перерисовка спектрограммы */
+    private fun resetRing() {
+        ringBitmap.eraseColor(Color.BLACK)
+        scaleMax = 0.0
+        filled = framesPerRow
+        head = vSize - 1
+        rowsUsed = 0
+    }
+
+    /* Перерисовка спектрограммы: полная пересобирает кольцо из буфера, обычная добавляет последнюю строку */
     @RequiresApi(Build.VERSION_CODES.Q)
     @OptIn(ExperimentalUnsignedTypes::class)
     fun redraw(fullRedraw: Boolean = false) {
@@ -154,79 +173,66 @@ class drawSGramm(private val buffer: SpectrogramBuffer) {
     private fun redrawNow(fullRedraw: Boolean) {
         if (!isInitialized || !this::sGramCanvas.isInitialized) return
 
-        if (fullRedraw) {
-            spectrumMax = Double.NEGATIVE_INFINITY
-            spectrumMin = Double.POSITIVE_INFINITY
-            for (row: Int in 0 until SpectrogramBuffer.ROWS) {
-                for (col: Int in 0 until SpectrogramBuffer.COLS) {
-                    val value = buffer[row, col]
-                    if (value.isFinite()) {
-                        if (spectrumMax < value) spectrumMax = value
-                        if (spectrumMin > value) spectrumMin = value
-                    }
-                }
-            }
-        } else {
-            val row = (buffer.index - 1).mod(SpectrogramBuffer.ROWS)
-            for (col: Int in 0 until SpectrogramBuffer.COLS) {
-                val value = buffer[row, col]
-                if (value.isFinite()) {
-                    if (spectrumMax < value) spectrumMax = value
-                    if (spectrumMin > value) spectrumMin = value
-                }
-            }
-        }
-
-        if (!spectrumMax.isFinite() || !spectrumMin.isFinite() || spectrumMax == spectrumMin) {
-            sGramBitmap.eraseColor(Color.BLACK)
-            imageView?.invalidate()
-            return
-        }
-
-        val kfColor = (clr.size - 1).toFloat() / (spectrumMax - spectrumMin).toFloat()
-        val cols = SpectrogramBuffer.COLS
         val rows = SpectrogramBuffer.ROWS
-
-        /* Строка буфера -> строка пикселей rowBitmap (в физическом порядке кольца) */
-        fun writeRow(row: Int) {
-            for (col: Int in 0 until cols) {
-                val normalized = (buffer[row, col] - spectrumMin).toFloat() * kfColor
-                rowPixels[col] = clr[normalized.toInt().coerceIn(0, clr.size - 1)]
-            }
-            rowBitmap.setPixels(rowPixels, 0, cols, 0, row, cols, 1)
-        }
-
         if (fullRedraw) {
-            rowBitmap.eraseColor(Color.BLACK)
-            for (row: Int in 0 until buffer.count) {
-                writeRow(row)
+            resetRing()
+            val count = minOf(buffer.count, vSize * framesPerRow)
+            val first = buffer.index - count
+            for (i: Int in 0 until count) {
+                appendRow((first + i).mod(rows))
             }
-        } else {
-            writeRow((buffer.index - 1).mod(rows))
+        } else if (buffer.count > 0) {
+            appendRow((buffer.index - 1).mod(rows))
         }
 
-        /*
-         * Хронологический порядок: старые строки сверху, новые снизу, при переполнении картинка
-         * скользит вверх. Кольцо [index, rows) — старшая часть, [0, index) — младшая.
-         */
-        val count = buffer.count
-        val kfVSize = sGramCanvas.height.toFloat() / rows
-        val dstWidth = sGramCanvas.width.toFloat()
-        fun drawSegment(from: Int, to: Int, dstTopRow: Int) {
-            if (to <= from) return
-            srcRect.set(0, from, cols, to)
-            dstRect.set(0f, dstTopRow * kfVSize, dstWidth, (dstTopRow + to - from) * kfVSize)
-            sGramCanvas.drawBitmap(rowBitmap, srcRect, dstRect, scalePaint)
-        }
+        /* Хронологический порядок: старые ряды сверху, новые снизу; head — самый новый ряд кольца */
         sGramBitmap.eraseColor(Color.BLACK)
-        if (count < rows) {
-            drawSegment(0, count, 0)
+        if (rowsUsed < vSize) {
+            drawSegment(0, rowsUsed, 0)
         } else {
-            val index = buffer.index
-            drawSegment(index, rows, 0)
-            drawSegment(0, index, rows - index)
+            drawSegment(head + 1, vSize, 0)
+            drawSegment(0, head + 1, vSize - head - 1)
         }
-
         imageView?.invalidate()
+    }
+
+    private fun drawSegment(from: Int, to: Int, dstTop: Int) {
+        if (to <= from) return
+        srcRect.set(0, from, hSize, to)
+        dstRect.set(0, dstTop, hSize, dstTop + to - from)
+        sGramCanvas.drawBitmap(ringBitmap, srcRect, dstRect, null)
+    }
+
+    /* Строка буфера -> максимум в текущий ряд кольца; ряд перекрашивается целиком, цвет фиксируется при записи */
+    private fun appendRow(row: Int) {
+        if (filled >= framesPerRow) {
+            head = (head + 1) % vSize
+            if (rowsUsed < vSize) rowsUsed++
+            filled = 0
+        }
+        var rowPeak = 0.0
+        for (x: Int in 0 until hSize) {
+            var value = 0.0
+            for (col: Int in colFrom[x] until colTo[x]) {
+                val cell = buffer[row, col]
+                if (cell.isFinite() && cell > value) value = cell
+            }
+            if (filled > 0 && rowMax[x] > value) value = rowMax[x]
+            rowMax[x] = value
+            if (value > rowPeak) rowPeak = value
+        }
+        filled++
+
+        scaleMax = maxOf(rowPeak, scaleMax * SCALE_DECAY)
+        val kfColor = if (scaleMax > 0.0) (clr.size - 1) / scaleMax else 0.0
+        for (x: Int in 0 until hSize) {
+            rowPixels[x] = clr[(rowMax[x] * kfColor).toInt().coerceIn(0, clr.size - 1)]
+        }
+        ringBitmap.setPixels(rowPixels, 0, hSize, 0, head, hSize, 1)
+    }
+
+    private companion object {
+        /** Затухание верха шкалы за одну строку буфера: после одиночной вспышки шкала возвращается за сотни строк. */
+        const val SCALE_DECAY = 0.999
     }
 }
