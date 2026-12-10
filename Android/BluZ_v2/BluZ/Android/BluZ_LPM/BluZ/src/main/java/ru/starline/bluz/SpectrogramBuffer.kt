@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.SharedFlow
  */
 class SpectrogramBuffer {
     private var data: Array<DoubleArray>? = null
+    /** Секунды между кадрами, из которых получена строка; нужны для перевода counts в CPS. */
+    private val intervals = IntArray(ROWS)
     private val _updates = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** Сигнал о записи новой строки; сами данные читаются через [get], [index] и [count]. */
@@ -26,11 +28,19 @@ class SpectrogramBuffer {
     var count: Int = 0
         private set
 
-    operator fun get(row: Int, col: Int): Double = data?.get(row)?.get(col) ?: 0.0
+    /** Скорость счёта ячейки, импульсов в секунду; для ещё не записанной строки 0. */
+    fun cps(row: Int, col: Int): Double {
+        val seconds = intervals[row]
+        return if (seconds > 0) (data?.get(row)?.get(col) ?: 0.0) / seconds else 0.0
+    }
 
-    /** Записывает строку: [delta], свёрнутая до [COLS] колонок, каналы до [rejectedChannels] не суммируются. */
-    fun write(delta: ImmutableDoubleSeries, rejectedChannels: Int) {
+    /**
+     * Записывает строку: [delta], свёрнутая до [COLS] колонок, каналы до [rejectedChannels] не суммируются.
+     * [seconds] — время между кадрами, по которым получена [delta].
+     */
+    fun write(delta: ImmutableDoubleSeries, rejectedChannels: Int, seconds: Int) {
         val buffer = data ?: Array(ROWS) { DoubleArray(COLS) }.also { data = it }
+        intervals[index] = seconds
         val convert1024 = when (delta.size) {
             2048 -> 2
             4096 -> 4

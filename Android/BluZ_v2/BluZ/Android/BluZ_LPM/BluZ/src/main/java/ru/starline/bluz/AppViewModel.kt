@@ -737,14 +737,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Одна строка спектрограммы на каждый новый снапшот живого спектра; кадры без спектра строку не пишут. */
+    /**
+     * Одна строка спектрограммы на каждый новый снапшот живого спектра; кадры без спектра строку не пишут.
+     * Время строки — разность времени набора с предыдущим снапшотом; если оно не выросло (сброс набора), строка пропускается.
+     */
     private fun writeSpectrogramRow(state: AppUiState) {
         val snapshot = state.measurements.liveSpectrum ?: return
-        if (snapshot === lastSpectrogramSnapshot) return
+        val previous = lastSpectrogramSnapshot
+        if (snapshot === previous) return
         lastSpectrogramSnapshot = snapshot
         val delta = snapshot.delta ?: return
         if (!state.spectrogramActive) return
-        spectrogram.write(delta, state.appSettings.graph.rejectedChannels.coerceAtLeast(0))
+        val seconds = snapshot.acquisitionTimeSeconds.toLong() - (previous?.acquisitionTimeSeconds?.toLong() ?: return)
+        if (seconds <= 0) return
+        spectrogram.write(delta, state.appSettings.graph.rejectedChannels.coerceAtLeast(0), seconds.toInt())
     }
 
     fun setStatusClockPage(pageIndex: Int) {
