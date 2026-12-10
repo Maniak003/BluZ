@@ -83,16 +83,16 @@ class SpectrogrammaFragment : Fragment() {
 
             renderer.init(hSize, vSize, sGramView)
             // Первая отрисовка после layout; при последующих открытиях её делает коллектор ниже
-            if (isResumed) renderer.redraw(fullRedraw = true)
+            if (isResumed) renderer.redraw()
         }
         // doOnLayout выполнится, когда у sGramView появятся реальные размеры
         sGramView.doOnLayout { initRenderer() }
 
-        /* Пока вкладка видна, каждая новая строка рисуется сразу; на открытии — одна полная отрисовка */
+        /* Пока вкладка видна, каждая новая строка вызывает полную перерисовку; на открытии — тоже */
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 // isLaidOut не проверяем: после отсоединения от окна он false до следующего layout, а перерисовка нужна сразу
-                if (renderer.isInitialized) renderer.redraw(fullRedraw = true)
+                if (renderer.isInitialized) renderer.redraw()
                 appViewModel.spectrogram.updates.collect { renderer.redraw() }
             }
         }

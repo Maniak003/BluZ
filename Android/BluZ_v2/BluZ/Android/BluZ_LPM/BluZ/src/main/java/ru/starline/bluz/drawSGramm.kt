@@ -157,26 +157,22 @@ class drawSGramm(private val buffer: SpectrogramBuffer) {
         rowsUsed = 0
     }
 
-    /* Перерисовка спектрограммы: полная пересобирает кольцо из буфера, обычная добавляет последнюю строку */
+    /* Перерисовка спектрограммы: каждый раз пересобирает кольцо из буфера и рисует весь битмап */
     @RequiresApi(Build.VERSION_CODES.Q)
     @OptIn(ExperimentalUnsignedTypes::class)
-    fun redraw(fullRedraw: Boolean = false) {
-        redrawNow(fullRedraw)
+    fun redraw() {
+        redrawNow()
     }
 
-    private fun redrawNow(fullRedraw: Boolean) {
+    private fun redrawNow() {
         if (!isInitialized || !this::sGramCanvas.isInitialized) return
 
         val rows = SpectrogramBuffer.ROWS
-        if (fullRedraw) {
-            resetRing()
-            val count = minOf(buffer.count, vSize * framesPerRow)
-            val first = buffer.index - count
-            for (i: Int in 0 until count) {
-                appendRow((first + i).mod(rows))
-            }
-        } else if (buffer.count > 0) {
-            appendRow((buffer.index - 1).mod(rows))
+        resetRing()
+        val count = minOf(buffer.count, vSize * framesPerRow)
+        val first = buffer.index - count
+        for (i: Int in 0 until count) {
+            appendRow((first + i).mod(rows))
         }
 
         sGramBitmap.eraseColor(Color.BLACK)
