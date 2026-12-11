@@ -36,6 +36,14 @@ class App : Application() {
         installCrashLogHandler()
         ThemePrefs.apply(ThemePrefs.isDayTheme(this))
 
+        AppLogStore.levelThreshold = AppPreferences(this).loadAppSettings().applicationLogLevel
+        AppLogStore.append(
+            "App started: BluZ ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), " +
+                "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), " +
+                "${Build.MANUFACTURER} ${Build.MODEL}",
+            1
+        )
+
         MapKitFactory.setApiKey(BuildConfig.MAPKIT_API_KEY)
         MapKitFactory.initialize(this)
     }

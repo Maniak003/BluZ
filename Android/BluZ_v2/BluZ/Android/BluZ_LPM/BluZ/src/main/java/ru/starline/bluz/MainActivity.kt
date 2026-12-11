@@ -283,9 +283,6 @@ public class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         applySystemBarsForTheme()
-        if (savedInstanceState != null) {
-            AppLogStore.append("Second create !", 0)
-        }
         val mainLayout = findViewById<View>(R.id.main)
         /* Использование всего экрана, место занятое челкой, тоже используется. */
         //enableEdgeToEdge()

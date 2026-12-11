@@ -58,16 +58,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var dosimeterDao: DosimeterDao? = null
     private val spectrumCalibration = energyCalculator()
 
-    init {
-        AppLogStore.levelThreshold = initialAppSettings.applicationLogLevel
-        AppLogStore.append(
-            "App started: BluZ ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), " +
-                "Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}), " +
-                "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
-            1
-        )
-    }
-
     fun observeDetectorDao(dao: DosimeterDao) {
         if (dosimeterDao === dao) return
         dosimeterDao = dao
