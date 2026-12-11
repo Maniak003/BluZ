@@ -124,12 +124,13 @@ class drawSGramm(private val buffer: SpectrogramBuffer) {
 
         clr.fill(0)
         if (ThemePrefs.isDayTheme(targetView.context)) {
-            /* Светлая тема: фон белый, чем больше значение, тем темнее и насыщеннее */
+            /* Светлая тема: фон белый, поэтому ни одна точка палитры не светлая: от синего к тёмно-красному */
             val dayStops = listOf(
-                ColorStop(0.0f, Color.WHITE),
-                ColorStop(0.25f, "#FFD966".toColorInt()),
-                ColorStop(0.5f, "#FF8800".toColorInt()),
-                ColorStop(0.75f, "#D00000".toColorInt()),
+                ColorStop(0.0f, "#3B6FD8".toColorInt()),
+                ColorStop(0.25f, "#00A0C0".toColorInt()),
+                ColorStop(0.5f, "#2EA043".toColorInt()),
+                ColorStop(0.7f, "#E89A00".toColorInt()),
+                ColorStop(0.85f, "#D00000".toColorInt()),
                 ColorStop(1.0f, "#300000".toColorInt())
             )
             for (i: Int in 1 until clr.size) {

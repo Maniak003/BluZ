@@ -165,6 +165,10 @@ class drawSpecter {
         val colorHistogramBackgroundLog = colors.spectrumBarBackgroundLogarithmic ?: ContextCompat.getColor(context, R.color.specterColorFoneLgGisto)
         Log.i("BluZ-BT", "Draw specter.")
         val paintMarker = Paint()
+        val paintMarkerOutline = Paint()
+        val paintMarkerInner = Paint()
+        val hsv = FloatArray(3)
+        val isDayTheme = ThemePrefs.isDayTheme(context)
         val hasCoef = (hardwareConfig?.cpsToMicroRoentgenPerHour ?: 0f) > 0f
         val doze = state.dose.currentRateMicroRoentgenPerHour
             ?: state.measurements.cp1s?.toFloat()
@@ -217,6 +221,8 @@ class drawSpecter {
         xSize = HSize.toDouble() / ResolutionSpectr * zoom
 
         paintMarker.strokeWidth = 5.0f
+        paintMarkerOutline.strokeWidth = 7.0f
+        paintMarkerInner.strokeWidth = 5.0f
 
         val isLineGraph = graphType == 0
         /* Поиск максимального значения массива MLEM */
@@ -259,7 +265,17 @@ class drawSpecter {
                         } else {
                             paintMarker.color = Color.MAGENTA
                         }
-                        specCanvas.drawPoint(x, logarithmicY, paintMarker)
+                        if (isDayTheme) {
+                            /* День: тёмный контур 7x7, яркий квадрат 5x5 в центре */
+                            Color.colorToHSV(paintMarker.color, hsv)
+                            hsv[2] *= 0.45f
+                            paintMarkerOutline.color = Color.HSVToColor(hsv)
+                            specCanvas.drawPoint(x, logarithmicY, paintMarkerOutline)
+                            paintMarkerInner.color = paintMarker.color
+                            specCanvas.drawPoint(x, logarithmicY, paintMarkerInner)
+                        } else {
+                            specCanvas.drawPoint(x, logarithmicY, paintMarker)
+                        }
                     }
                 }
             )

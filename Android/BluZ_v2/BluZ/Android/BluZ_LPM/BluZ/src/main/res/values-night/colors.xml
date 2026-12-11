@@ -40,6 +40,7 @@
     <color name="specterColorLin">#4677F1</color>
     <color name="specterColorLog">#185A75</color>
     <color name="specterColorLinGisto">#F4A621</color>
+    <color name="activeColorCursor">#81FF4A</color>
     <color name="ColorDosimeter">#81FF4A</color>
     <color name="ColorDosimeterSMA">#F8E117</color>
 </resources>
