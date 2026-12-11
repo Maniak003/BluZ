@@ -153,7 +153,7 @@ class drawSpecter {
         val zoom = graphSettings.spectrumZoom.takeIf { it > 0f } ?: 1f
         val horizontalOffset = displayState.horizontalOffset.coerceAtLeast(0f)
         val graphType = if (graphSettings.spectrumType == SpectrumGraphType.LINE) 0 else 1
-        val colors = graphSettings.colors
+        val colors = graphSettings.activeColors(imgView.context)
         val context = imgView.context
         val colorLinear = colors.spectrumLineLinear ?: ContextCompat.getColor(context, R.color.specterColorLin)
         val colorLog = colors.spectrumLineLogarithmic ?: ContextCompat.getColor(context, R.color.specterColorLog)
@@ -337,7 +337,7 @@ class drawSpecter {
     fun clearSpecter() {
         //Log.d("BluZ-BT", "Clear specter.")
         if ((HSize > 0) and (VSize > 0)) {
-            specCanvas.drawColor(Color.argb(255, 0, 0, 0))
+            specCanvas.drawColor(ContextCompat.getColor(imgView.context, R.color.bz_graph_bg))
             imgView.setImageBitmap(specBitmap)
         } else {
             Log.e("BluZ-BT", "HSize: $HSize, VSize: $VSize")
@@ -353,7 +353,7 @@ class drawSpecter {
         }
         dnlCorrector.reset()
         if ((HSize > 0) and (VSize > 0)) {
-            specCanvas.drawColor(Color.argb(255, 0, 0, 0))
+            specCanvas.drawColor(ContextCompat.getColor(imgView.context, R.color.bz_graph_bg))
             imgView.setImageBitmap(specBitmap)
         } else {
             Log.e("BluZ-BT", "HSize: $HSize, VSize: $VSize")

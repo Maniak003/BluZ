@@ -60,7 +60,9 @@ data class GraphColors(
 )
 
 data class GraphSettings(
+    /** Цвета ночной темы (ключи prefs без суффикса — как до разделения тем). */
     val colors: GraphColors = GraphColors(),
+    val colorsDay: GraphColors = GraphColors(),
     val spectrumType: SpectrumGraphType = SpectrumGraphType.LINE,
     val smoothingWindow: Int = 5,
     val rejectedChannels: Int = 10,

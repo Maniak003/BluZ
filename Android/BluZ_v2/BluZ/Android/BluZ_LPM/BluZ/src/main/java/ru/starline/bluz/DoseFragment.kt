@@ -99,7 +99,7 @@ class DoseFragment : Fragment() {
                 needsRedraw = true
                 appViewModel.state.collect { state ->
                     renderDoseReadouts(state)
-                    val colors = state.appSettings.graph.colors
+                    val colors = state.appSettings.graph.activeColors(requireContext())
                     if (renderer.graphColors != colors) {
                         renderer.graphColors = colors
                         needsRedraw = true

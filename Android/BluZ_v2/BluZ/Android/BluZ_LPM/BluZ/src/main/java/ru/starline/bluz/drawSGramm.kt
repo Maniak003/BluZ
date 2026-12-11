@@ -11,6 +11,7 @@ import androidx.core.graphics.drawable.DrawableCompat
 import kotlin.random.Random
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.toColorInt
+import androidx.core.content.ContextCompat
 
 /**
  * Created by ed on 03,ноябрь,2026
@@ -124,17 +125,31 @@ class drawSGramm(private val buffer: SpectrogramBuffer) {
         vSize = vSz
         imageView = targetView
 
-        for (i: Int in 1 until clr.size - 1) {
-            val hue = i * 270f / clr.size               // От 0 до ~270 градусов
-            val hsv = floatArrayOf(hue, 1.0f, 1.0f)     // Насыщенность и яркость = 100%
-            clr[256 - i] = Color.HSVToColor(hsv)
+        clr.fill(0)
+        if (ThemePrefs.isDayTheme(targetView.context)) {
+            /* Светлая тема: фон белый, чем больше значение, тем темнее и насыщеннее */
+            val dayStops = listOf(
+                ColorStop(0.0f, Color.WHITE),
+                ColorStop(0.25f, "#FFD966".toColorInt()),
+                ColorStop(0.5f, "#FF8800".toColorInt()),
+                ColorStop(0.75f, "#D00000".toColorInt()),
+                ColorStop(1.0f, "#300000".toColorInt())
+            )
+            for (i: Int in 1 until clr.size) {
+                clr[i] = interpolateColor(i.toFloat() / (clr.size - 1), dayStops)
+            }
+        } else {
+            for (i: Int in 1 until clr.size - 1) {
+                val hue = i * 270f / clr.size               // От 0 до ~270 градусов
+                val hsv = floatArrayOf(hue, 1.0f, 1.0f)     // Насыщенность и яркость = 100%
+                clr[256 - i] = Color.HSVToColor(hsv)
+            }
         }
-        clr[0] = 0
-
         //clr = generateTemperaturePalette(256)
         sGramBitmap = createBitmap(hSize, vSize)
         sGramCanvas = Canvas(sGramBitmap)
-        framesPerRow = (SpectrogramBuffer.ROWS + vSize - 1) / vSize
+        /* Округляем вниз: полный буфер должен давать не меньше vSize строк, иначе снизу остаётся пустая полоса */
+        framesPerRow = (SpectrogramBuffer.ROWS / vSize).coerceAtLeast(1)
         ringValues = FloatArray(hSize * vSize)
         rowMax = DoubleArray(hSize)
         rowPixels = IntArray(hSize)
@@ -175,7 +190,7 @@ class drawSGramm(private val buffer: SpectrogramBuffer) {
             appendRow((first + i).mod(rows))
         }
 
-        sGramBitmap.eraseColor(Color.BLACK)
+        sGramBitmap.eraseColor(ContextCompat.getColor(imageView!!.context, R.color.bz_graph_bg))
         if (rowsUsed > 0) {
             /* Поиск максимального и минимального значений для раскраски */
             var maxValue = 0f

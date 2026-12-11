@@ -22,3 +22,11 @@ fun GraphColors.background(type: SpectrumGraphType, context: Context): Pair<Int,
         (spectrumBarBackgroundLinear ?: ContextCompat.getColor(context, R.color.specterColorFoneGisto)) to
             (spectrumBarBackgroundLogarithmic ?: ContextCompat.getColor(context, R.color.specterColorFoneLgGisto))
     }
+
+/** Цвета графиков активной темы: дневной или ночной набор. */
+fun GraphSettings.activeColors(context: Context): GraphColors =
+    if (ThemePrefs.isDayTheme(context)) colorsDay else colors
+
+/** Копия настроек с заменой цветов активной темы. */
+fun GraphSettings.withActiveColors(context: Context, newColors: GraphColors): GraphSettings =
+    if (ThemePrefs.isDayTheme(context)) copy(colorsDay = newColors) else copy(colors = newColors)

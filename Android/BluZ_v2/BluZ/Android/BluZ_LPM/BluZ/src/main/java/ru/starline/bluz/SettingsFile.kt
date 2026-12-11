@@ -20,19 +20,6 @@ object SettingsFile {
 
     /** [device] == null — секция прибора не пишется (прибор не подключён, настоящей конфигурации нет). */
     fun encode(app: AppSettings, device: HardwareConfigValues?): String {
-        val colors = app.graph.colors
-        val colorsJson = JSONObject()
-        colorsJson.putColor("dosimeter", colors.dosimeter)
-        colorsJson.putColor("dosimeterSma", colors.dosimeterSma)
-        colorsJson.putColor("spectrumLineLinear", colors.spectrumLineLinear)
-        colorsJson.putColor("spectrumLineLogarithmic", colors.spectrumLineLogarithmic)
-        colorsJson.putColor("spectrumLineBackgroundLinear", colors.spectrumLineBackgroundLinear)
-        colorsJson.putColor("spectrumLineBackgroundLogarithmic", colors.spectrumLineBackgroundLogarithmic)
-        colorsJson.putColor("spectrumBarLinear", colors.spectrumBarLinear)
-        colorsJson.putColor("spectrumBarLogarithmic", colors.spectrumBarLogarithmic)
-        colorsJson.putColor("spectrumBarBackgroundLinear", colors.spectrumBarBackgroundLinear)
-        colorsJson.putColor("spectrumBarBackgroundLogarithmic", colors.spectrumBarBackgroundLogarithmic)
-
         val graphJson = JSONObject()
             .put("spectrumType", app.graph.spectrumType.name)
             .put("smoothingWindow", app.graph.smoothingWindow)
@@ -40,7 +27,8 @@ object SettingsFile {
             .putFloat("spectrumZoom", app.graph.spectrumZoom)
             .put("paddingLeft", app.graph.paddingLeft)
             .put("paddingRight", app.graph.paddingRight)
-            .put("colors", colorsJson)
+            .put("colors", encodeColors(app.graph.colors))
+            .put("colorsDay", encodeColors(app.graph.colorsDay))
 
         val appJson = JSONObject()
             .put("doseUnit", app.doseUnitMode.name)
@@ -101,9 +89,7 @@ object SettingsFile {
 
         val appJson = root.optJSONObject("app") ?: JSONObject()
         val graphJson = appJson.optJSONObject("graph") ?: JSONObject()
-        val colorsJson = graphJson.optJSONObject("colors") ?: JSONObject()
         val baseGraph = baseApp.graph
-        val baseColors = baseGraph.colors
         val app = baseApp.copy(
             doseUnitMode = appJson.optEnum("doseUnit", baseApp.doseUnitMode),
             showBatteryPercent = appJson.optBoolean("showBatteryPercent", baseApp.showBatteryPercent),
@@ -121,18 +107,8 @@ object SettingsFile {
                     ?: baseGraph.spectrumZoom,
                 paddingLeft = graphJson.optInt("paddingLeft", baseGraph.paddingLeft),
                 paddingRight = graphJson.optInt("paddingRight", baseGraph.paddingRight),
-                colors = GraphColors(
-                    dosimeter = colorsJson.optColor("dosimeter", baseColors.dosimeter),
-                    dosimeterSma = colorsJson.optColor("dosimeterSma", baseColors.dosimeterSma),
-                    spectrumLineLinear = colorsJson.optColor("spectrumLineLinear", baseColors.spectrumLineLinear),
-                    spectrumLineLogarithmic = colorsJson.optColor("spectrumLineLogarithmic", baseColors.spectrumLineLogarithmic),
-                    spectrumLineBackgroundLinear = colorsJson.optColor("spectrumLineBackgroundLinear", baseColors.spectrumLineBackgroundLinear),
-                    spectrumLineBackgroundLogarithmic = colorsJson.optColor("spectrumLineBackgroundLogarithmic", baseColors.spectrumLineBackgroundLogarithmic),
-                    spectrumBarLinear = colorsJson.optColor("spectrumBarLinear", baseColors.spectrumBarLinear),
-                    spectrumBarLogarithmic = colorsJson.optColor("spectrumBarLogarithmic", baseColors.spectrumBarLogarithmic),
-                    spectrumBarBackgroundLinear = colorsJson.optColor("spectrumBarBackgroundLinear", baseColors.spectrumBarBackgroundLinear),
-                    spectrumBarBackgroundLogarithmic = colorsJson.optColor("spectrumBarBackgroundLogarithmic", baseColors.spectrumBarBackgroundLogarithmic),
-                ),
+                colors = decodeColors(graphJson.optJSONObject("colors"), baseGraph.colors),
+                colorsDay = decodeColors(graphJson.optJSONObject("colorsDay"), baseGraph.colorsDay),
             ),
         )
 
@@ -177,6 +153,36 @@ object SettingsFile {
      */
     private fun JSONObject.putFloat(name: String, value: Float): JSONObject =
         if (value.isFinite()) put(name, value.toString().toDouble()) else this
+
+    private fun encodeColors(colors: GraphColors): JSONObject = JSONObject().apply {
+        putColor("dosimeter", colors.dosimeter)
+        putColor("dosimeterSma", colors.dosimeterSma)
+        putColor("spectrumLineLinear", colors.spectrumLineLinear)
+        putColor("spectrumLineLogarithmic", colors.spectrumLineLogarithmic)
+        putColor("spectrumLineBackgroundLinear", colors.spectrumLineBackgroundLinear)
+        putColor("spectrumLineBackgroundLogarithmic", colors.spectrumLineBackgroundLogarithmic)
+        putColor("spectrumBarLinear", colors.spectrumBarLinear)
+        putColor("spectrumBarLogarithmic", colors.spectrumBarLogarithmic)
+        putColor("spectrumBarBackgroundLinear", colors.spectrumBarBackgroundLinear)
+        putColor("spectrumBarBackgroundLogarithmic", colors.spectrumBarBackgroundLogarithmic)
+    }
+
+    /** [json] == null (секции нет в файле) оставляет [base] как есть. */
+    private fun decodeColors(json: JSONObject?, base: GraphColors): GraphColors {
+        if (json == null) return base
+        return GraphColors(
+            dosimeter = json.optColor("dosimeter", base.dosimeter),
+            dosimeterSma = json.optColor("dosimeterSma", base.dosimeterSma),
+            spectrumLineLinear = json.optColor("spectrumLineLinear", base.spectrumLineLinear),
+            spectrumLineLogarithmic = json.optColor("spectrumLineLogarithmic", base.spectrumLineLogarithmic),
+            spectrumLineBackgroundLinear = json.optColor("spectrumLineBackgroundLinear", base.spectrumLineBackgroundLinear),
+            spectrumLineBackgroundLogarithmic = json.optColor("spectrumLineBackgroundLogarithmic", base.spectrumLineBackgroundLogarithmic),
+            spectrumBarLinear = json.optColor("spectrumBarLinear", base.spectrumBarLinear),
+            spectrumBarLogarithmic = json.optColor("spectrumBarLogarithmic", base.spectrumBarLogarithmic),
+            spectrumBarBackgroundLinear = json.optColor("spectrumBarBackgroundLinear", base.spectrumBarBackgroundLinear),
+            spectrumBarBackgroundLogarithmic = json.optColor("spectrumBarBackgroundLogarithmic", base.spectrumBarBackgroundLogarithmic),
+        )
+    }
 
     private fun JSONObject.optFloat(name: String, default: Float): Float =
         optDouble(name, default.toDouble()).toFloat().takeIf { it.isFinite() } ?: default

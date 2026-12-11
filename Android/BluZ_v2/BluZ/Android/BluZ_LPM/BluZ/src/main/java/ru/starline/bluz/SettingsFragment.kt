@@ -234,7 +234,7 @@ class SettingsFragment : Fragment() {
 
     private fun ensureGraphColorDefaults() {
         val currentSettings = appViewModel.state.value.appSettings
-        val colors = currentSettings.graph.colors
+        val colors = currentSettings.graph.activeColors(requireContext())
         val resolvedColors = colors.copy(
             dosimeter = colors.dosimeter ?: ContextCompat.getColor(requireContext(), R.color.ColorDosimeter),
             dosimeterSma = colors.dosimeterSma ?: ContextCompat.getColor(requireContext(), R.color.ColorDosimeterSMA),
@@ -249,7 +249,7 @@ class SettingsFragment : Fragment() {
         )
         if (resolvedColors != colors) {
             appViewModel.updateAppSettings(
-                currentSettings.copy(graph = currentSettings.graph.copy(colors = resolvedColors)),
+                currentSettings.copy(graph = currentSettings.graph.withActiveColors(requireContext(), resolvedColors)),
                 persist = false,
             )
         }
@@ -257,7 +257,7 @@ class SettingsFragment : Fragment() {
 
     private fun selectedGraphColor(spectrumType: SpectrumGraphType? = null): Int? {
         val currentSettings = appViewModel.state.value.appSettings
-        val colors = currentSettings.graph.colors
+        val colors = currentSettings.graph.activeColors(requireContext())
         val isHistogram = (spectrumType ?: currentSettings.graph.spectrumType) == SpectrumGraphType.HISTOGRAM
         return when {
             isHistogram && rbLine.isChecked -> colors.spectrumBarLinear
@@ -282,7 +282,7 @@ class SettingsFragment : Fragment() {
 
     private fun updateSelectedGraphColorChannel(channel: Int, progress: Int): Int? {
         val currentSettings = appViewModel.state.value.appSettings
-        val currentColors = currentSettings.graph.colors
+        val currentColors = currentSettings.graph.activeColors(requireContext())
         val isHistogram = currentSettings.graph.spectrumType == SpectrumGraphType.HISTOGRAM
         val selectedLayer = selectedGraphColorLayer()
         val selectedColor = selectedGraphColor() ?: return null
@@ -308,7 +308,7 @@ class SettingsFragment : Fragment() {
             }
         }
         appViewModel.updateAppSettings(
-            currentSettings.copy(graph = currentSettings.graph.copy(colors = updatedColors)),
+            currentSettings.copy(graph = currentSettings.graph.withActiveColors(requireContext(), updatedColors)),
             persist = false,
         )
         return updatedColor

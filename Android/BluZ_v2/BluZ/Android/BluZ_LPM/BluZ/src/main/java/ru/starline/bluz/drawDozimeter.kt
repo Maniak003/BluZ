@@ -171,7 +171,7 @@ class drawDozimeter {
     fun clearDozimeter() {
         //Log.d("BluZ-BT", "Clear dozimeter.")
         if ((dozHSize > 0) and (dozVSize > 0)) {
-            dozCanvas.drawColor(Color.argb(255, 0, 0, 0))
+            dozCanvas.drawColor(ContextCompat.getColor(dozView.context, R.color.bz_graph_bg))
             dozView.setImageBitmap(dozBitmap)
         } else {
             Log.e("BluZ-BT", "HSize: $dozHSize, VSize: $dozVSize")

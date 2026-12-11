@@ -3,6 +3,7 @@ package ru.starline.bluz
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import androidx.core.content.ContextCompat
 import android.graphics.Paint
 import android.util.Log
 import android.widget.ImageView
@@ -69,8 +70,8 @@ class drawExmple {
         }
         clearExample()
         val isLine = graph.spectrumType == SpectrumGraphType.LINE
-        val (spectrumLinear, spectrumLog) = graph.colors.spectrum(graph.spectrumType, exampleImgView.context)
-        val (backgroundLinear, backgroundLog) = graph.colors.background(graph.spectrumType, exampleImgView.context)
+        val (spectrumLinear, spectrumLog) = graph.activeColors(exampleImgView.context).spectrum(graph.spectrumType, exampleImgView.context)
+        val (backgroundLinear, backgroundLog) = graph.activeColors(exampleImgView.context).background(graph.spectrumType, exampleImgView.context)
         /* Выбор цветов для графиков */
         paintLin.strokeWidth = 3.0f
         paintLog.strokeWidth = 3.0f
@@ -175,10 +176,10 @@ class drawExmple {
     fun clearExample() {
         //Log.d("BluZ-BT", "Clear specter.")
         if ((HSize > 0) and (VSize > 0)) {
-            exampleCanvas.drawColor(Color.argb(255, 0, 0, 0))
+            exampleCanvas.drawColor(ContextCompat.getColor(exampleImgView.context, R.color.bz_graph_bg))
             exampleImgView.setImageBitmap(exampleBitmap)
         } else {
             Log.e("BluZ-BT", "HSize: $HSize, VSize: $VSize")
         }
     }
-}
+}

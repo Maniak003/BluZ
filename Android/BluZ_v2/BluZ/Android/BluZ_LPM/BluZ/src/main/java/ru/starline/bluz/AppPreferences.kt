@@ -1,6 +1,7 @@
 package ru.starline.bluz
 
 import android.content.Context
+import android.content.SharedPreferences
 
 class AppPreferences(context: Context) {
     private val appContext = context.applicationContext
@@ -22,18 +23,8 @@ class AppPreferences(context: Context) {
         themeMode = if (ThemePrefs.isDayTheme(appContext)) ThemeMode.DAY else ThemeMode.NIGHT,
         fullScreen = preferences.getBoolean(KEY_FULL_SCREEN, false),
         graph = GraphSettings(
-            colors = GraphColors(
-                dosimeter = colorOrNull(KEY_COLOR_DOSIMETER),
-                dosimeterSma = colorOrNull(KEY_COLOR_DOSIMETER_SMA),
-                spectrumLineLinear = colorOrNull(KEY_COLOR_SPECTRUM_LINE_LINEAR),
-                spectrumLineLogarithmic = colorOrNull(KEY_COLOR_SPECTRUM_LINE_LOG),
-                spectrumLineBackgroundLinear = colorOrNull(KEY_COLOR_SPECTRUM_LINE_BACKGROUND_LINEAR),
-                spectrumLineBackgroundLogarithmic = colorOrNull(KEY_COLOR_SPECTRUM_LINE_BACKGROUND_LOG),
-                spectrumBarLinear = colorOrNull(KEY_COLOR_SPECTRUM_BAR_LINEAR),
-                spectrumBarLogarithmic = colorOrNull(KEY_COLOR_SPECTRUM_BAR_LOG),
-                spectrumBarBackgroundLinear = colorOrNull(KEY_COLOR_SPECTRUM_BAR_BACKGROUND_LINEAR),
-                spectrumBarBackgroundLogarithmic = colorOrNull(KEY_COLOR_SPECTRUM_BAR_BACKGROUND_LOG),
-            ),
+            colors = loadColors(""),
+            colorsDay = loadColors(DAY_COLOR_SUFFIX),
             spectrumType = if (preferences.getInt(KEY_SPECTRUM_GRAPH_TYPE, 0) == 1) {
                 SpectrumGraphType.HISTOGRAM
             } else {
@@ -60,22 +51,13 @@ class AppPreferences(context: Context) {
     )
 
     fun saveAppSettings(settings: AppSettings) {
-        val colors = settings.graph.colors
         preferences.edit()
             .putString(KEY_ADDRESS, settings.selectedDeviceAddress)
             .putInt(KEY_UNITS, if (settings.doseUnitMode == DoseUnitMode.MICRO_SIEVERT) 1 else 0)
             .putBoolean(KEY_SHOW_BATTERY_PERCENT, settings.showBatteryPercent)
             .putBoolean(KEY_FULL_SCREEN, settings.fullScreen)
-            .putInt(KEY_COLOR_DOSIMETER, colors.dosimeter ?: 0)
-            .putInt(KEY_COLOR_DOSIMETER_SMA, colors.dosimeterSma ?: 0)
-            .putInt(KEY_COLOR_SPECTRUM_LINE_LINEAR, colors.spectrumLineLinear ?: 0)
-            .putInt(KEY_COLOR_SPECTRUM_LINE_LOG, colors.spectrumLineLogarithmic ?: 0)
-            .putInt(KEY_COLOR_SPECTRUM_LINE_BACKGROUND_LINEAR, colors.spectrumLineBackgroundLinear ?: 0)
-            .putInt(KEY_COLOR_SPECTRUM_LINE_BACKGROUND_LOG, colors.spectrumLineBackgroundLogarithmic ?: 0)
-            .putInt(KEY_COLOR_SPECTRUM_BAR_LINEAR, colors.spectrumBarLinear ?: 0)
-            .putInt(KEY_COLOR_SPECTRUM_BAR_LOG, colors.spectrumBarLogarithmic ?: 0)
-            .putInt(KEY_COLOR_SPECTRUM_BAR_BACKGROUND_LINEAR, colors.spectrumBarBackgroundLinear ?: 0)
-            .putInt(KEY_COLOR_SPECTRUM_BAR_BACKGROUND_LOG, colors.spectrumBarBackgroundLogarithmic ?: 0)
+            .putColors(settings.graph.colors, "")
+            .putColors(settings.graph.colorsDay, DAY_COLOR_SUFFIX)
             .putInt(KEY_SPECTRUM_GRAPH_TYPE, if (settings.graph.spectrumType == SpectrumGraphType.HISTOGRAM) 1 else 0)
             .putInt(KEY_SMA_WINDOW, settings.graph.smoothingWindow)
             .putInt(KEY_REJECTED_CHANNELS, settings.graph.rejectedChannels)
@@ -126,6 +108,31 @@ class AppPreferences(context: Context) {
             sampleTime = preferences.getInt(KEY_SAMPLE_TIME, 0),
         )
     }
+
+    private fun loadColors(suffix: String) = GraphColors(
+        dosimeter = colorOrNull(KEY_COLOR_DOSIMETER + suffix),
+        dosimeterSma = colorOrNull(KEY_COLOR_DOSIMETER_SMA + suffix),
+        spectrumLineLinear = colorOrNull(KEY_COLOR_SPECTRUM_LINE_LINEAR + suffix),
+        spectrumLineLogarithmic = colorOrNull(KEY_COLOR_SPECTRUM_LINE_LOG + suffix),
+        spectrumLineBackgroundLinear = colorOrNull(KEY_COLOR_SPECTRUM_LINE_BACKGROUND_LINEAR + suffix),
+        spectrumLineBackgroundLogarithmic = colorOrNull(KEY_COLOR_SPECTRUM_LINE_BACKGROUND_LOG + suffix),
+        spectrumBarLinear = colorOrNull(KEY_COLOR_SPECTRUM_BAR_LINEAR + suffix),
+        spectrumBarLogarithmic = colorOrNull(KEY_COLOR_SPECTRUM_BAR_LOG + suffix),
+        spectrumBarBackgroundLinear = colorOrNull(KEY_COLOR_SPECTRUM_BAR_BACKGROUND_LINEAR + suffix),
+        spectrumBarBackgroundLogarithmic = colorOrNull(KEY_COLOR_SPECTRUM_BAR_BACKGROUND_LOG + suffix),
+    )
+
+    private fun SharedPreferences.Editor.putColors(colors: GraphColors, suffix: String): SharedPreferences.Editor =
+        putInt(KEY_COLOR_DOSIMETER + suffix, colors.dosimeter ?: 0)
+            .putInt(KEY_COLOR_DOSIMETER_SMA + suffix, colors.dosimeterSma ?: 0)
+            .putInt(KEY_COLOR_SPECTRUM_LINE_LINEAR + suffix, colors.spectrumLineLinear ?: 0)
+            .putInt(KEY_COLOR_SPECTRUM_LINE_LOG + suffix, colors.spectrumLineLogarithmic ?: 0)
+            .putInt(KEY_COLOR_SPECTRUM_LINE_BACKGROUND_LINEAR + suffix, colors.spectrumLineBackgroundLinear ?: 0)
+            .putInt(KEY_COLOR_SPECTRUM_LINE_BACKGROUND_LOG + suffix, colors.spectrumLineBackgroundLogarithmic ?: 0)
+            .putInt(KEY_COLOR_SPECTRUM_BAR_LINEAR + suffix, colors.spectrumBarLinear ?: 0)
+            .putInt(KEY_COLOR_SPECTRUM_BAR_LOG + suffix, colors.spectrumBarLogarithmic ?: 0)
+            .putInt(KEY_COLOR_SPECTRUM_BAR_BACKGROUND_LINEAR + suffix, colors.spectrumBarBackgroundLinear ?: 0)
+            .putInt(KEY_COLOR_SPECTRUM_BAR_BACKGROUND_LOG + suffix, colors.spectrumBarBackgroundLogarithmic ?: 0)
 
     private fun colorOrNull(key: String): Int? =
         preferences.getInt(key, 0).takeIf { it != 0 }
@@ -185,6 +192,8 @@ class AppPreferences(context: Context) {
         const val KEY_UNITS = "UnitsMess"
         const val KEY_SHOW_BATTERY_PERCENT = "ShowBatteryPercent"
         const val KEY_FULL_SCREEN = "FullScreen"
+        /** Суффикс ключей цветов дневной темы; ключи без суффикса — цвета ночной темы (так хранились до разделения). */
+        const val DAY_COLOR_SUFFIX = "Day"
         const val KEY_COLOR_DOSIMETER = "ColorDozimeter"
         const val KEY_COLOR_DOSIMETER_SMA = "ColorDozimeterSMA"
         const val KEY_COLOR_SPECTRUM_LINE_LINEAR = "ColorLin"

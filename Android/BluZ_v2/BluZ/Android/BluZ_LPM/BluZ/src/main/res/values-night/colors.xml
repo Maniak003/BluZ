@@ -34,4 +34,12 @@
     <color name="bz_bt_init">#238CF4</color>
     <color name="bz_bt_warn">#F5B400</color>
     <color name="bz_bt_off">#FF4040</color>
+
+    <!-- Graph colors (dark theme) -->
+    <color name="bz_graph_bg">#000000</color>
+    <color name="specterColorLin">#4677F1</color>
+    <color name="specterColorLog">#185A75</color>
+    <color name="specterColorLinGisto">#F4A621</color>
+    <color name="ColorDosimeter">#81FF4A</color>
+    <color name="ColorDosimeterSMA">#F8E117</color>
 </resources>

@@ -3,6 +3,7 @@ package ru.starline.bluz
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import androidx.core.content.ContextCompat
 import android.util.Log
 import android.widget.CheckBox
 import android.widget.ImageView
@@ -111,8 +112,8 @@ class drawHistory {
         var tmpSM: Double
         val smoothingWindow = graphSettings.smoothingWindow.coerceIn(1, ResolutionHistory)
         val rejectedChannels = graphSettings.rejectedChannels.coerceAtLeast(0)
-        val (spectrumLinear, spectrumLog) = graphSettings.colors.spectrum(graphSettings.spectrumType, imgView.context)
-        val (backgroundLinear, backgroundLog) = graphSettings.colors.background(graphSettings.spectrumType, imgView.context)
+        val (spectrumLinear, spectrumLog) = graphSettings.activeColors(imgView.context).spectrum(graphSettings.spectrumType, imgView.context)
+        val (backgroundLinear, backgroundLog) = graphSettings.activeColors(imgView.context).background(graphSettings.spectrumType, imgView.context)
         for (idx: Int in 0 until 3) {
             MF[idx] = 0.0
         }
@@ -180,7 +181,7 @@ class drawHistory {
     fun clearHistory() {
         //Log.d("BluZ-BT", "Clear specter.")
         if ((HSize > 0) and (VSize > 0)) {
-            histCanvas.drawColor(Color.argb(255, 0, 0, 0))
+            histCanvas.drawColor(ContextCompat.getColor(imgView.context, R.color.bz_graph_bg))
             imgView.setImageBitmap(histBitmap)
         } else {
             Log.e("BluZ-BT", "HSize: $HSize, VSize: $VSize")
