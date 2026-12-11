@@ -182,8 +182,8 @@
     <string name="log_toast_file_error">Ошибка создания файла</string>
     <string name="action_clear">Очистить</string>
     <string name="history_header">ТРЕВОЖНЫЙ СПЕКТР</string>
-    <string name="history_device_stats">СТАТИСТИКА ПРИБОРА</string>
-    <string name="history_duration_label">С ВКЛЮЧЕНИЯ</string>
+    <string name="history_device_stats">СТАТИСТИКА ДОЗИМЕТРА</string>
+    <string name="history_duration_label">С ПОСЛЕДНЕГО СБРОСА</string>
     <string name="history_stats">ВСЕГО ИМПУЛЬСОВ</string>
     <string name="history_unit_pulses">имп</string>
     <string name="history_avg_cps">СР. СЧЕТ</string>
