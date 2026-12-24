@@ -4,7 +4,7 @@
     <selectionStates>
       <SelectionState runConfigName="BluZ">
         <option name="selectionMode" value="DROPDOWN" />
-        <DropdownSelection timestamp="2026-11-11T11:00:28.289818153Z">
+        <DropdownSelection timestamp="2026-12-23T08:44:46.621897529Z">
           <Target type="DEFAULT_BOOT">
             <handle>
               <DeviceId pluginId="PhysicalDevice" identifier="serial=115333741K043492" />

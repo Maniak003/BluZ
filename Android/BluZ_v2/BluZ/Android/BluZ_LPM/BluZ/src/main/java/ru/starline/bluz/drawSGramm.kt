@@ -284,7 +284,7 @@ class drawSGramm {
         }
         val yKoef = deltaV / maxDeltaSpectr
         val yKoefLog = deltaV / ln(1 + maxDeltaSpectr)
-        val xKoef = deltaH / 1024
+        val xKoef = deltaH.toFloat() / 1024f
         for (ii: Int in GO.deltaSPCT.indices) {
             val x = ii.toFloat() * xKoef
             val y = if (GO.deltaSPCT[ii] != 0.0) {
