@@ -597,11 +597,12 @@ class BluetoothInterface {
                 /* Флаги: бит 0 - запрет тревоги, бит 1 - спектрометр запущен */
                 GO.inhibitAlarm = (data[4].toUInt() and 1u) == 1u
                 spectrometerRunning = (data[4].toUInt() and 2u) != 0u
+                /*
                 if (GO.inhibitAlarm) {
                     Log.d("BluZ-BT", "Alarm disable")
                 } else {
                     Log.d("BluZ-BT", "Alarm enable")
-                }
+                }*/
                 Log.d("BluZ-BT", "Frame start: type=$dataType mtu=$numberMTU pulses=$totalPulses voltage=$batteryVoltage")
             }
 

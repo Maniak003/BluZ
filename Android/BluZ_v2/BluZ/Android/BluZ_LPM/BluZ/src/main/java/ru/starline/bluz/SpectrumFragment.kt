@@ -48,9 +48,6 @@ import kotlin.math.abs
  *  - 1 палец: перемещение курсора → [drawCursor.showCorsor]
  *  - 2 пальца: pinch-zoom (xZoom 1..5), pan (xPosition)
  *
- * **Калибровка:** кнопка `buttonCalibrate` → пользователь тапает 3 пика → вводит реальные
- * энергии → [Mtrx.sysEq] решает систему 3 уравнений, получает A, B, C коэффициенты полинома.
- *
  * **Page change callback** в onViewCreated синхронизирует видимость элементов chart card
  * при swipe нижнего pager (см. `pager.registerOnPageChangeCallback`).
  *
@@ -292,8 +289,8 @@ class SpectrumFragment : Fragment() {
 
         CBDNL.setOnCheckedChangeListener { _, isChecked ->
             if (GO.propButtonInit) {
-                GO.drawSPECTER.flagDNL = isChecked
                 GO.drawSPECTER.firstCompare = true
+                GO.drawSPECTER.flagDNL = isChecked
                 if (GO.drawSPECTER.VSize > 0 && GO.drawSPECTER.HSize > 0) {
                     GO.drawSPECTER.clearSpecter()
                     GO.drawSPECTER.redrawSpecter(GO.specterType)

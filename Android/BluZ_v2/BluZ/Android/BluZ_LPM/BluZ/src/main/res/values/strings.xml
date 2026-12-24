@@ -81,6 +81,7 @@
     <string name="textLog_level">Log level:</string>
     <string name="textHardware">Hardware</string>
     <string name="Polinom_text">Полином A·x⁴ + B·x³ + C·x² + D·x + E</string>
+    <string name="EnergyRange">КАНАЛ · 2048 · 0 – 3 МэВ</string>
     <!-- TODO: Remove or change this placeholder text
     <string name="hello_blank_fragment">Hello blank fragment</string> -->
 </resources>

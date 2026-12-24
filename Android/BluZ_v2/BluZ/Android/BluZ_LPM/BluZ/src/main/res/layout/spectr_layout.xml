@@ -36,7 +36,7 @@
                 android:fontFamily="@font/bz_inter_bold"
                 android:letterSpacing="0.12"
                 android:maxLines="1"
-                android:text="КАНАЛ · 2048 · 0 – 3 МэВ"
+                android:text="@string/EnergyRange"
                 android:textColor="@color/bz_text_muted"
                 android:textSize="11sp"
                 android:textStyle="bold" />

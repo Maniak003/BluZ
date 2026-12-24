@@ -58,7 +58,7 @@ class drawSpecter {
     val rowsSGramm = sGrammBuffer.size
     @OptIn(ExperimentalUnsignedTypes::class)
     val colsSGramm = sGrammBuffer[0].size
-    var sGrammIndex: Int = 0
+    public var sGrammIndex: Int = 0
     public var mlemBuffer = DoubleArray(4096)
     public var oldSpecter = DoubleArray(4096)
     public var deltaSpectr = DoubleArray(4096)
@@ -145,7 +145,7 @@ class drawSpecter {
             return
         }
         //Log.d("BluZ-BT", "Type: $spType HSize: $HSize VSize: $VSize, Res: $ResolutionSpectr")
-        Log.i("BluZ-BT", "Draw specter.")
+        //Log.i("BluZ-BT", "Draw specter.")
         val paintMarker = Paint()
         val paintLin = Paint()
         val paintLog = Paint()
@@ -178,6 +178,7 @@ class drawSpecter {
         }
         var convert1024 = 1
         var summChan = 0.0
+        var summDelta = 0.0
         when (ResolutionSpectr) {
             1024 -> {
                 paintLin.strokeWidth = 3.0f //xSize.toFloat()
@@ -238,12 +239,13 @@ class drawSpecter {
                 /* Сохранение дельты относительно предыдущего спектра */
                 if (firstCompare) {
                     oldSpecter[ttt] = source[ttt]
-                    deltaSpectr[ttt] = 0.0
+                    //deltaSpectr[ttt] = 0.0
                 } else {
                     deltaSpectr[ttt] = source[ttt] - oldSpecter[ttt]
                     oldSpecter[ttt] = source[ttt]
                     /* Запись спектрограммы */
                     if (GO.drawSGinit) {
+                        summDelta += deltaSpectr[ttt]
                         summChan += deltaSpectr[ttt]
                         if (ttt % convert1024 == 0) {
                             sGrammBuffer[sGrammIndex][ttt / convert1024] = summChan
@@ -257,8 +259,8 @@ class drawSpecter {
         }
 
         /* Необходимость обновления спектрограммы */
-        if (spectrogramActive) {
-            firstCompare = false
+        if (spectrogramActive && ! firstCompare && (summDelta > 0.0)) {
+            //firstCompare = false
             sGrammIndex++
             //Log.i("BluZ-BT", "Next sGram row. ${sGrammIndex}")
             if (sGrammIndex >= rowsSGramm) {
@@ -267,7 +269,9 @@ class drawSpecter {
             if (GO.drawSGinit) {
                 GO.drawSG.redraw()
             }
+            summDelta = 0.0
         }
+        firstCompare = false
 
         /* Флаг первого заполнения дельты спектра */
         if (flagMARKER) {

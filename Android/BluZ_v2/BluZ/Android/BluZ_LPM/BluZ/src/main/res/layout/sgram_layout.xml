@@ -14,12 +14,92 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="@drawable/bg_bz_card"
             android:gravity="right"
             android:orientation="horizontal"
             android:paddingStart="18dp"
             android:paddingTop="1dp"
             android:paddingEnd="14dp"
             android:paddingBottom="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/textView45"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="0"
+                        android:text="Строк:"
+                        android:textColor="@color/bz_text_muted"
+                        android:textSize="10sp" />
+
+                    <TextView
+                        android:id="@+id/countRows"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="0"
+                        android:paddingStart="5dp"
+                        android:text="0"
+                        android:textColor="@color/bz_text" />
+
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/textView47"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="0"
+                        android:text="Счетчик:"
+                        android:textColor="@color/bz_text_muted"
+                        android:textSize="10sp" />
+
+                    <TextView
+                        android:id="@+id/textCounterSG"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="0"
+                        android:paddingStart="5dp"
+                        android:text="0"
+                        android:textColor="@color/bz_text" />
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/buttonSaveSG"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_bz_icon_button"
+                android:contentDescription="Save"
+                android:src="@drawable/ic_bz_save"
+                app:tint="@color/bz_text" />
+
+            <ImageButton
+                android:id="@+id/btnClearSgram"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="0"
+                android:background="@drawable/bg_bz_icon_button"
+                android:src="@drawable/ic_bz_clear"
+                app:tint="@color/bz_text" />
 
             <ImageButton
                 android:id="@+id/btnStartSpectrogram"
@@ -33,10 +113,38 @@
                 app:tint="@color/bz_on_accent" />
         </LinearLayout>
 
-        <ImageView
-            android:id="@+id/sGrammaView"
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent"
+            android:layout_weight="4">
+
+            <ImageView
+                android:id="@+id/deltaSpectrView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <ImageView
+                android:id="@+id/deltaSpectrViewCursor"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/sGrammaView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_weight="1" />
+
+            <ImageView
+                android:id="@+id/sGramCursorView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+        </FrameLayout>
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

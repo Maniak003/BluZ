@@ -175,6 +175,7 @@ public class MainActivity : FragmentActivity() {
     /* Восстановление приложения */
     override fun onResume() {
         super.onResume()
+        //Log.i("BluZ-BT", "Main resume.")
         applySystemBarsForTheme()
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
             applySystemBarsForTheme()
@@ -262,6 +263,7 @@ public class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         applySystemBarsForTheme()
+        //Log.i("BluZ-BT", "Main create.")
         if (savedInstanceState != null) {
             GO.drawLOG.appendAppLogs("Second create !", 0)
         }

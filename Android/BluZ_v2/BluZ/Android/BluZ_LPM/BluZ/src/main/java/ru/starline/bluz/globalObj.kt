@@ -153,7 +153,17 @@ class globalObj {
     public lateinit var drawSPECTER: drawSpecter
     public lateinit var drawSG: drawSGramm
     public var drawSGinit = false
+    public val deltaSPCT = DoubleArray(1024)
     public lateinit var sGramView: ImageView
+    public var deltaStartIdx: Int = 0
+    public var deltaEndIdx: Int = 0
+    public var deltaCursorStartIdx: Int = 0
+    public var deltaCursorEndIdx: Int = -1
+    public lateinit var sGrammCursorView: ImageView
+    public lateinit var deltaSpectrViewCursor: ImageView
+    public lateinit var deltaSpectrView: ImageView
+    public lateinit var sGramRowText: TextView
+    public lateinit var sGrammTextCounter: TextView
     public lateinit var drawHISTORY: drawHistory
     public lateinit var drawDOZIMETER: drawDozimeter
     public lateinit var drawCURSOR: drawCursor
@@ -1469,4 +1479,4 @@ class globalObj {
     val dao: DosimeterDao
         get() = database.dosimeterDao()
 
-}
+}

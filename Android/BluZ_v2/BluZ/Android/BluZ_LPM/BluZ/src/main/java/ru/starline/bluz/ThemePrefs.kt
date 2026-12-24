@@ -3,6 +3,7 @@ package ru.starline.bluz
 import android.content.Context
 import android.content.res.Configuration
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.content.edit
 
 /**
  * Управление выбором день/ночь темы.
@@ -31,9 +32,9 @@ object ThemePrefs {
      *  должен сделать caller через `requireActivity().recreate()`. */
     fun setDayTheme(context: Context, dayTheme: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_DAY_THEME, dayTheme)
-            .apply()
+            .edit {
+                putBoolean(KEY_DAY_THEME, dayTheme)
+            }
         apply(dayTheme)
     }
 

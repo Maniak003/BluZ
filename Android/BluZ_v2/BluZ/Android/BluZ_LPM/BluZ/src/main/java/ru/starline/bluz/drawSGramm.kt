@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.PorterDuff
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
@@ -11,6 +12,8 @@ import androidx.core.graphics.drawable.DrawableCompat
 import kotlin.random.Random
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.toColorInt
+import ru.starline.bluz.GO
+import kotlin.math.ln
 
 /**
  * Created by ed on 03,ноябрь,2026
@@ -21,9 +24,20 @@ class drawSGramm {
     var clr = IntArray(256)
     var hSize: Int = 0
     var vSize: Int = 0
+    var deltaH: Int = 0
+    public var deltaV: Int = 0
+    //private val deltaSPCT = DoubleArray(1024)
+    var cursorDeltaH: Int = 0
+    var cursorDeltaV: Int = 0
     // Создаем битмап и канвас только когда размеры известны
     private lateinit var sGramCanvas: Canvas
     private lateinit var sGramBitmap: Bitmap
+    private lateinit var deltaCanvas: Canvas
+    private lateinit var deltaBitmap: Bitmap
+    public lateinit var sGramCursorCanvas: Canvas
+    private lateinit var sGramCursorBitmap: Bitmap
+    public lateinit var deltaCursorCanvas: Canvas
+    private lateinit var deltaCursorBitmap: Bitmap
 
     fun interpolateColor(progress: Float, stops: List<ColorStop>): Int {
         // Ограничиваем прогресс от 0.0 до 1.0
@@ -101,11 +115,33 @@ class drawSGramm {
         return clr
     }
 
+    /* Инициализация курсора дельты */
+    fun initCersorDelta(hSz: Int, vSz: Int) {
+        GO.drawSGinit = true
+        cursorDeltaH = hSz
+        cursorDeltaV = vSz
+        deltaCursorBitmap = createBitmap(cursorDeltaH, cursorDeltaV)
+        deltaCursorCanvas = Canvas(deltaCursorBitmap)
+        GO.deltaSpectrViewCursor.setImageBitmap(deltaCursorBitmap)
+    }
+
+
+    /* Инициализация дельты */
+    fun initDelta( hSz: Int, vSz: Int) {
+        GO.drawSGinit = true
+        deltaH = hSz
+        deltaV = vSz
+
+        deltaBitmap = createBitmap(deltaH, deltaV)
+        deltaCanvas = Canvas(deltaBitmap)
+        GO.deltaSpectrView.setImageBitmap(deltaBitmap)
+    }
+
     /* Инициализация спектрограммы */
     fun init( hSz: Int, vSz: Int) {
         hSize = hSz
         vSize = vSz
-        GO.drawSPECTER.sGrammIndex = 0
+        //GO.drawSPECTER.sGrammIndex = 0
 
         for (i: Int in 1 until clr.size - 1) {
             val hue = i * 270f / clr.size               // От 0 до ~270 градусов
@@ -119,6 +155,10 @@ class drawSGramm {
         sGramBitmap = createBitmap(hSize, vSize)
         sGramCanvas = Canvas(sGramBitmap)
         GO.sGramView.setImageBitmap(sGramBitmap)
+
+        sGramCursorBitmap = createBitmap(hSize, vSize)
+        sGramCursorCanvas = Canvas(sGramCursorBitmap)
+        GO.sGrammCursorView.setImageBitmap(sGramCursorBitmap)
     }
 
     /* Перерисовка спектрограммы */
@@ -127,7 +167,8 @@ class drawSGramm {
     fun redraw() {
         /* Поиск максимально и минимального значений, для раскраски */
         var maxSGramm: Double = 0.0
-        var minSGramm: Double = 1000000.0
+        var minSGramm: Double = GO.drawSPECTER.sGrammBuffer[0][0]
+        var sGramCounter :Int = 0
         for (row: Int in 0 until GO.drawSPECTER.rowsSGramm)  {
             for (col: Int in 0 until GO.drawSPECTER.colsSGramm) {
                 /* Test */
@@ -139,6 +180,7 @@ class drawSGramm {
                 if (minSGramm > GO.drawSPECTER.sGrammBuffer[row][col]) {
                     minSGramm = GO.drawSPECTER.sGrammBuffer[row][col]
                 }
+                sGramCounter += GO.drawSPECTER.sGrammBuffer[row][col].toInt()
             }
         }
 
@@ -149,26 +191,112 @@ class drawSGramm {
         val hSize = sGramCanvas.width
         val vSize = sGramCanvas.height
         val paintPixel = Paint().apply {
-            strokeWidth = GO.drawSPECTER.colsSGramm.toFloat() / sGramCanvas.width
+            strokeWidth = GO.drawSPECTER.colsSGramm.toFloat() / sGramCanvas.width * 2
             isAntiAlias = false
+        }
+        var lineSize: Float = 0f
+        lineSize = if (GO.drawSPECTER.sGrammIndex > 0) {
+            (vSize.toFloat() / GO.drawSPECTER.sGrammIndex)
+        } else {
+            1f
         }
         val kfHSize = (hSize.toFloat() / GO.drawSPECTER.colsSGramm)
         val kfVSize = (vSize.toFloat() / GO.drawSPECTER.rowsSGramm)
-        Log.i("BluZ-BT", "Draw spectrogramm: ${hSize}x${vSize}, index: ${GO.drawSPECTER.sGrammIndex}")
+        //Log.i("BluZ-BT", "Draw spectrogramm: ${hSize}x${vSize}, index: ${GO.drawSPECTER.sGrammIndex}")
+        GO.sGramRowText.text = "${GO.drawSPECTER.sGrammIndex}"
+        GO.sGrammTextCounter.text = "$sGramCounter"
         //Log.d("BluZ-BT", "Spectrogramm HSize: $hSize, VSize: $vSize, kfHSize: $kfHSize, kfVSize: $kfVSize, rowsSGramm: ${GO.drawSPECTER.rowsSGramm}")
-        for (row: Int in 0 until GO.drawSPECTER.rowsSGramm ) {
-            val y: Float = kfVSize * row
+        /* Очистка канваса */
+        sGramCanvas.drawColor(Color.BLACK)
+        for (row: Int in 0 until GO.drawSPECTER.sGrammIndex ) {
+            val y: Float = lineSize * row
+            //Log.i("BluZ-BT", "ls: $lineSize, row: $row")
             for (col: Int in 0 until GO.drawSPECTER.colsSGramm) {
                 val x: Float =  kfHSize * col
                 val pntCol = (GO.drawSPECTER.sGrammBuffer[row][col] - minSGramm).toFloat() * kfColor
                 val colorIndex = pntCol.toInt().coerceIn(0, clr.size - 1)
                 paintPixel.color = clr[colorIndex]
-                sGramCanvas.drawPoint(x, y * paintPixel.strokeWidth , paintPixel)
+                //sGramCanvas.drawPoint(x, y * paintPixel.strokeWidth , paintPixel)
+                sGramCanvas.drawLine(x, y, x, y + lineSize, paintPixel)
             }
-            //virtRow--
-            //if (virtRow <= 0) {
-            //    virtRow = GO.drawSPECTER.rowsSGramm - 1
-            //}
+        }
+        drawDeltaSpecter()
+    }
+
+    /* Перерисовка спектра дельты */
+    fun drawDeltaSpecter() {
+        /* Очистка массива */
+        for ( ii: Int in GO.deltaSPCT.indices) {
+            GO.deltaSPCT[ii] = 0.0
+        }
+        var sidxC: Int = 0
+        var eidxC: Int = 0
+        //Log.i("BluZ-BT", "sidY: ${GO.deltaCursorStartIdx}, eidxY: ${GO.deltaCursorEndIdx}")
+        //Log.i("BluZ-BT", "sidx: ${GO.deltaStartIdx}, eidx: ${GO.deltaEndIdx}")
+        if (GO.deltaCursorEndIdx == -1) {
+            sidxC = 0
+            eidxC = 1023
+        } else {
+            sidxC = minOf(GO.deltaCursorStartIdx, GO.deltaCursorEndIdx)
+            eidxC = maxOf(GO.deltaCursorStartIdx, GO.deltaCursorEndIdx)
+            if (sidxC > 1023) {
+                sidxC = 1023
+            }
+            if (eidxC > 1023) {
+                eidxC = 1023
+            }
+        }
+        var sidx: Int = 0
+        var eidx: Int = 0
+        if (GO.deltaEndIdx == 0) {
+            sidx = 0
+            eidx = GO.drawSPECTER.sGrammIndex - 1
+        } else {
+            sidx = minOf(GO.deltaStartIdx, GO.deltaEndIdx)
+            eidx = maxOf(GO.deltaStartIdx, GO.deltaEndIdx)
+        }
+
+        val paintLin = Paint().apply {
+            strokeWidth =  3f
+            isAntiAlias = true
+            color = GO.ColorLin
+        }
+
+        val paintLog = Paint().apply {
+            strokeWidth =  3f
+            isAntiAlias = true
+            color = GO.ColorLog
+        }
+        var maxDeltaSpectr : Double = 0.0
+
+        /* Очистка канваса со спектром */
+        deltaCanvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+
+        /* Прорисовка спектра для выделенной области */
+        for (ii: Int in sidxC .. eidxC) {
+            for (jj: Int in sidx ..  eidx) {
+                GO.deltaSPCT[ii] +=  GO.drawSPECTER.sGrammBuffer[jj][ii]
+            }
+            /* Найдем максимальное значение в массиве */
+            if (GO.deltaSPCT[ii] > maxDeltaSpectr) {
+                maxDeltaSpectr = GO.deltaSPCT[ii]
+            }
+        }
+        val yKoef = deltaV / maxDeltaSpectr
+        val yKoefLog = deltaV / ln(1 + maxDeltaSpectr)
+        val xKoef = deltaH / 1024
+        for (ii: Int in GO.deltaSPCT.indices) {
+            val x = ii.toFloat() * xKoef
+            val y = if (GO.deltaSPCT[ii] != 0.0) {
+                (deltaV - ln(1.0 + GO.deltaSPCT[ii]) * yKoefLog).toFloat()
+            } else {
+                deltaV.toFloat()
+            }
+            deltaCanvas.drawLine(x, y, x,deltaV.toFloat(),  paintLog)
+            deltaCanvas.drawLine(x, deltaV - (GO.deltaSPCT[ii] *  yKoef).toFloat(), x,deltaV.toFloat(),  paintLin)
+            //deltaCanvas.drawPoint(x,deltaV - (deltaSPCT[ii] *  yKoef).toFloat(), paintLin)
+            //deltaCanvas.drawPoint(x,deltaV - (ln(1 + deltaSPCT[ii]) *  yKoefLog).toFloat(), paintLog)
+            GO.deltaSpectrView.invalidate()
         }
     }
 
