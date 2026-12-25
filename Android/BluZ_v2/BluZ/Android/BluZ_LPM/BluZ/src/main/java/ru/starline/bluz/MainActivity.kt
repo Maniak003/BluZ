@@ -1079,7 +1079,7 @@ public class MainActivity : FragmentActivity() {
 
         fun applyStatVisibility(page: Int) {
             when (page) {
-                1 -> {  // Доза
+                3 -> {  // Доза
                     if (GO.initDOZ) {
                         GO.drawDOZIMETER.Init()
                         if (GO.drawDOZIMETER.dozVSize > 0 && GO.drawDOZIMETER.dozHSize > 0) {
@@ -1087,10 +1087,10 @@ public class MainActivity : FragmentActivity() {
                             GO.drawDOZIMETER.redrawDozimeter()
                         }
                     }
-                    GO.showStatistics()
+                    //GO.showStatistics()
                 }
-                0 -> GO.showStatistics()  // Спектр
-                else -> { /* hero readouts handled per-fragment */ }
+                //0 -> GO.showStatistics()  // Спектр
+                else -> { GO.showStatistics() }
             }
         }
 

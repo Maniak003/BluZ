@@ -45,6 +45,8 @@ import ru.starline.bluz.data.dao.DosimeterDao
 import ru.starline.bluz.data.entity.TrackDetail
 import kotlin.math.pow
 import kotlin.math.round
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Глобальный объект состояния приложения (псевдоним `GO`).
@@ -154,6 +156,7 @@ class globalObj {
     public lateinit var drawSG: drawSGramm
     public var drawSGinit = false
     public val deltaSPCT = DoubleArray(1024)
+    public var startTimeSGram: Long = 0
     public lateinit var sGramView: ImageView
     public var deltaStartIdx: Int = 0
     public var deltaEndIdx: Int = 0
@@ -164,6 +167,7 @@ class globalObj {
     public lateinit var deltaSpectrView: ImageView
     public lateinit var sGramRowText: TextView
     public lateinit var sGrammTextCounter: TextView
+    public lateinit var sGramStartTimeText: TextView
     public lateinit var drawHISTORY: drawHistory
     public lateinit var drawDOZIMETER: drawDozimeter
     public lateinit var drawCURSOR: drawCursor
@@ -911,12 +915,20 @@ class globalObj {
                 0 -> {
                     bzClockValue.text = formatClock(GO.spectrometerTime.toInt(), GO.clockShowSecondsHist)
                 }
-                /* Закладка исторического спектра */
+                /* Закладка спектрограммы */
                 1 -> {
-
+                    if (GO.startTimeSGram == 0L) {
+                        bzClockValue.text = formatClock(0, GO.clockShowSecondsHist)
+                    } else {
+                        bzClockValue.text = formatClock(((System.currentTimeMillis() - GO.startTimeSGram) / 1000).toInt(), GO.clockShowSecondsHist)
+                    }
+                }
+                /* Закладка исторического спектра */
+                2 -> {
+                    bzClockValue.text = formatClock(0, GO.clockShowSecondsHist)
                 }
                 /* Закладка дозиметра */
-                2 -> {
+                3 -> {
                     bzClockValue.text = formatClock(GO.messTm.toInt(), GO.clockShowSecondsHist)
                 }
                 /* Закладка настроек */

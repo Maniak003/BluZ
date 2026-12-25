@@ -15,25 +15,25 @@
         android:id="@+id/statusStrip"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
         android:background="@color/bz_surface"
-        android:paddingStart="14dp"
-        android:paddingTop="8dp"
-        android:paddingEnd="14dp"
-        android:paddingBottom="8dp"
         android:gravity="center_vertical"
-        app:layout_constraintTop_toTopOf="parent"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="3dp"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
+        app:layout_constraintTop_toTopOf="parent">
 
         <!-- BT pill: dot + bluetooth icon -->
         <LinearLayout
             android:id="@+id/bzBtPill"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
             android:background="@drawable/bg_bz_pill_bt"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
             android:paddingStart="8dp"
             android:paddingTop="5dp"
             android:paddingEnd="9dp"
@@ -44,28 +44,28 @@
                 android:layout_width="6dp"
                 android:layout_height="6dp"
                 android:layout_marginEnd="5dp"
-                android:backgroundTint="@color/bz_bt_off"
-                android:background="@drawable/bg_bz_dot" />
+                android:background="@drawable/bg_bz_dot"
+                android:backgroundTint="@color/bz_bt_off" />
 
             <TextView
                 android:id="@+id/bzBtRssi"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="4dp"
-                android:text="—"
-                android:textColor="@color/bz_text_dim"
-                android:textSize="10sp"
                 android:fontFamily="@font/bz_jetbrains_mono_bold"
                 android:includeFontPadding="false"
-                android:maxLines="1" />
+                android:maxLines="1"
+                android:text="—"
+                android:textColor="@color/bz_text_dim"
+                android:textSize="10sp" />
 
             <ImageView
                 android:id="@+id/bzBtIcon"
                 android:layout_width="11dp"
                 android:layout_height="11dp"
+                android:contentDescription="@null"
                 android:src="@drawable/ic_bz_bluetooth"
-                app:tint="@color/bz_bt_off"
-                android:contentDescription="@null" />
+                app:tint="@color/bz_bt_off" />
         </LinearLayout>
 
         <!-- CPS with radiation symbol -->
@@ -74,30 +74,30 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
             android:layout_marginEnd="4dp"
+            android:includeFontPadding="false"
             android:text="☢"
             android:textColor="@color/bz_text_muted"
-            android:textSize="13sp"
-            android:includeFontPadding="false" />
+            android:textSize="13sp" />
 
         <TextView
             android:id="@+id/bzCpsValue"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFamily="@font/bz_jetbrains_mono_bold"
+            android:maxLines="1"
             android:text="0"
             android:textColor="@color/bz_accent"
             android:textSize="12sp"
-            android:textStyle="bold"
-            android:fontFamily="@font/bz_jetbrains_mono_bold"
-            android:maxLines="1" />
+            android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="2dp"
+            android:fontFamily="@font/bz_jetbrains_mono"
             android:text="cps"
             android:textColor="@color/bz_text_muted"
-            android:textSize="11sp"
-            android:fontFamily="@font/bz_jetbrains_mono" />
+            android:textSize="11sp" />
 
         <!-- Clock -->
         <ImageView
@@ -115,20 +115,20 @@
             android:layout_height="12dp"
             android:layout_marginStart="10dp"
             android:layout_marginEnd="5dp"
+            android:contentDescription="@null"
             android:src="@drawable/ic_bz_clock"
-            app:tint="@color/bz_text_muted"
-            android:contentDescription="@null" />
+            app:tint="@color/bz_text_muted" />
 
         <TextView
             android:id="@+id/bzClockValue"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFamily="@font/bz_jetbrains_mono_bold"
+            android:maxLines="1"
             android:text="00:00:00"
             android:textColor="@color/bz_text"
             android:textSize="12sp"
-            android:textStyle="bold"
-            android:fontFamily="@font/bz_jetbrains_mono_bold"
-            android:maxLines="1" />
+            android:textStyle="bold" />
 
         <!-- Spacer -->
         <View
@@ -150,12 +150,12 @@
             android:id="@+id/bzTempValue"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFamily="@font/bz_jetbrains_mono_bold"
+            android:maxLines="1"
             android:text="--°C"
             android:textColor="@color/bz_text"
             android:textSize="12sp"
-            android:textStyle="bold"
-            android:fontFamily="@font/bz_jetbrains_mono_bold"
-            android:maxLines="1" />
+            android:textStyle="bold" />
 
         <!-- Battery -->
         <ImageView
@@ -163,20 +163,20 @@
             android:layout_height="13dp"
             android:layout_marginStart="10dp"
             android:layout_marginEnd="5dp"
+            android:contentDescription="@null"
             android:src="@drawable/ic_bz_battery"
-            app:tint="@color/bz_text_muted"
-            android:contentDescription="@null" />
+            app:tint="@color/bz_text_muted" />
 
         <TextView
             android:id="@+id/bzBattValue"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFamily="@font/bz_jetbrains_mono_bold"
+            android:maxLines="1"
             android:text="--V"
             android:textColor="@color/bz_text"
             android:textSize="12sp"
-            android:textStyle="bold"
-            android:fontFamily="@font/bz_jetbrains_mono_bold"
-            android:maxLines="1" />
+            android:textStyle="bold" />
     </LinearLayout>
 
     <!-- Hidden legacy TextViews — code still references these IDs.
