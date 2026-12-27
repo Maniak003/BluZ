@@ -1,0 +1,3 @@
+../Core/Src/spectrum_codec.c:14:6:spectrum_encoder_init	1
+../Core/Src/spectrum_codec.c:27:6:spectrum_encoder_put	4
+../Core/Src/spectrum_codec.c:51:8:spectrum_encoder_size	1
