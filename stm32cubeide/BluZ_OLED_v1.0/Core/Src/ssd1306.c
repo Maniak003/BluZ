@@ -159,10 +159,10 @@ void ssd1306_Init(void) {
     ssd1306_SetDisplayOn(1); //--turn on SSD1306 panel
 
     // Clear screen
-    ssd1306_Fill(Black);
+    //ssd1306_Fill(Black);
     
     // Flush buffer to screen
-    ssd1306_UpdateScreen();
+    //ssd1306_UpdateScreen();
     
     // Set default values for screen object
     SSD1306.CurrentX = 0;
