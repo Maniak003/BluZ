@@ -497,6 +497,7 @@ public class MainActivity : FragmentActivity() {
      *
      * Корутина живёт пока живёт [lifecycleScope] Activity.
      */
+    @RequiresApi(Build.VERSION_CODES.LOLLIPOP)
     private fun observeBleStatus() {
         lifecycleScope.launch {
             GO.BTT.status.collect { status ->

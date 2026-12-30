@@ -234,7 +234,7 @@ class SpectrumFragment : Fragment() {
                 //val fragment = supportFragmentManager.findFragmentByTag("android:switcher:${GO.viewPager.id}:4") as? SettingsFragment
                 //fragment?.updateData()
                 GO.focusSetVw = 1   // Выбираем первую строку коэффициентов полинома.
-                GO.viewPager.setCurrentItem(4, false)
+                GO.viewPager.setCurrentItem(5, false)
             }
             btnConfirmCalibrate.text = "X"
             btnCalibrate.text = "1"
@@ -463,6 +463,7 @@ class SpectrumFragment : Fragment() {
             return VH(v)
         }
 
+        @RequiresApi(Build.VERSION_CODES.HONEYCOMB)
         override fun onBindViewHolder(holder: VH, position: Int) {
             val v = holder.itemView
             if (position == 0) {

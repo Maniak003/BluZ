@@ -1439,14 +1439,12 @@ class globalObj {
             GO.tmFull.startTimer();
         } else {                                            // MAC адрес не настроен, переходим к настройкам
             GO.drawLOG.appendAppLogs("MAC address not set.", 0)
-            //GO.viewPager.setCurrentItem(0, false)
-            //GO.viewPager.setCurrentItem(4, false)
             Toast.makeText(GO.mainContext, "MAC address not set.\nScan your device.", Toast.LENGTH_LONG ).show()
             GO.txtStat1.visibility = View.INVISIBLE
             GO.txtStat2.visibility = View.INVISIBLE
             GO.txtStat3.visibility = View.INVISIBLE
             GO.txtIsotopInfo?.visibility = View.INVISIBLE
-            GO.viewPager.setCurrentItem(4, false)
+            GO.viewPager.setCurrentItem(5, false)
         }
     }
 
